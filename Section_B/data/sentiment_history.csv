@@ -1,0 +1,41 @@
+datetime,headline,sector,sentiment,method
+2026-12-17 01:28:18+00:00,Oil prices rise as Middle East tanker attacks revive supply concerns - Reuters,Energy,0.2,AI
+2026-12-17 00:15:25+00:00,Trump tells Reuters he is open to AI safeguards if China agrees; trade truce uncertain - Reuters,Technology,-0.1,AI
+2026-12-16 23:54:43+00:00,Senate passes bill banning Chinese automakers in U.S.,Consumer Discretionary,0.2,AI
+2026-12-16 23:18:14+00:00,Gov. Abbott looks to cement his legacy with TSMC’s $22 billion Texas buildout plan,Technology,0.8,AI
+2026-12-16 23:14:02+00:00,Jim Cramer explains why Wall Street needs some bad news — but not too much of it,General,0.0,AI
+2026-12-16 23:08:26+00:00,Lawmakers' year-end dilemma: How to pass 'must-pass' US defense bill - Reuters,Industrials,0.0,AI
+2026-12-16 22:09:14+00:00,"Democrat Warner says he will investigate counterintelligence threats tied to Kushner, Witkoff - Reuters",General,-0.2,AI
+2026-12-16 22:08:35+00:00,Jim Cramer calls Starbucks a buy as shares slide but business momentum builds,Consumer Discretionary,0.8,AI
+2026-12-16 22:01:37+00:00,US Supreme Court to weigh New Jersey gun magazine restrictions - Reuters,General,0.0,AI
+2026-12-16 21:37:43+00:00,"Militants kill 10 civilians, soldier in Pakistan after Barrick mine attack this month - Reuters",Energy,-0.6,AI
+2026-12-16 21:29:28+00:00,"Dr. Oz missed ethics deadline, sold hospital bonds on day of federal funding announcement",Financials,-0.5,AI
+2026-12-16 21:06:02+00:00,Charles Schwab's thinkorswim trading platform experiencing outage,Financials,-0.7,AI
+2026-12-16 20:55:35+00:00,Disney’s ABC renews ‘Jimmy Kimmel Live!’ for one year,Communication Services,0.3,AI
+2026-12-16 20:42:53+00:00,Howard Lutnick will testify Thursday. He's already started answering questions,General,0.0,AI
+2026-12-16 20:34:16+00:00,Israeli strike kills at least four Nepalese peacekeepers at UN facility in Syria - Reuters,General,-0.5,AI
+2026-12-16 20:23:36+00:00,"Why we don't agree with a Salesforce sell call — plus, can the market hang on here",Technology,0.5,AI
+2026-12-16 20:17:22+00:00,"Two oil tankers hit by drones near Iraq's Basra port, third targeted further offshore, sources say - Reuters",Energy,-0.7,AI
+2026-12-16 20:17:03+00:00,Israel approves the advancement of new settlement plans in occupied West Bank - Reuters,General,-0.1,AI
+2026-12-16 20:15:54+00:00,"Oil settles 3% higher on surprise US crude draw, Middle East tanker attacks - Reuters",Energy,0.6,AI
+2026-12-16 20:03:01+00:00,Canada's spy agency says shooting at US consulate in Toronto bears 'hallmarks' of Iran - Reuters,General,-0.4,AI
+2026-12-16 19:40:34+00:00,"Kathryn Minshew: Jensen Huang isn’t the problem with corporate America, he’s a symptom",Technology,0.0,AI
+2026-12-16 19:28:56+00:00,A massive trade just happened in Anthropic. Watch Options Action live,Technology,0.2,AI
+2026-12-16 19:04:39+00:00,Incoming House Speaker Jeffries backs mandatory AI safety tests - Reuters,Technology,-0.2,AI
+2026-12-16 18:47:43+00:00,"US Justice Department targeted in AI-powered cyberattacks, Forbes reports - Reuters",Technology,-0.6,AI
+2026-12-16 18:43:12+00:00,Departing UN chief Guterres blames big powers for war-ridden world - Reuters,General,-0.2,AI
+2026-12-16 18:35:51+00:00,US seeks to revive Syria-Israel talks after change of Israeli government - Reuters,General,0.1,AI
+2026-12-16 18:34:54+00:00,"Nvidia CEO Huang acknowledged more affairs with foreigners, sources say - Reuters",Technology,-0.4,AI
+2026-12-16 18:28:36+00:00,"Pirro slams JPMorgan Chase, Capital One for debanking Trump but says no laws were broken",Financials,-0.2,AI
+2026-12-16 18:26:27+00:00,"Iran says oil tankers on fire in Hormuz, announces new 'phase of management' - Reuters",Energy,-0.8,AI
+2026-12-16 18:24:14+00:00,US Supreme Court throws out ruling against Alabama Republicans in voting map fight - Reuters,General,0.1,AI
+2026-12-16 18:15:01+00:00,"Use 5 phrases to respond to family 'guilt traps' during the holidays—without causing a fight, says Harvard-trained psychologist",General,0.0,AI
+2026-12-16 18:12:26+00:00,Pope Leo tells Israeli president of his concern for Gaza and West Bank - Reuters,General,0.0,AI
+2026-12-16 17:59:43+00:00,Cuba to pardon 709 prisoners before Christmas - Reuters,General,0.0,AI
+2026-12-16 17:58:53+00:00,We're buying more of this high-quality stock as its sell-off continues,General,0.6,AI
+2026-12-16 17:50:25+00:00,"Carlsberg's India unit draws SBI, Blackrock as investors in $119.7 million IPO anchor book - Reuters",Consumer Staples,0.7,AI
+2026-12-16 17:49:11+00:00,UN Security Council meets in last-ditch effort to break deadlock over UN chief - Reuters,General,0.0,AI
+2026-12-16 17:42:43+00:00,Dominica heads to polls as Skerrit looks to extend 22-year premiership - Reuters,General,0.0,AI
+2026-12-16 17:31:11+00:00,"Lower gasoline prices curb US retail sales, but consumer spending remains resilient - Reuters",Consumer Discretionary,0.1,AI
+2026-12-16 17:05:01+00:00,"Defuse a tense work conversation in just 5 words, says expert: It makes people ‘less defensive’",General,0.0,AI
+2026-12-16 17:00:17+00:00,"Canadian oil and gas M&A surges in 2026, boosted by high crude prices, policy shifts - Reuters",Energy,0.8,AI

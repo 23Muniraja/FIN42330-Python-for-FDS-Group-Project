@@ -1,8 +1,12 @@
 """
-Matplotlib charts used across the website.
+Charts used across DAMM Hub.
 
-All charts share one clean style: thin bars, light grid, labels in grey text,
-and a colour-blind-safe palette (blue = defensive, orange = cyclical, aqua = cash).
+* Interactive charts (hover to see values) use Altair, which ships with Streamlit:
+  portfolio split, risk scores, back-test, target planner and news sentiment.
+* Static infographics on the Learn page use Matplotlib.
+
+All charts share one clean style and a colour-blind-safe palette
+(blue = defensive, orange = cyclical, aqua = cash).
 """
 
 import matplotlib
@@ -10,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")  # draw off-screen; Streamlit shows the finished figure
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
+import altair as alt
 import numpy as np
 import pandas as pd
 
@@ -26,101 +31,6 @@ def _style_axes(ax, grid_axis="y"):
     ax.tick_params(colors=COLOURS["text_secondary"], labelsize=9, length=0)
     ax.grid(axis=grid_axis, color=COLOURS["grid"], linewidth=0.8)
     ax.set_axisbelow(True)
-
-
-def allocation_bar(portfolio: pd.DataFrame):
-    """Horizontal bars of each holding's weight, coloured by style, labelled with %."""
-    df = portfolio.sort_values("Weight")
-    fig, ax = plt.subplots(figsize=(7, 0.42 * len(df) + 1))
-    colours = [COLOURS[s] for s in df["Style"]]
-    bars = ax.barh(df["Sector"], df["Weight"], color=colours, height=0.6,
-                   edgecolor="white", linewidth=2)
-    for bar, w in zip(bars, df["Weight"]):
-        ax.text(bar.get_width() + 0.004, bar.get_y() + bar.get_height() / 2, f"{w:.0%}",
-                va="center", fontsize=9, color=COLOURS["text"])
-    ax.xaxis.set_major_formatter(mtick.PercentFormatter(1.0, decimals=0))
-    ax.set_xlim(0, df["Weight"].max() * 1.18)
-    _style_axes(ax, grid_axis="x")
-    handles = [plt.Rectangle((0, 0), 1, 1, color=COLOURS[s]) for s in STYLE_ORDER
-               if s in set(df["Style"])]
-    ax.legend(handles, [s for s in STYLE_ORDER if s in set(df["Style"])], frameon=False,
-              loc="lower right", fontsize=9)
-    ax.set_title("Example portfolio: share of each part", loc="left", fontsize=11,
-                 color=COLOURS["text"])
-    fig.tight_layout()
-    return fig
-
-
-def style_split(portfolio: pd.DataFrame):
-    """One stacked bar: defensive / cyclical / cash split of the whole portfolio."""
-    totals = portfolio.groupby("Style")["Weight"].sum().reindex(STYLE_ORDER).fillna(0)
-    fig, ax = plt.subplots(figsize=(7, 1.3))
-    left = 0.0
-    for style, value in totals.items():
-        if value <= 0:
-            continue
-        ax.barh([0], [value], left=left, color=COLOURS[style], height=0.5,
-                edgecolor="white", linewidth=2)
-        if value >= 0.08:
-            ax.text(left + value / 2, 0, f"{style} {value:.0%}", ha="center", va="center",
-                    fontsize=9, color="white", fontweight="bold")
-        left += value
-    ax.set_xlim(0, 1)
-    ax.axis("off")
-    fig.tight_layout()
-    return fig
-
-
-def score_bars(capacity: float, willingness: float):
-    """Two bars on a 1-5 scale: how much risk you can afford vs are comfortable with."""
-    fig, ax = plt.subplots(figsize=(7, 1.6))
-    labels = ["Comfort with risk\n(willingness)", "Ability to take risk\n(capacity)"]
-    values = [willingness, capacity]
-    ax.barh(labels, values, color=COLOURS["Defensive"], height=0.5)
-    for i, v in enumerate(values):
-        ax.text(v + 0.05, i, f"{v:.1f} / 5", va="center", fontsize=9, color=COLOURS["text"])
-    ax.set_xlim(0, 5.6)
-    ax.set_xticks([1, 2, 3, 4, 5])
-    _style_axes(ax, grid_axis="x")
-    fig.tight_layout()
-    return fig
-
-
-def backtest_line(value: pd.Series):
-    """Growth of €1,000 in the example portfolio (past data)."""
-    fig, ax = plt.subplots(figsize=(7, 3.2))
-    ax.plot(value.index, value.values, color=COLOURS["Defensive"], linewidth=2)
-    ax.axhline(value.iloc[0], color=COLOURS["axis"], linewidth=1, linestyle="--")
-    ax.annotate(f"€{value.iloc[-1]:,.0f}", (value.index[-1], value.iloc[-1]),
-                xytext=(4, 0), textcoords="offset points", fontsize=9, color=COLOURS["text"],
-                va="center")
-    ax.yaxis.set_major_formatter(mtick.StrMethodFormatter("€{x:,.0f}"))
-    _style_axes(ax)
-    ax.set_title("What €1,000 in this mix would have become (past data, not a forecast)",
-                 loc="left", fontsize=11, color=COLOURS["text"])
-    fig.tight_layout()
-    return fig
-
-
-def sentiment_bars(by_sector: pd.DataFrame, highlight: set[str] | None = None):
-    """Average news sentiment per sector: blue = positive, red = negative."""
-    df = by_sector.sort_values("avg_sentiment")
-    fig, ax = plt.subplots(figsize=(7, 0.42 * len(df) + 1))
-    colours = [COLOURS["positive"] if v > 0.05 else COLOURS["negative"] if v < -0.05
-               else COLOURS["neutral"] for v in df["avg_sentiment"]]
-    labels = [f"{s}  ★" if highlight and s in highlight else s for s in df["sector"]]
-    ax.barh(labels, df["avg_sentiment"], color=colours, height=0.6)
-    for i, (v, n) in enumerate(zip(df["avg_sentiment"], df["headlines"])):
-        ax.text(v + (0.03 if v >= 0 else -0.03), i, f"{v:+.2f} ({n})",
-                va="center", ha="left" if v >= 0 else "right", fontsize=8,
-                color=COLOURS["text_secondary"])
-    ax.axvline(0, color=COLOURS["axis"], linewidth=1)
-    ax.set_xlim(-1.15, 1.15)
-    _style_axes(ax, grid_axis="x")
-    ax.set_title("Average news mood by sector (−1 negative … +1 positive; headline count)",
-                 loc="left", fontsize=10, color=COLOURS["text"])
-    fig.tight_layout()
-    return fig
 
 
 def diversification_chart(curve: pd.DataFrame):
@@ -160,3 +70,201 @@ def risk_return_scatter(table: pd.DataFrame):
     ax.set_title("Sectors: past risk vs return", loc="left", fontsize=11, color=COLOURS["text"])
     fig.tight_layout()
     return fig
+
+
+# ============================================================================
+# Interactive charts (Altair): hover over any bar or line to see the values
+# ============================================================================
+def _alt_style(chart):
+    return (chart.configure_view(strokeWidth=0)
+                 .configure_axis(labelColor=COLOURS["text_secondary"], titleColor=COLOURS["text_secondary"],
+                                 gridColor=COLOURS["grid"], domainColor=COLOURS["axis"], tickColor=COLOURS["axis"],
+                                 labelFontSize=12, titleFontSize=12)
+                 .configure_legend(labelColor=COLOURS["text_secondary"], titleColor=COLOURS["text_secondary"],
+                                   labelFontSize=12, orient="bottom")
+                 .configure_title(color=COLOURS["text"], fontSize=14, anchor="start"))
+
+
+STYLE_SCALE = alt.Scale(domain=STYLE_ORDER, range=[COLOURS[s] for s in STYLE_ORDER])
+
+
+def alt_style_split(portfolio: pd.DataFrame):
+    """One stacked bar: defensive / cyclical / cash share of the whole portfolio."""
+    totals = (portfolio.groupby("Style")["Weight"].sum().reindex(STYLE_ORDER).dropna()
+                       .reset_index())
+    totals["order"] = totals["Style"].map({s: i for i, s in enumerate(STYLE_ORDER)})
+    bar = alt.Chart(totals).mark_bar(height=38, stroke="white", strokeWidth=2).encode(
+        x=alt.X("Weight:Q", stack="zero", axis=None, scale=alt.Scale(domain=[0, 1])),
+        color=alt.Color("Style:N", scale=STYLE_SCALE, legend=None),
+        order="order:Q",
+        tooltip=[alt.Tooltip("Style:N"), alt.Tooltip("Weight:Q", title="Share", format=".0%")],
+    )
+    text = alt.Chart(totals[totals["Weight"] >= 0.08]).mark_text(color="white", fontWeight="bold").encode(
+        x=alt.X("mid:Q"), text="label:N"
+    ).transform_window(cum="sum(Weight)", sort=[alt.SortField("order")]
+    ).transform_calculate(mid="datum.cum - datum.Weight / 2",
+                          label="datum.Style + ' ' + format(datum.Weight, '.0%')")
+    return _alt_style((bar + text).properties(height=50))
+
+
+def alt_allocation(portfolio: pd.DataFrame):
+    """Horizontal bars of each holding's weight, coloured by style."""
+    df = portfolio.copy()
+    base = alt.Chart(df).encode(
+        y=alt.Y("Sector:N", sort=list(df.sort_values("Weight", ascending=False)["Sector"]), title=None),
+        x=alt.X("Weight:Q", title=None, axis=alt.Axis(format="%")),
+        tooltip=[alt.Tooltip("Sector:N"), alt.Tooltip("Ticker:N"), alt.Tooltip("Style:N"),
+                 alt.Tooltip("Weight:Q", title="Share of portfolio", format=".1%")],
+    )
+    bars = base.mark_bar(cornerRadiusEnd=4, height=18).encode(
+        color=alt.Color("Style:N", scale=STYLE_SCALE, title=None))
+    labels = base.mark_text(align="left", dx=4, color=COLOURS["text"]).encode(
+        text=alt.Text("Weight:Q", format=".0%"))
+    return _alt_style((bars + labels).properties(height=34 * len(df) + 30,
+                                                 title="Example portfolio: share of each part"))
+
+
+def alt_scores(capacity: float, willingness: float):
+    """Ability vs comfort with risk on a 1-5 scale."""
+    df = pd.DataFrame({"Score": ["Ability to take risk (capacity)", "Comfort with risk (willingness)"],
+                       "Value": [capacity, willingness]})
+    base = alt.Chart(df).encode(
+        y=alt.Y("Score:N", title=None, sort=None),
+        x=alt.X("Value:Q", title=None, scale=alt.Scale(domain=[0, 5]), axis=alt.Axis(values=[1, 2, 3, 4, 5])),
+        tooltip=[alt.Tooltip("Score:N"), alt.Tooltip("Value:Q", title="Score out of 5", format=".1f")],
+    )
+    bars = base.mark_bar(cornerRadiusEnd=4, height=22, color=COLOURS["Defensive"])
+    labels = base.mark_text(align="left", dx=4, color=COLOURS["text"]).encode(
+        text=alt.Text("Value:Q", format=".1f"))
+    return _alt_style((bars + labels).properties(height=110))
+
+
+def _hover_line(df: pd.DataFrame, x: str, series: list[str], colours: list[str], y_title: str,
+                y_format: str, band: tuple[str, str] | None = None, dashed: tuple[str, ...] = (),
+                hline: float | None = None, hline_label: str = ""):
+    """Line chart with a vertical hover rule and a tooltip showing every series at that date."""
+    long = df.melt(id_vars=[x], value_vars=series, var_name="Series", value_name="Value")
+    scale = alt.Scale(domain=series, range=colours)
+    base = alt.Chart(long).encode(x=alt.X(f"{x}:T", title=None))
+    lines = base.mark_line(strokeWidth=2).encode(
+        y=alt.Y("Value:Q", title=y_title,
+                axis=alt.Axis(labelExpr="'€' + format(datum.value, ',.0f')")),  # d3 formats can't hold €
+        color=alt.Color("Series:N", scale=scale, title=None),
+        strokeDash=alt.condition(alt.FieldOneOfPredicate("Series", list(dashed)),
+                                 alt.value([5, 4]), alt.value([1, 0])),
+    )
+    layers = []
+    if band:
+        layers.append(alt.Chart(df).mark_area(opacity=0.25, color=COLOURS["band"]).encode(
+            x=f"{x}:T", y=f"{band[0]}:Q", y2=f"{band[1]}:Q"))
+    layers.append(lines)
+    if hline is not None:
+        layers.append(alt.Chart(pd.DataFrame({"y": [hline], "label": [hline_label]})).mark_rule(
+            color=COLOURS["negative"], strokeDash=[6, 4], strokeWidth=1.5).encode(y="y:Q"))
+        layers.append(alt.Chart(pd.DataFrame({"y": [hline], "label": [hline_label]})).mark_text(
+            align="left", dy=-7, x=4, color=COLOURS["negative"]).encode(y="y:Q", text="label:N"))
+    hover = alt.selection_point(fields=[x], nearest=True, on="pointerover", empty=False)
+    tooltip = [alt.Tooltip(f"{x}:T", title="Date", format="%b %Y")] + \
+              [alt.Tooltip(f"{s}:Q", title=f"{s} (€)", format=",.0f") for s in series]
+    layers.append(alt.Chart(df).mark_rule(color=COLOURS["axis"]).encode(
+        x=f"{x}:T", opacity=alt.condition(hover, alt.value(1), alt.value(0)), tooltip=tooltip
+    ).add_params(hover))
+    return alt.layer(*layers)
+
+
+def alt_backtest(value: pd.Series):
+    """Growth of €1,000 in the example portfolio (past data)."""
+    df = pd.DataFrame({"Date": value.index, "Example portfolio": value.values,
+                       "Starting €1,000": value.iloc[0]})
+    chart = _hover_line(df, "Date", ["Example portfolio", "Starting €1,000"],
+                        [COLOURS["Defensive"], COLOURS["axis"]], None, "€,.0f",
+                        dashed=("Starting €1,000",))
+    return _alt_style(chart.properties(
+        height=300, title="What €1,000 in this mix would have become (past data, not a forecast)"))
+
+
+def alt_projection(fan: pd.DataFrame, target: float):
+    """Target planner fan chart: typical path, 1-in-10 weak/strong range, money paid in, target line."""
+    series = ["Strong markets (1 in 10)", "Typical", "Weak markets (1 in 10)", "Money you put in"]
+    colours = [COLOURS["band"], COLOURS["Defensive"], COLOURS["band"], COLOURS["text_secondary"]]
+    chart = _hover_line(fan, "Date", series, colours, None, "€,.0f",
+                        band=("Weak markets (1 in 10)", "Strong markets (1 in 10)"),
+                        dashed=("Money you put in",), hline=target, hline_label=f"Target €{target:,.0f}")
+    return _alt_style(chart.properties(height=340, title="Possible paths to your target (simulation, not a forecast)"))
+
+
+def alt_sentiment(by_sector: pd.DataFrame, highlight: set[str] | None = None):
+    """Average news mood per sector: blue = positive, red = negative, grey = neutral."""
+    df = by_sector.copy()
+    df["Mood"] = np.where(df["avg_sentiment"] > 0.05, "Positive",
+                          np.where(df["avg_sentiment"] < -0.05, "Negative", "Neutral"))
+    df["Label"] = [f"{s} ★" if highlight and s in highlight else s for s in df["sector"]]
+    mood_scale = alt.Scale(domain=["Positive", "Neutral", "Negative"],
+                           range=[COLOURS["positive"], COLOURS["neutral"], COLOURS["negative"]])
+    base = alt.Chart(df).encode(
+        y=alt.Y("Label:N", sort=alt.EncodingSortField("avg_sentiment", order="descending"), title=None),
+        x=alt.X("avg_sentiment:Q", title="Average mood (−1 negative … +1 positive)",
+                scale=alt.Scale(domain=[-1, 1])),
+        tooltip=[alt.Tooltip("sector:N", title="Sector"),
+                 alt.Tooltip("avg_sentiment:Q", title="Average mood", format="+.2f"),
+                 alt.Tooltip("headlines:Q", title="Headlines"),
+                 alt.Tooltip("positive:Q", title="Positive"), alt.Tooltip("negative:Q", title="Negative")],
+    )
+    bars = base.mark_bar(height=16, cornerRadius=3).encode(color=alt.Color("Mood:N", scale=mood_scale, title=None))
+    zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=COLOURS["axis"]).encode(x="x:Q")
+    return _alt_style((bars + zero).properties(height=30 * len(df) + 40,
+                                               title="News mood by sector (★ = in your portfolio)"))
+
+
+def alt_compare_levels(levels: list[dict]):
+    """Defensive / cyclical / cash split for the user's level and the levels either side (v1.2)."""
+    rows = []
+    for item in levels:
+        label = f"Level {item['level']} – {item['name']}" + ("  (you)" if item["is_user"] else "")
+        totals = item["portfolio"].groupby("Style")["Weight"].sum()
+        for i, style in enumerate(STYLE_ORDER):
+            rows.append({"Level": label, "Style": style, "Share": float(totals.get(style, 0)), "order": i})
+    df = pd.DataFrame(rows)
+    bars = alt.Chart(df).mark_bar(height=26, stroke="white", strokeWidth=2).encode(
+        y=alt.Y("Level:N", title=None, sort=None),
+        x=alt.X("Share:Q", stack="zero", title=None, axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
+        color=alt.Color("Style:N", scale=STYLE_SCALE, title=None),
+        order="order:Q",
+        tooltip=[alt.Tooltip("Level:N"), alt.Tooltip("Style:N"), alt.Tooltip("Share:Q", format=".0%")],
+    )
+    return _alt_style(bars.properties(height=46 * len(levels) + 30, title="How the mix changes with the risk level"))
+
+
+def alt_mood_trend(daily: pd.DataFrame, title: str):
+    """Daily average news mood with its 3-day rolling average (v1.2)."""
+    base = alt.Chart(daily).encode(x=alt.X("date:T", title=None, axis=alt.Axis(format="%a %d %b", tickCount="day")))
+    tooltip = [alt.Tooltip("date:T", title="Day", format="%a %d %b"),
+               alt.Tooltip("mood:Q", title="Average mood", format="+.2f"),
+               alt.Tooltip("rolling:Q", title="3-day rolling average", format="+.2f"),
+               alt.Tooltip("headlines:Q", title="Headlines")]
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=COLOURS["axis"]).encode(y="y:Q")
+    rolling = base.mark_line(strokeDash=[5, 4], strokeWidth=2, color=COLOURS["text_secondary"]).encode(
+        y=alt.Y("rolling:Q"))
+    line = base.mark_line(strokeWidth=2, color=COLOURS["Defensive"]).encode(
+        y=alt.Y("mood:Q", title="Mood (−1 … +1)", scale=alt.Scale(domain=[-1, 1])))
+    points = base.mark_point(size=80, filled=True, color=COLOURS["Defensive"]).encode(y="mood:Q", tooltip=tooltip)
+    return _alt_style((zero + rolling + line + points).properties(height=260, title=title))
+
+
+def alt_drift(df: pd.DataFrame):
+    """Target vs current weight for each holding of a loaded portfolio (v1.2)."""
+    long = pd.concat([
+        df.assign(Which="Target", Weight=df["Target weight"]),
+        df.assign(Which="Now", Weight=df["Current weight"]),
+    ])[["Sector", "Which", "Weight", "Drift (points)"]]
+    order = list(df.sort_values("Target weight", ascending=False)["Sector"])
+    bars = alt.Chart(long).mark_bar(height=11, cornerRadiusEnd=3).encode(
+        y=alt.Y("Sector:N", sort=order, title=None),
+        yOffset=alt.YOffset("Which:N", sort=["Target", "Now"]),
+        x=alt.X("Weight:Q", title=None, axis=alt.Axis(format="%")),
+        color=alt.Color("Which:N", scale=alt.Scale(domain=["Target", "Now"],
+                                                   range=[COLOURS["axis"], COLOURS["Defensive"]]), title=None),
+        tooltip=[alt.Tooltip("Sector:N"), alt.Tooltip("Which:N"), alt.Tooltip("Weight:Q", format=".1%"),
+                 alt.Tooltip("Drift (points):Q", title="Drift (percentage points)", format="+.1f")],
+    )
+    return _alt_style(bars.properties(height=34 * len(df) + 40, title="Target mix vs today's mix"))

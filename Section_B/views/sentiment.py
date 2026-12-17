@@ -6,11 +6,12 @@ import streamlit as st
 from utils import charts
 from utils.config import get_finnhub_key
 from utils.llm import gemini_available, score_headlines
-from utils.news import NewsUnavailable, label, sentiment_by_sector, word_count_sentiment
+from utils.news import (NewsUnavailable, daily_mood, label, load_history, save_to_history,
+                        sentiment_by_sector, trend_message, word_count_sentiment)
 from utils.portfolio import DataUnavailable, build_portfolio
 from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
 
-st.title("📰 Market sentiment")
+st.title("📰 Market mood")
 st.markdown(
     "What's the mood in the news today? We take the latest market headlines from **Finnhub**, "
     "ask the AI to rate each one from −1 (negative) to +1 (positive) and tag its sector, then "
@@ -73,6 +74,7 @@ else:
     method = "simple positive/negative word count (AI unavailable, so sectors aren't tagged)"
     st.info(f"AI scoring unavailable ({ai_error}). Using a basic word count instead.")
 scored["label"] = scored["sentiment"].map(label)
+save_to_history(scored, "AI" if scores else "word count")  # keeps the 5-day trend growing
 
 by_sector = sentiment_by_sector(scored)
 
@@ -101,10 +103,16 @@ else:
     k3.metric("Mood for your portfolio's sectors", "–",
               help="Finish the questionnaire, or none of your sectors are in today's headlines.")
 
-st.pyplot(charts.sentiment_bars(by_sector, highlight=my_sectors), width="stretch")
-if my_sectors:
-    st.caption("★ = a sector in your example portfolio.")
-st.caption(f"Source: {news_source}. Sentiment {method}.")
+st.altair_chart(charts.alt_sentiment(by_sector, highlight=my_sectors), width="stretch")
+
+# How much news is behind today's mood? (the most recent headlines Finnhub returns)
+times = pd.to_datetime(scored["datetime"], utc=True)
+span_hours = (times.max() - times.min()).total_seconds() / 3600
+st.caption(
+    f"Based on the **{len(scored)} most recent market headlines** from Finnhub, published between "
+    f"{times.min():%d %b %H:%M} and {times.max():%d %b %H:%M} UTC (about {span_hours:.0f} hours of news). "
+    f"Source: {news_source}. Sentiment {method}. Hover over a bar to see its numbers."
+)
 
 with st.expander("See all headlines"):
     table = scored[["datetime", "sector", "label", "sentiment", "headline", "source", "url"]].copy()
@@ -118,5 +126,30 @@ with st.expander("See all headlines"):
             "url": st.column_config.LinkColumn("Link", display_text="open"),
         },
     )
+
+# ----------------------------------------------------------------------------
+# 5-day mood trend (built from headlines saved each time the page is refreshed)
+# ----------------------------------------------------------------------------
+st.divider()
+st.header("📈 5-day mood trend")
+st.caption("Every time news is fetched, the scored headlines are saved. Here they're grouped by the day they were "
+           "published and averaged, with a 3-day rolling average. Refresh on different days to grow the trend.")
+history = load_history()
+choices = ["All news"] + (["My portfolio's sectors"] if my_sectors else [])
+scope = st.segmented_control("Show", choices, default="All news", key="trend_scope") or "All news"
+daily = daily_mood(history, days=5, sectors=my_sectors if scope != "All news" else None)
+if daily.empty:
+    st.info("No saved headlines for this view yet.")
+else:
+    headline, detail = trend_message(daily)
+    icon = {"Mood is improving": "📈", "Mood is worsening": "📉", "Mood is steady": "➖"}.get(headline, "🕒")
+    t1, t2 = st.columns([1, 3])
+    t1.metric("Trend", f"{icon} {headline.replace('Mood is ', '').capitalize()}")
+    t2.markdown(f"**{headline}.** {detail}")
+    st.altair_chart(charts.alt_mood_trend(daily, f"Daily news mood – {scope.lower()} (last {len(daily)} days with news)"),
+                    width="stretch")
+    st.caption(f"Solid line = daily average mood; dashed line = 3-day rolling average. "
+               f"{int(daily['headlines'].sum())} saved headlines in this window. Days with few headlines are less "
+               "reliable. Earlier days scored without AI use a simpler word count, so they aren't fully comparable.")
 
 disclaimer()

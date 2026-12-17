@@ -7,6 +7,7 @@ with three extra rules so the result is sensible for a beginner:
     * weights add up to 1   (fully invested in the equity part)
     * no short selling      (every weight >= 0)
     * no sector above 25%   (spreads the risk)
+    * every sector at least 2% (v1.2: real diversification across all 11 sectors)
 The cash share for each risk level is set in config.RISK_LEVELS.
 """
 
@@ -14,8 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from utils.config import (MAX_SECTOR_WEIGHT, PRICE_START_DATE, PRICES_CACHE,
-                          RISK_LEVELS, SECTORS)
+from utils.config import (MAX_SECTOR_WEIGHT, MIN_SECTOR_WEIGHT, PRICE_START_DATE,
+                          PRICES_CACHE, RISK_LEVELS, SECTORS)
 
 
 class DataUnavailable(Exception):
@@ -86,8 +87,9 @@ def estimate_inputs(returns: pd.DataFrame, shrink: float = 0.5) -> tuple[np.ndar
 
 
 def optimise_weights(mu: np.ndarray, sigma: np.ndarray, risk_aversion: float,
-                     max_weight: float = MAX_SECTOR_WEIGHT) -> np.ndarray:
-    """Long-only mean-variance weights with a cap per sector (solved with SLSQP)."""
+                     max_weight: float = MAX_SECTOR_WEIGHT,
+                     min_weight: float = MIN_SECTOR_WEIGHT) -> np.ndarray:
+    """Long-only mean-variance weights between a floor and a cap per sector (solved with SLSQP)."""
     n = len(mu)
 
     def negative_utility(w):
@@ -96,7 +98,7 @@ def optimise_weights(mu: np.ndarray, sigma: np.ndarray, risk_aversion: float,
     result = minimize(
         negative_utility,
         x0=np.full(n, 1 / n),
-        bounds=[(0.0, max_weight)] * n,
+        bounds=[(min_weight, max_weight)] * n,
         constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],
         method="SLSQP",
     )
@@ -119,7 +121,7 @@ def build_portfolio(level: int, returns: pd.DataFrame) -> pd.DataFrame:
 
     rows = [{"Ticker": t, "Sector": SECTORS[t]["sector"], "Style": SECTORS[t]["style"],
              "Weight": w * equity_share}
-            for t, w in zip(returns.columns, equity_w) if w > 0]
+            for t, w in zip(returns.columns, equity_w)]
     if settings["cash"] > 0:
         rows.append({"Ticker": "CASH", "Sector": "Cash", "Style": "Cash",
                      "Weight": settings["cash"]})
@@ -184,3 +186,15 @@ def diversification_curve(returns: pd.DataFrame, trials: int = 300, seed: int = 
             vols.append(returns[pick].mean(axis=1).std() * np.sqrt(12))
         rows.append({"Number of sectors": k, "Average yearly volatility": float(np.mean(vols))})
     return pd.DataFrame(rows)
+
+
+def compare_levels(level: int, returns: pd.DataFrame) -> list[dict]:
+    """The user's level and the levels either side of it, each with its portfolio and past statistics."""
+    out = []
+    for lvl in (level - 1, level, level + 1):
+        if lvl not in RISK_LEVELS:
+            continue
+        port = build_portfolio(lvl, returns)
+        out.append({"level": lvl, "name": RISK_LEVELS[lvl]["name"], "portfolio": port,
+                    "stats": performance_stats(backtest(port, returns)), "is_user": lvl == level})
+    return out

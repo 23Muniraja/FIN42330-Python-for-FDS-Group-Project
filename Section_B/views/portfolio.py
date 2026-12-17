@@ -1,24 +1,33 @@
-"""My example portfolio: risk level, sector split, past back-test and the AI explanation."""
+"""
+My portfolio: risk level, sector split, target planner, past back-test and a chat
+about the portfolio (question box fixed at the bottom, conversation scrolls).
+"""
 
-import json
+from datetime import date
 
-import pandas as pd
 import streamlit as st
 
 from utils import charts
-from utils.config import RISK_LEVELS
-from utils.llm import (build_portfolio_facts, explain_portfolio, fallback_explanation,
-                       gemini_available)
-from utils.portfolio import DataUnavailable, backtest, build_portfolio, performance_stats
-from utils.ui import cached_returns, disclaimer
+from utils.config import MIN_SECTOR_WEIGHT, RISK_LEVELS, get_finnhub_key
+from utils.explain import reasons_for_ai, why_this_mix
+from utils.manager import make_record, record_to_csv, record_to_json
+from utils.news import NewsUnavailable
+from utils.llm import (build_portfolio_facts, fallback_explanation, gemini_available,
+                       portfolio_chat_reply)
+from utils.portfolio import (DataUnavailable, backtest, build_portfolio, compare_levels,
+                             performance_stats)
+from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
+                              simulate_values, summarise)
+from utils.ui import cached_prices, cached_quotes, cached_returns, disclaimer
 
+ss = st.session_state
 st.title("📊 My example portfolio")
 
-result = st.session_state.result
-profile = st.session_state.profile
-if not result or not profile:
-    st.info("Finish your profile and the 10 questions first, then your example portfolio appears here.")
-    st.page_link("views/profile.py", label="Go to the questionnaire →", icon="📝")
+result, profile = ss.result, ss.profile
+if not result or not profile or "target_amount" not in profile:
+    st.info("Fill your piggy bank first: build your profile and answer the 10 questions.")
+    if st.button("🐷 Build my profile →", type="primary"):
+        st.switch_page("views/profile.py")
     st.stop()
 
 level = result["level"]
@@ -36,14 +45,10 @@ m3.metric("Risk aversion (λ)", settings["lambda"],
 
 left, right = st.columns([1.1, 1])
 with left:
-    st.pyplot(charts.score_bars(result["capacity"], result["willingness"]), width="stretch")
+    st.altair_chart(charts.alt_scores(result["capacity"], result["willingness"]), width="stretch")
 with right:
     st.markdown("**How we got here**")
-    st.markdown(
-        f"- *Ability to take risk* (your situation): **{result['capacity']:.1f} / 5**\n"
-        f"- *Comfort with risk* (your feelings and goal): **{result['willingness']:.1f} / 5**\n"
-        f"- We use the **lower** of the two, so your level is never above what you can afford."
-    )
+    st.markdown("We use the **lower** of your two scores, so your level is never above what you can afford.")
     for reason in result["reasons"]:
         st.warning(reason, icon="🛡️")
 
@@ -62,27 +67,114 @@ portfolio = build_portfolio(level, returns)
 value = backtest(portfolio, returns)
 stats = performance_stats(value)
 
-st.pyplot(charts.style_split(portfolio), width="stretch")
-c1, c2 = st.columns([1.3, 1])
+st.altair_chart(charts.alt_style_split(portfolio), width="stretch")
+c1, c2 = st.columns([1.4, 1])
 with c1:
-    st.pyplot(charts.allocation_bar(portfolio), width="stretch")
+    st.altair_chart(charts.alt_allocation(portfolio), width="stretch")
 with c2:
     st.markdown("**The holdings**")
     table = portfolio.copy()
     table["Weight"] = table["Weight"].map("{:.1%}".format)
     st.dataframe(table, hide_index=True, width="stretch")
+    st.caption("**Defensive** sectors sell everyday essentials and tend to move less. **Cyclical** sectors "
+               f"move more with the economy. Every sector keeps at least {MIN_SECTOR_WEIGHT:.0%} and none gets "
+               "more than 25% of the shares part. "
+               "Tickers are US sector ETFs, used here only as examples. Hover over the charts to see values.")
+
+# ----------------------------------------------------------------------------
+# Why this mix? (rule-based reasons, always consistent with the numbers)
+# ----------------------------------------------------------------------------
+st.divider()
+st.header("🧩 Why this mix?")
+why = why_this_mix(level, returns)
+for line in why["summary"]:
+    st.markdown(f"- {line}")
+why_table = why["table"][["Sector", "Style", "Share of portfolio", "Role", "Why"]]
+st.dataframe(
+    why_table, hide_index=True, width="stretch",
+    column_config={
+        "Share of portfolio": st.column_config.NumberColumn(format="percent"),
+        "Why": st.column_config.TextColumn("Why it got this share", width="large"),
+    },
+)
+st.caption("These reasons are worked out in Python from the same numbers the optimiser used, so they always "
+           "match the weights. Ask the AI below to explain any of them in simpler words.")
+
+# ----------------------------------------------------------------------------
+# Compare with the levels either side (sample portfolios)
+# ----------------------------------------------------------------------------
+st.divider()
+st.header("⚖️ Compare with the levels either side")
+st.caption("The same calculation for one level more cautious and one level more adventurous, so you can see "
+           "the trade-off between a smoother ride and more growth.")
+levels = compare_levels(level, returns)
+st.altair_chart(charts.alt_compare_levels(levels), width="stretch")
+for col, item in zip(st.columns(len(levels)), levels):
+    with col:
+        with st.container(border=True):
+            tag = " · you" if item["is_user"] else ""
+            st.markdown(f"**Level {item['level']} – {item['name']}{tag}**")
+            totals = item["portfolio"].groupby("Style")["Weight"].sum()
+            st.markdown(f"Cash **{totals.get('Cash', 0):.0%}** · Defensive **{totals.get('Defensive', 0):.0%}** · "
+                        f"Cyclical **{totals.get('Cyclical', 0):.0%}**")
+            st_ = item["stats"]
+            st.markdown(f"Past average yearly return: **{st_['Average yearly return']:.1%}**  \n"
+                        f"Yearly ups and downs: **{st_['Yearly volatility']:.1%}**  \n"
+                        f"Biggest fall from a peak: **{st_['Biggest fall from a peak']:.1%}**")
+st.caption("Past figures from the same back-test as below (in-sample, not a prediction).")
+
+# ----------------------------------------------------------------------------
+# Target planner (bootstrap simulation from past monthly returns)
+# ----------------------------------------------------------------------------
+st.divider()
+st.header("🎯 How long might it take to reach your target?")
+p1, p2, p3, p4 = st.columns(4)
+target = p1.number_input("Target (€)", min_value=100, step=500, value=int(profile["target_amount"]))
+start = p2.number_input("Starting amount (€)", min_value=0, step=100, value=int(profile["start_amount"]))
+monthly = p3.number_input("Every month (€)", min_value=0, step=25, value=int(profile["monthly"]))
+assumption = p4.selectbox("Future returns", ["Cautious (half the past average)", "Same as the past average"],
+                          help="2018 onwards was a strong period for shares. The cautious setting assumes "
+                               "only half the past average return, with the same ups and downs.")
+scale = 0.5 if assumption.startswith("Cautious") else 1.0
+
+if target <= start:
+    st.success("Your starting amount already covers this target.")
+    plan_facts = None
+else:
+    port_ret = portfolio_monthly_returns(portfolio, returns)
+    target_months = (profile["target_year"] - date.today().year) * 12
+    sim = simulate_values(port_ret, start, monthly, return_scale=scale)
+    plan = summarise(sim, target, start, monthly, target_months)
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Typical time", describe_months(plan["typical"]), date_after(plan["typical"]), delta_color="off")
+    k2.metric("If markets are strong", describe_months(plan["fast"]), "1 in 10 chance of being this fast",
+              delta_color="off")
+    k3.metric("If markets are weak", describe_months(plan["slow"]), "1 in 10 chance of being this slow",
+              delta_color="off")
+    k4.metric(f"Chance of reaching it by {profile['target_year']}", f"{plan['chance_by_target']:.0%}")
+    st.altair_chart(charts.alt_projection(plan["fan"], target), width="stretch")
     st.caption(
-        "**Defensive** sectors sell everyday essentials and tend to move less. "
-        "**Cyclical** sectors move more with the economy. No sector gets more than 25% "
-        "of the shares part. Tickers are US sector ETFs, used here only as examples."
+        f"How this works: we take this portfolio's real monthly returns ({returns.index[0]:%b %Y}–"
+        f"{returns.index[-1]:%b %Y}), {'halve the average return, ' if scale < 1 else ''}then create 2,000 "
+        "possible futures by re-drawing past months at random, adding your monthly amount each month. "
+        "It ignores fees, taxes and inflation. **This is a simulation of possibilities, not a forecast.**"
     )
+    plan_facts = {
+        "target": f"€{target:,.0f}", "start": f"€{start:,.0f}", "monthly": f"€{monthly:,.0f}",
+        "assumption": assumption,
+        "typical_time": describe_months(plan["typical"]),
+        "fast_case_1_in_10": describe_months(plan["fast"]),
+        "slow_case_1_in_10": describe_months(plan["slow"]),
+        f"chance_by_{profile['target_year']}": f"{plan['chance_by_target']:.0%}",
+    }
 
 # ----------------------------------------------------------------------------
 # Past back-test
 # ----------------------------------------------------------------------------
 st.divider()
 st.header("How this mix behaved in the past")
-st.pyplot(charts.backtest_line(value), width="stretch")
+st.altair_chart(charts.alt_backtest(value), width="stretch")
 s1, s2, s3, s4 = st.columns(4)
 s1.metric("Average yearly return", f"{stats['Average yearly return']:.1%}")
 s2.metric("Yearly ups and downs (volatility)", f"{stats['Yearly volatility']:.1%}")
@@ -90,49 +182,82 @@ s3.metric("Worst single month", f"{stats['Worst month']:.1%}")
 s4.metric("Biggest fall from a peak", f"{stats['Biggest fall from a peak']:.1%}")
 st.caption(
     f"Monthly data from {returns.index[0]:%b %Y} to {returns.index[-1]:%b %Y}; source: {source}. "
-    "Rebalanced monthly, cash assumed to earn 0%, no fees or taxes. The weights were chosen "
-    "using this same data, so the past results look better than a real investor would "
-    "have seen. **Past performance does not predict future returns.**"
+    "Rebalanced monthly, cash assumed to earn 0%, no fees or taxes. The weights were chosen using this same "
+    "data, so the past results look better than a real investor would have seen. "
+    "**Past performance does not predict future returns.**"
 )
 
 # ----------------------------------------------------------------------------
-# AI explanation
+# Save this portfolio to a file for the Portfolio manager (we store nothing)
+# ----------------------------------------------------------------------------
+st.divider()
+st.header("💾 Keep this portfolio")
+st.caption("Download your example portfolio and load it on the **Portfolio manager** page later to see how it "
+           "has drifted. The file stays with you; DAMM Hub doesn't store it.")
+try:
+    quotes, quote_source = cached_quotes(get_finnhub_key())
+    start_prices = dict(zip(quotes["Ticker"], quotes["Price ($)"]))
+    price_note = f"today's prices ({quote_source})"
+except NewsUnavailable:
+    prices_df, _ = cached_prices()
+    start_prices = prices_df.iloc[-1].to_dict()
+    price_note = f"the latest month-end prices ({prices_df.index[-1]:%b %Y})"
+invest_amount = max(float(start), 1.0)
+record = make_record(portfolio, level, invest_amount, start_prices)
+e1, e2, e3 = st.columns([1, 1, 2])
+e1.download_button("⬇️ Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
+                   mime="application/json", width="stretch")
+e2.download_button("⬇️ Download (CSV)", record_to_csv(record), file_name="damm_hub_portfolio.csv",
+                   mime="text/csv", width="stretch")
+e3.caption(f"Records €{invest_amount:,.0f} (your starting amount) split by the weights above, at {price_note}. "
+           "No name or personal details are in the file.")
+
+# ----------------------------------------------------------------------------
+# Chat about the portfolio: conversation scrolls, question box fixed at the bottom
 # ----------------------------------------------------------------------------
 st.divider()
 st.header("🤖 Explain it to me")
-st.caption("The AI explains the numbers above. It doesn't choose them, and it never sees your name or gender.")
+st.caption("Ask anything about your example portfolio. The AI explains the numbers above; it doesn't choose "
+           "them, and it never sees your name or gender.")
 
-if st.button("Explain my example portfolio", type="primary",
-             disabled=st.session_state.explanation is not None):
-    facts = build_portfolio_facts(profile, st.session_state.answers, result,
-                                  settings["name"], portfolio, stats)
-    with st.spinner("Writing a plain-English explanation…"):
-        text, error = explain_portfolio(facts)
-    if error:
-        st.warning(f"{error} Here's a simple explanation instead.")
-        text = fallback_explanation(result, settings["name"], portfolio)
-    st.session_state.explanation = text
+facts = build_portfolio_facts(profile, ss.answers, result, settings["name"], portfolio, stats, plan_facts)
+facts["why_this_mix"] = reasons_for_ai(why)
+EXPLAIN = "Explain my example portfolio"
+SUGGESTIONS = [EXPLAIN, "Why did some sectors get only 2%?", "What does defensive vs cyclical mean?",
+               "How realistic is my target?"]
+picked = None
+for col, text in zip(st.columns(len(SUGGESTIONS)), SUGGESTIONS):
+    if col.button(text, width="stretch", key=f"sugg_{text}"):
+        picked = text
 
-if st.session_state.explanation:
-    with st.container(border=True):
-        st.markdown(st.session_state.explanation)
-    if st.button("Write a new explanation"):
-        st.session_state.explanation = None
-        st.rerun()
-elif not gemini_available():
-    st.caption("🔴 No Gemini key found, so a simple built-in explanation will be shown.")
+chat_box = st.container(height=440, border=True)
+with chat_box:
+    if not ss.portfolio_chat:
+        with st.chat_message("assistant"):
+            st.markdown(f"Hi {profile['name']}! Tap **{EXPLAIN}** or type a question below. 👇")
+    for message in ss.portfolio_chat:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
-# ----------------------------------------------------------------------------
-# Download (no name or gender included)
-# ----------------------------------------------------------------------------
-summary = {
-    "risk_level": level, "risk_level_name": settings["name"],
-    "capacity_score": result["capacity"], "willingness_score": result["willingness"],
-    "portfolio": {r.Sector: round(r.Weight, 4) for r in portfolio.itertuples()},
-    "note": "Educational example, not financial advice.",
-}
-st.download_button("Download my results (JSON)", json.dumps(summary, indent=2),
-                   file_name="my_example_portfolio.json", mime="application/json")
-st.page_link("views/sentiment.py", label="Next: see today's market mood for these sectors →", icon="📰")
+typed = st.chat_input("Ask about your example portfolio…")  # pinned to the bottom of the page
+question = typed or picked
+if question:
+    ss.portfolio_chat.append({"role": "user", "content": question})
+    with chat_box:
+        with st.chat_message("user"):
+            st.markdown(question)
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking…"):
+                answer, error = portfolio_chat_reply(facts, ss.portfolio_chat)
+            if error and question == EXPLAIN:
+                answer = f"*{error}* Here's a simple explanation instead.\n\n" + \
+                         fallback_explanation(result, settings["name"], portfolio)
+            elif error:
+                answer = f"Sorry, I can't answer right now: {error}"
+            st.markdown(answer)
+    ss.portfolio_chat.append({"role": "assistant", "content": answer})
+
+if not gemini_available():
+    st.caption("🔴 No Gemini key found: only the built-in explanation is available.")
 
 disclaimer()

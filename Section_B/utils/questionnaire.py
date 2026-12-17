@@ -181,3 +181,102 @@ def score_answers(answers: dict) -> dict:
         "level": level,
         "reasons": reasons,
     }
+
+
+# ----------------------------------------------------------------------------
+# Plain-English explanations shown behind the "i" button on each question
+# ----------------------------------------------------------------------------
+EXPLANATIONS = {
+    "q1": {
+        "why": "How soon you need the money is the biggest factor in how much risk makes sense. "
+               "Markets can fall, and recovering takes time.",
+        "options": {
+            "Within 1 year": "Money for something very soon. A fall might not recover in time, so safety matters most.",
+            "1–3 years": "A short time. Only small ups and downs make sense.",
+            "3–5 years": "A medium time. Some ups and downs are fine, but a big fall near the end could still hurt.",
+            "5–10 years": "A fairly long time. There's usually time to recover from a fall.",
+            "More than 10 years": "A long time. Short-term falls matter less because there are many years to recover.",
+        },
+    },
+    "q2": {
+        "why": "An emergency fund means a surprise bill won't force you to sell investments at a bad moment.",
+        "options": {
+            "I have no savings set aside": "Any surprise cost might force you to sell investments, maybe at a loss.",
+            "Less than 1 month": "A very small cushion.",
+            "1–3 months": "Some cushion, a reasonable start.",
+            "3–6 months": "A solid safety net.",
+            "More than 6 months": "A strong safety net, so you can leave investments alone in hard times.",
+        },
+    },
+    "q3": {
+        "why": "A steady income lets you keep paying your bills (and saving) without touching your investments when markets fall.",
+        "options": {
+            "I don't have a regular income right now": "You may need your savings for living costs, so less risk is safer.",
+            "It changes a lot from month to month": "Some months may be tight, so you might need to dip into savings.",
+            "Fairly steady (e.g. part-time or a contract)": "Mostly predictable, with some uncertainty.",
+            "Very steady (e.g. permanent job)": "Reliable income, so you can usually ride out a market fall.",
+        },
+    },
+    "q4": {
+        "why": "If this money is most of what you have, a loss would hurt a lot more.",
+        "options": {
+            "Almost all of it (75%+)": "Losing part of it would affect your whole financial life, so take care.",
+            "About half to three-quarters": "A big share of your savings.",
+            "About a quarter to a half": "A meaningful amount, but you have other savings too.",
+            "Less than a quarter": "A small part of your savings, so a fall would be easier to handle.",
+        },
+    },
+    "q5": {
+        "why": "Taking money out early can mean selling just after a fall and turning a temporary dip into a real loss.",
+        "options": {
+            "Very likely": "You may need to sell at a bad time, so lower risk is safer.",
+            "Possibly": "There's some chance you'll need it early.",
+            "Very unlikely": "You can probably leave it invested through ups and downs.",
+        },
+    },
+    "q6": {
+        "why": "How you'd actually react matters. Selling in a panic is one of the most common ways people lose money.",
+        "options": {
+            "Sell everything to stop the losses": "You'd lock in the loss. A calmer mix may stop you getting to this point.",
+            "Sell some of it": "A cautious reaction; a gentler mix may suit you.",
+            "Do nothing and wait": "You'd give prices time to recover, a common long-term approach.",
+            "Invest more while prices are low": "You see falls as a chance to buy cheaper, which suits people very comfortable with risk.",
+        },
+    },
+    "q7": {
+        "why": "Your gut feeling about watching your balance move up and down from week to week.",
+        "options": {
+            "1": "Very uncomfortable: drops would really worry you.",
+            "3": "In the middle: you'd notice, but you wouldn't panic.",
+            "5": "Relaxed: day-to-day moves don't bother you.",
+        },
+    },
+    "q8": {
+        "why": "Bigger possible gains usually come with bigger possible losses. These made-up examples show that trade-off.",
+        "options": {
+            "A: best year +4%, worst year −2%": "Small ups and downs, small growth.",
+            "B: best year +8%, worst year −8%": "Moderate ups and downs.",
+            "C: best year +15%, worst year −18%": "More growth possible, but a bad year could lose almost a fifth.",
+            "D: best year +25%, worst year −32%": "The most growth possible, but a bad year could lose about a third.",
+        },
+    },
+    "q9": {
+        "why": "People who have seen markets go up and down before are often calmer during a fall.",
+        "options": {
+            "None at all": "Completely new, which is perfectly fine. This site is built for you.",
+            "I've read about it but never invested": "You know some ideas but haven't felt a real fall yet.",
+            "I've invested a little (e.g. an app or a fund)": "Some real experience with small amounts.",
+            "I invest regularly and understand the ups and downs": "You've seen markets move and know what to expect.",
+        },
+    },
+    "q10": {
+        "why": "Your return goal: what you hope this money will do for you.",
+        "options": {
+            "Keep it safe, even if it barely grows": "Protecting the money comes first, even if rising prices slowly eat into it.",
+            "Grow a little faster than prices rise (inflation)": "Keep your money's buying power, with low risk.",
+            "Steady growth with some ups and downs": "A balance between growth and stability.",
+            "Strong growth, and I accept bigger swings": "Growth matters more than a smooth ride.",
+            "As much growth as possible, and big losses along the way are OK": "You accept large falls for the chance of the highest growth.",
+        },
+    },
+}

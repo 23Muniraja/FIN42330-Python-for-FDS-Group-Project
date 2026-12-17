@@ -1,5 +1,5 @@
 """
-Shared settings for the website: API keys, sector list, risk levels and chart colours.
+Shared settings for DAMM Hub: API keys, sector list, risk levels and chart colours.
 
 Every other module imports from here, so a change (for example a new risk level
 or a different Gemini model) only has to be made in one place.
@@ -10,6 +10,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# --- Website name ---------------------------------------------------------------
+APP_NAME = "DAMM Hub"
+APP_TAGLINE = "Investing and Learning"
+APP_VERSION = "1.3"
+
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -18,6 +23,8 @@ DATA_DIR.mkdir(exist_ok=True)
 PRICES_CACHE = DATA_DIR / "sector_prices_monthly.csv"
 NEWS_CACHE = DATA_DIR / "news_cache.csv"
 QUOTES_CACHE = DATA_DIR / "quotes_cache.csv"
+REVIEWS_FILE = DATA_DIR / "reviews.json"
+SENTIMENT_HISTORY = DATA_DIR / "sentiment_history.csv"  # scored headlines kept for the 5-day trend
 
 # --- API keys (read from the .env file next to app.py) -----------------------
 load_dotenv(BASE_DIR / ".env")
@@ -64,9 +71,10 @@ RISK_LEVELS = {
     2: {"name": "Careful", "lambda": 6, "cash": 0.20},
     3: {"name": "Balanced", "lambda": 4, "cash": 0.10},
     4: {"name": "Growth", "lambda": 3, "cash": 0.05},
-    5: {"name": "Adventurous", "lambda": 2, "cash": 0.00},
+    5: {"name": "Adventurous", "lambda": 1, "cash": 0.00},  # v1.3: was 2; 1 makes level 5 clearly bolder
 }
 MAX_SECTOR_WEIGHT = 0.25  # no single sector gets more than 25% of the equity part
+MIN_SECTOR_WEIGHT = 0.02  # every sector keeps at least 2% of the equity part (real diversification)
 
 # --- Chart colours (validated colour-blind-safe palette) -----------------------
 COLOURS = {
@@ -76,6 +84,11 @@ COLOURS = {
     "positive": "#257de0",    # diverging pair for sentiment: blue = positive
     "negative": "#ec4647",    #                               red  = negative
     "neutral": "#c2c2c2",
+    "brand": "#245b70",       # DAMM Hub teal (design option C, "Calm Clarity")
+    "brand_dark": "#12313a",  # headings
+    "brand_tint": "#d5e9ec",  # soft teal panels
+    "check": "#3f9a6e",       # green tick circles
+    "band": "#9cc5f2",        # light blue for ranges in charts
     "text": "#191919",
     "text_secondary": "#666666",
     "grid": "#e7e7e7",

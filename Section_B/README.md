@@ -1,21 +1,44 @@
-# First Portfolio Guide – Section B (FIN42330)
+# DAMM Hub – Investing and Learning (FIN42330 Section B)
 
-An educational Streamlit website for beginner investors. Users fill in a short profile and a
-10-question risk questionnaire. Python then turns the answers into a risk level and builds an
+An educational Streamlit website for beginner investors. Users build a profile on step-by-step
+cards and answer a 10-question risk questionnaire (a piggy bank fills as they go). Python then turns the answers into a risk level and builds an
 **example** portfolio (a cash share plus a split across the 11 US stock-market sectors) using
-mean-variance optimisation. Google's **Gemini** AI explains the result in plain English, rates
-today's **Finnhub** market news by sector, and answers beginner questions.
+mean-variance optimisation, plus a target planner that simulates how long a savings target might
+take. Google's **Gemini** AI explains the result in a chat, rates today's **Finnhub** market news by
+sector, and answers beginner questions. Peers can leave reviews and see developer updates.
 
 *Educational tool only. It does not give financial advice.*
 
-## How to run
+## How to run (step by step, Mac)
+
+**First time**
+
+1. Open **Terminal** (press Cmd + Space, type `Terminal`, press Enter).
+2. Go to this folder. Type `cd ` (with a space), drag the `Section_B` folder from Finder into the
+   Terminal window, then press Enter.
+3. Check Python is installed: `python3 --version` (3.10 or newer).
+4. Create a private environment for the packages, so they don't clash with others:
+   `python3 -m venv .venv`
+5. Switch it on: `source .venv/bin/activate` (the prompt now starts with `(.venv)`).
+6. Install the packages: `pip install -r requirements.txt` (takes a minute or two).
+7. Check your keys: open `.env` in TextEdit and make sure both lines have a key after the `=`.
+   (`.env` is hidden in Finder: press Cmd + Shift + . to show hidden files.)
+8. Save backup data (needs internet): `python refresh_data.py`
+9. Start the website: `streamlit run app.py`. Your browser opens at http://localhost:8501.
+10. To stop it, click the Terminal window and press Ctrl + C.
+
+> **After updating any files, always stop the server (Ctrl + C) and start it again.** A server left
+> running can mix old and new code and show errors like `KeyError: 'brand_tint'`.
+
+**Every time after that**
 
 ```bash
-pip install -r requirements.txt
+cd <drag the Section_B folder here>
+source .venv/bin/activate
 streamlit run app.py
 ```
 
-Then open the address Streamlit prints (usually http://localhost:8501).
+On Windows, use `py -m venv .venv` and `.venv\Scripts\activate` instead of steps 4–5.
 
 ## API keys
 
@@ -46,22 +69,31 @@ python refresh_data.py
 ## Folder structure
 
 ```
-app.py               page navigation (start here)
+app.py               page style + navigation bar along the top (start here)
+.streamlit/          theme colours
+assets/logo.svg      DAMM Hub logo
 views/               one file per page
-  home.py            welcome page
-  profile.py         profile form + 10-question questionnaire
-  portfolio.py       risk level, sector split, past back-test, AI explanation
+  home.py            home page: feature cards + two big start buttons
+  profile.py         step-by-step profile cards, 10 questions, piggy-bank progress
+  portfolio.py       risk level, split, why this mix, level comparison, target planner,
+                     back-test, file export, portfolio chat
+  manager.py         load a saved portfolio file: drift and rebalancing
   sentiment.py       Finnhub news and quotes, AI sentiment by sector
   learn.py           sourced educational topics + Ask AI chat
+  reviews.py         peer reviews + developer updates
 utils/               logic, kept separate from the pages
   config.py          keys, sectors, risk levels, colours
   questionnaire.py   questions and scoring rules
   portfolio.py       data loading, optimiser, back-test (NumPy/Pandas/SciPy)
+  projection.py      target planner simulation (bootstrap of past monthly returns)
+  explain.py         rule-based "Why this mix?" reasons
+  manager.py         portfolio files (JSON/CSV), drift and rebalancing maths
+  reviews.py         saving/loading reviews + the developer update log
   llm.py             Gemini calls and system messages
   news.py            Finnhub requests and Pandas sentiment summary
   education.py       hand-written Learn content with sources
-  charts.py          Matplotlib charts
-  ui.py              sidebar, session state, cached loaders
+  charts.py          interactive Altair charts + Matplotlib infographics
+  ui.py              CSS, piggy bank, sidebar, session state, cached loaders
 refresh_data.py      saves backup data into data/
 data/                saved data (created automatically)
 ```
@@ -70,4 +102,6 @@ data/                saved data (created automatically)
 
 There is no sign-up. Everything the user enters is kept only in the browser session
 (`st.session_state`) and is deleted when the tab is closed. The user's name and gender are never
-sent to the AI or used in any calculation.
+sent to the AI or used in any calculation. The only thing saved to disk is a review, if someone
+chooses to leave one (`data/reviews.json`), and the scores of public news headlines for the 5-day
+mood trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import requests
 
-from utils.config import NEWS_CACHE, QUOTES_CACHE, SECTORS
+from utils.config import NEWS_CACHE, QUOTES_CACHE, SECTORS, SENTIMENT_HISTORY
 
 FINNHUB_URL = "https://finnhub.io/api/v1"
 TIMEOUT = 10  # seconds
@@ -142,3 +142,72 @@ def sentiment_by_sector(scored: pd.DataFrame) -> pd.DataFrame:
                    .sort_values("avg_sentiment")
                    .reset_index())
     return table
+
+
+# ----------------------------------------------------------------------------
+# 5-day mood trend (v1.2)
+# Every scored headline is kept in data/sentiment_history.csv (headline text and score only,
+# nothing about users). Daily averages are built from it with Pandas. The trend only grows as
+# the site is used on different days: it describes recent mood, it does not forecast it.
+# ----------------------------------------------------------------------------
+HISTORY_COLUMNS = ["datetime", "headline", "sector", "sentiment", "method"]
+
+
+def load_history() -> pd.DataFrame:
+    if not SENTIMENT_HISTORY.exists():
+        return pd.DataFrame(columns=HISTORY_COLUMNS)
+    try:
+        df = pd.read_csv(SENTIMENT_HISTORY)
+        df["datetime"] = pd.to_datetime(df["datetime"], utc=True, format="mixed")
+        return df
+    except Exception:
+        return pd.DataFrame(columns=HISTORY_COLUMNS)  # a damaged file shouldn't break the page
+
+
+def save_to_history(scored: pd.DataFrame, method: str) -> int:
+    """Add newly scored headlines to the history (skipping ones already saved). Returns how many were added."""
+    new = scored[["datetime", "headline", "sector", "sentiment"]].copy()
+    new["datetime"] = pd.to_datetime(new["datetime"], utc=True)
+    new["method"] = method
+    old = load_history()
+    if not old.empty:
+        new = new[~new["headline"].isin(set(old["headline"]))]
+    if new.empty:
+        return 0
+    combined = pd.concat([old, new], ignore_index=True) if not old.empty else new
+    tmp = SENTIMENT_HISTORY.with_suffix(".tmp")
+    combined.to_csv(tmp, index=False)
+    tmp.replace(SENTIMENT_HISTORY)
+    return len(new)
+
+
+def daily_mood(history: pd.DataFrame, days: int = 5, sectors: set[str] | None = None) -> pd.DataFrame:
+    """Average mood per day (by headline publish date, UTC) for the last `days` days that have news."""
+    if history.empty:
+        return pd.DataFrame(columns=["date", "mood", "headlines", "rolling"])
+    df = history if not sectors else history[history["sector"].isin(sectors)]
+    daily = (df.assign(date=df["datetime"].dt.tz_convert("UTC").dt.date)
+               .groupby("date").agg(mood=("sentiment", "mean"), headlines=("sentiment", "size"))
+               .reset_index().sort_values("date").tail(days))
+    daily["rolling"] = daily["mood"].rolling(3, min_periods=1).mean()  # 3-day rolling average
+    daily["date"] = pd.to_datetime(daily["date"])
+    return daily.reset_index(drop=True)
+
+
+def trend_message(daily: pd.DataFrame, threshold: float = 0.1) -> tuple[str, str]:
+    """Compare the latest day with the average of the earlier days in the window."""
+    if len(daily) < 2:
+        return ("Not enough days yet",
+                "Only one day of headlines saved so far. Come back tomorrow and refresh to start the trend.")
+    latest, earlier = daily["mood"].iloc[-1], daily["mood"].iloc[:-1].mean()
+    change = latest - earlier
+    n = len(daily) - 1
+    if change > threshold:
+        label = "Mood is improving"
+    elif change < -threshold:
+        label = "Mood is worsening"
+    else:
+        label = "Mood is steady"
+    detail = (f"Latest day {latest:+.2f} vs {earlier:+.2f} on average over the previous {n} day"
+              f"{'s' if n != 1 else ''} (change {change:+.2f}). This describes recent news, it is not a forecast.")
+    return label, detail

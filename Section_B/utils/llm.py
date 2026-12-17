@@ -2,7 +2,8 @@
 Everything that talks to the Gemini API.
 
 The LLM is used for three jobs, each with its own system message:
-  1. explain the example portfolio that Python has already calculated
+  1. explain the example portfolio that Python has already calculated, and answer
+     follow-up questions about it (portfolio chat)
   2. answer beginner questions in the "Ask AI" chat
   3. score news headlines for sentiment and tag them with a sector
 
@@ -17,21 +18,27 @@ from utils.config import GEMINI_MODEL, SECTOR_NAMES, get_gemini_key
 # ----------------------------------------------------------------------------
 # System messages
 # ----------------------------------------------------------------------------
-SYSTEM_PORTFOLIO = """You are a friendly investing teacher on an educational website for beginners.
-Python has already calculated an EXAMPLE portfolio for the user. Your job is only to explain it.
+SYSTEM_PORTFOLIO_CHAT = """You are a friendly investing teacher inside the "My example portfolio" page of DAMM Hub,
+an educational website for beginners. Python has already calculated the user's EXAMPLE portfolio
+and a target-planner simulation. The facts are given below. Answer the user's questions about them.
 
 Rules:
-- Use plain, warm English. Short sentences. Explain any finance word the first time you use it.
-- Explain: what their risk level means, why the cash share is the size it is, why some sectors
-  are "defensive" and others "cyclical", and how spreading money across sectors manages risk.
-- Use ONLY the numbers given to you. Never invent figures, forecasts or expected returns.
-- Never promise or predict returns. If you mention the historical back-test, say clearly that
-  past performance does not predict the future.
+- Plain, warm English. Explain any finance word the first time you use it.
+- If asked to explain the portfolio as a whole, use three short sections with the headings
+  "Your risk level", "How your example portfolio is built", "Things to keep in mind"
+  (max 250 words). For other questions answer in at most 120 words.
+- Use ONLY the facts given. Never invent figures, forecasts or expected returns.
+- To explain why a sector got its share, use the "why_this_mix" reasons: you may say them more
+  simply, but never contradict or add to them.
+- The back-test and target planner use past data: always say they are not predictions.
 - Never tell the user to buy or sell a specific investment, and never change the weights.
-  Say it is an educational example, not financial advice.
+  Say it is an educational example, not financial advice; for personal decisions suggest a
+  regulated financial adviser.
 - If the user's situation suggests caution (low savings, money needed soon), say so kindly.
-- Format: three short sections with the headings "Your risk level", "How your example
-  portfolio is built", "Things to keep in mind". At most 250 words in total."""
+- If a question has nothing to do with investing or this portfolio, gently steer back.
+
+FACTS:
+"""
 
 SYSTEM_CHAT = """You are "Ask AI", a patient investing teacher on an educational website for beginners
 (many users are students or new to investing).
@@ -111,7 +118,7 @@ def ask_gemini(system: str, contents, temperature: float = 0.3,
 # Job 1: explain the portfolio
 # ----------------------------------------------------------------------------
 def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name: str,
-                          portfolio, stats: dict) -> dict:
+                          portfolio, stats: dict, plan: dict | None = None) -> dict:
     """
     Collect the facts the LLM is allowed to use.
     Name and gender are deliberately left out: they are not needed and must not
@@ -122,8 +129,9 @@ def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name
         "occupation": profile.get("occupation"),
         "goal": profile.get("goal"),
         "target_year": profile.get("target_year"),
-        "amount_to_start": profile.get("amount"),
-        "monthly_amount": profile.get("monthly"),
+        "target_amount": f"€{profile.get('target_amount', 0):,.0f}",
+        "amount_to_start": f"€{profile.get('start_amount', 0):,.0f}",
+        "monthly_amount": f"€{profile.get('monthly', 0):,.0f}",
         "key_answers": {
             "needs the money in": answers.get("q1"),
             "emergency savings cover": answers.get("q2"),
@@ -139,6 +147,7 @@ def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name
                               for r in portfolio.itertuples()},
         "historical_backtest": {k: (f"{v:.1%}" if k != "Final value" else f"€{v:,.0f} from €1,000")
                                 for k, v in stats.items()},
+        "target_planner_simulation": plan or "not calculated",
     }
 
 
@@ -159,10 +168,10 @@ def fallback_explanation(result: dict, level_name: str, portfolio) -> str:
     )
 
 
-def explain_portfolio(facts: dict) -> tuple[str | None, str | None]:
-    prompt = ("Explain this example portfolio to the user.\n\nFacts (use only these):\n"
-              + json.dumps(facts, indent=2, ensure_ascii=False))
-    return ask_gemini(SYSTEM_PORTFOLIO, prompt, temperature=0.3)
+def portfolio_chat_reply(facts: dict, history: list[dict], max_turns: int = 8) -> tuple[str | None, str | None]:
+    """Answer a question about the user's own portfolio; the facts go in the system message."""
+    system = SYSTEM_PORTFOLIO_CHAT + json.dumps(facts, indent=2, ensure_ascii=False)
+    return ask_gemini(system, history[-max_turns:], temperature=0.3)
 
 
 # ----------------------------------------------------------------------------
