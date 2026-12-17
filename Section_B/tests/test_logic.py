@@ -1,0 +1,151 @@
+"""
+Automated checks of DAMM Hub: data, scoring, portfolio maths, target planner, portfolio files,
+what is sent to the AI (privacy) and how its answers are checked, and news storage.
+
+Run from the Section_B folder (needs data/sector_prices_monthly.csv, made by refresh_data.py):
+    pip install pytest
+    python -m pytest tests -q
+No API keys are needed: AI calls are replaced by fakes, so nothing is sent anywhere.
+"""
+import json, sys
+from pathlib import Path
+from unittest import mock
+import numpy as np, pandas as pd, pytest
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the app folder
+from utils.config import RISK_LEVELS, SECTORS, MIN_SECTOR_WEIGHT, MAX_SECTOR_WEIGHT
+from utils.questionnaire import QUESTIONS, score_answers
+from utils.portfolio import monthly_returns, build_portfolio, backtest, performance_stats, estimate_inputs, optimise_weights
+from utils import llm, manager, news, projection
+from utils.explain import why_this_mix
+
+PRICES = pd.read_csv(Path(__file__).resolve().parent.parent / "data" / "sector_prices_monthly.csv", index_col=0, parse_dates=True)
+R = monthly_returns(PRICES)
+
+def answers(pick):  # pick(question) -> answer
+    return {q["id"]: pick(q) for q in QUESTIONS}
+LOWEST = answers(lambda q: 1 if q["type"] == "slider" else q["options"][0][0])
+HIGHEST = answers(lambda q: 5 if q["type"] == "slider" else q["options"][-1][0])
+
+# ---------------- Data collection ----------------
+def test_price_data_complete():
+    assert list(PRICES.columns) == list(SECTORS)
+    assert PRICES.isna().sum().sum() == 0 and len(PRICES) >= 90
+    assert (R.abs() < 0.5).all().all()           # no impossible monthly moves
+
+# ---------------- Questionnaire scoring ----------------
+def test_extremes():
+    assert score_answers(LOWEST)["level"] == 1 and score_answers(HIGHEST)["level"] == 5
+def test_horizon_cap():
+    a = dict(HIGHEST); a["q1"] = "1–3 years"
+    r = score_answers(a); assert r["level"] == 2 and any("soon" in x for x in r["reasons"])
+def test_lower_of_two_scores():
+    a = dict(HIGHEST); a.update({"q2": "I have no savings set aside", "q3": "I don't have a regular income right now",
+                                 "q4": "Almost all of it (75%+)", "q5": "Very likely"})
+    r = score_answers(a); assert r["willingness"] > r["capacity"] and r["level"] <= round(r["capacity"] + 0.5)
+def test_missing_answer_rejected():
+    a = dict(HIGHEST); a.pop("q4")
+    with pytest.raises(ValueError): score_answers(a)
+
+# ---------------- Portfolio processing ----------------
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_weights_valid(level):
+    p = build_portfolio(level, R)
+    assert abs(p.Weight.sum() - 1) < 1e-6 and len(p[p.Ticker != "CASH"]) == 11
+    eq = 1 - RISK_LEVELS[level]["cash"]
+    shares = p[p.Ticker != "CASH"].Weight / eq
+    assert shares.min() >= MIN_SECTOR_WEIGHT - 1e-4 and shares.max() <= MAX_SECTOR_WEIGHT + 1e-4
+def test_risk_rises_with_level():
+    cyc = [build_portfolio(l, R).query("Style=='Cyclical'").Weight.sum() for l in range(1, 6)]
+    vol = [performance_stats(backtest(build_portfolio(l, R), R))["Yearly volatility"] for l in range(1, 6)]
+    assert all(b > a for a, b in zip(cyc, cyc[1:])) and all(b > a for a, b in zip(vol, vol[1:]))
+def test_why_matches_weights():
+    w = why_this_mix(3, R)["table"]; p = build_portfolio(3, R).set_index("Ticker").Weight
+    for row in w.itertuples():
+        assert abs(row._4 - p[row.Ticker]) < 1e-9
+        share = row._4 / (1 - RISK_LEVELS[3]["cash"])
+        if row.Role == "At the minimum": assert share <= MIN_SECTOR_WEIGHT + 0.004
+        if row.Role == "At the maximum": assert share >= MAX_SECTOR_WEIGHT - 0.004
+
+# ---------------- Target planner ----------------
+def test_projection_zero_returns_exact():
+    flat = pd.Series(np.zeros(60))
+    v = projection.simulate_values(flat, 1000, 100, months=120, n_paths=50)
+    hits = projection.months_to_target(v, 2000)
+    assert set(hits) == {10.0}                    # 1000 + 10 x 100 = 2000 after 10 months
+def test_projection_cautious_slower():
+    pr = projection.portfolio_monthly_returns(build_portfolio(3, R), R)
+    a = projection.summarise(projection.simulate_values(pr, 1000, 100, return_scale=0.5), 20000, 1000, 100, 60)
+    b = projection.summarise(projection.simulate_values(pr, 1000, 100, return_scale=1.0), 20000, 1000, 100, 60)
+    assert a["typical"] >= b["typical"] and a["fast"] <= a["typical"] <= a["slow"]
+
+# ---------------- Portfolio files (storage stays with the user) ----------------
+def test_file_round_trip_and_no_personal_data():
+    rec = manager.make_record(build_portfolio(3, R), 3, 2000, PRICES.iloc[-1].to_dict())
+    for name, data in [("p.json", manager.record_to_json(rec)), ("p.csv", manager.record_to_csv(rec))]:
+        back = manager.parse_upload(name, data.encode())
+        df = manager.drift_table(back, PRICES.iloc[-1].to_dict())
+        assert abs(df["Value now"].sum() - 2000) < 0.01 and df["Drift (points)"].abs().max() < 0.001  # file rounds units to 6 decimals
+        assert "MJ" not in data and "gender" not in data.lower() and '"name"' not in data
+def test_rebalance_trades_balance():
+    rec = manager.make_record(build_portfolio(3, R), 3, 2000, PRICES.iloc[-13].to_dict())
+    df = manager.drift_table(rec, PRICES.iloc[-1].to_dict())
+    t = df["Value now"].sum() * df["Target weight"] - df["Value now"]
+    assert abs(t.sum()) < 1e-6                    # money sold = money bought
+    plan = manager.top_up_plan(df, 150); assert abs(plan["Add (€)"].sum() - 150) < 0.01
+@pytest.mark.parametrize("bad", [b"hello", b'{"holdings":[{"ticker":"AAPL","target_weight":1,"price_at_start":1,"units":1}]}',
+                                 b'{"holdings":[{"ticker":"XLK","target_weight":0.5,"price_at_start":1,"units":1}]}'])
+def test_bad_files_rejected(bad):
+    with pytest.raises(ValueError): manager.parse_upload("x.json", bad)
+
+# ---------------- AI: what is sent (privacy) and how answers are checked ----------------
+PROFILE = {"name": "Zaphod", "age": 24, "gender": "Non-binary", "occupation": "Student", "goal": "Retirement",
+           "target_amount": 15000.0, "target_year": 2032, "start_amount": 2000.0, "monthly": 150.0}
+def test_name_and_gender_never_sent():
+    p = build_portfolio(3, R); r = score_answers(HIGHEST)
+    facts = llm.build_portfolio_facts(PROFILE, HIGHEST, r, "Balanced", p, performance_stats(backtest(p, R)))
+    sent = {}
+    def fake(system, contents, **kw):
+        sent["system"], sent["contents"] = system, contents; return "ok", None
+    with mock.patch.object(llm, "ask_gemini", side_effect=fake):
+        llm.portfolio_chat_reply(facts, [{"role": "user", "content": "Explain my example portfolio"}])
+    blob = json.dumps(sent)
+    assert "Zaphod" not in blob and "Non-binary" not in blob and "gender" not in blob
+def test_sentiment_sends_only_headlines_and_cleans_answer():
+    sent = {}
+    def fake(system, contents, **kw):
+        sent["c"] = contents
+        return json.dumps({"x": [{"id": 0, "sentiment": 4, "sector": "Crypto"}, {"id": 1, "sentiment": -0.5, "sector": "Energy"}]}), None
+    with mock.patch.object(llm, "ask_gemini", side_effect=fake):
+        out, err = llm.score_headlines(["Stocks rally", "Oil falls"])
+    assert err is None and json.loads(sent["c"]) == [{"id": 0, "headline": "Stocks rally"}, {"id": 1, "headline": "Oil falls"}]
+    assert out[0]["sentiment"] == 1.0 and out[0]["sector"] == "General"   # clipped and cleaned
+def test_bad_ai_json_falls_back():
+    with mock.patch.object(llm, "ask_gemini", return_value=("not json", None)):
+        out, err = llm.score_headlines(["a"])
+    assert out is None and "word count" in err
+def test_missing_key_never_crashes(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    text, err = llm.ask_gemini("sys", "hi"); assert text is None and "GEMINI_API_KEY" in err
+def test_gemini_call_shape(monkeypatch):
+    """Checks the real google-genai call is built correctly (model, system message, JSON mode)."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    captured = {}
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            captured.update(model=model, contents=contents, config=config)
+            return mock.Mock(text='[{"id":0,"sentiment":0.3,"sector":"Technology"}]')
+    with mock.patch("google.genai.Client", return_value=mock.Mock(models=FakeModels())):
+        out, err = llm.score_headlines(["Chip stocks climb"])
+    assert err is None and out[0]["sector"] == "Technology"
+    assert captured["model"] == llm.GEMINI_MODEL and captured["config"].response_mime_type == "application/json"
+    assert "label financial news" in captured["config"].system_instruction
+
+# ---------------- News storage and trend ----------------
+def test_history_dedupe_and_trend(tmp_path, monkeypatch):
+    monkeypatch.setattr(news, "SENTIMENT_HISTORY", tmp_path / "h.csv")
+    df = pd.DataFrame({"datetime": pd.to_datetime(["2026-12-14 10:00", "2026-12-15 10:00", "2026-12-16 10:00"], utc=True),
+                       "headline": ["a", "b", "c"], "sector": "General", "sentiment": [-0.4, 0.0, 0.4]})
+    assert news.save_to_history(df, "AI") == 3 and news.save_to_history(df, "AI") == 0
+    d = news.daily_mood(news.load_history()); assert len(d) == 3
+    assert news.trend_message(d)[0] == "Mood is improving"
+    saved = pd.read_csv(tmp_path / "h.csv"); assert list(saved.columns) == ["datetime", "headline", "sector", "sentiment", "method"]

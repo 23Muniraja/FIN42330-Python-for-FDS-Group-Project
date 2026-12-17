@@ -57,6 +57,16 @@ FINNHUB_API_KEY=your-finnhub-key
 The site still runs if a key is missing or an API call fails: it shows a message, uses a simple
 built-in explanation or word-count sentiment instead, and falls back to saved data in `data/`.
 
+## Automated tests (optional)
+
+```bash
+pip install pytest
+python -m pytest tests -q
+```
+
+25 checks of the data, scoring, portfolio maths, portfolio files, privacy of AI calls and news storage.
+No API keys needed.
+
 ## Saved data (offline fallback)
 
 Sector price history comes from Yahoo Finance (via `yfinance`), because Finnhub's free plan does

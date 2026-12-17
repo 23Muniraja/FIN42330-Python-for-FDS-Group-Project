@@ -5,6 +5,18 @@
   With real data its whole portfolio is now about 73% cyclical (was 53%), with shares-part volatility
   about 16% (was 14.5%), so it differs clearly from level 4.
 - Logo: fixed spacing so "DAMM Hub" no longer touches the BETA badge.
+- Navigation: a custom two-row bar (`top_nav` in `utils/ui.py`) so every section is always visible;
+  Streamlit's own top bar hid three tabs behind "3 more". The current page is highlighted.
+- Home: less empty space above the "Investing and Learning" heading; Streamlit's header is now see-through.
+- Fixed: `st.html` strips inline SVG pictures, so the piggy bank and the green ticks on the home page
+  were invisible. The piggy bank is now an image (its fill animation still plays); the ticks are plain HTML.
+- Testing round (17 Dec): new `tests/test_logic.py` (25 automated checks) plus a scripted click-through in
+  Chrome on real data. Fixes from it:
+  - Portfolio manager: after uploading a file, creating a demo was undone by the next click (the upload
+    was re-read on every refresh). A file is now read only when a new one is uploaded.
+  - Top-up plan: amounts under €1 were dropped without sharing their money out again (e.g. €149.19 of
+    €150 allocated). Now always adds up to the full amount.
+  - Saving reviews and mood history no longer crashes a page if the data folder can't be written.
 - Note: after updating files, stop the server (Ctrl + C) and start it again. A server left running
   can keep old settings in memory and show errors such as `KeyError: 'brand_tint'`.
 

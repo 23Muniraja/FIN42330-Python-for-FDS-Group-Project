@@ -151,7 +151,9 @@ def top_up_plan(df: pd.DataFrame, new_money: float) -> pd.DataFrame:
     if gap.sum() == 0 or new_money <= 0:
         return pd.DataFrame(columns=["Sector", "Ticker", "Add (€)"])
     plan = df.assign(**{"Add (€)": new_money * gap / gap.sum()})
-    return plan[plan["Add (€)"] >= 1][["Sector", "Ticker", "Add (€)"]].sort_values("Add (€)", ascending=False)
+    plan = plan[plan["Add (€)"] >= 1].copy()                    # skip amounts under €1...
+    plan["Add (€)"] = new_money * plan["Add (€)"] / plan["Add (€)"].sum()  # ...and share their money out again
+    return plan[["Sector", "Ticker", "Add (€)"]].sort_values("Add (€)", ascending=False)
 
 
 def prices_at(prices: pd.DataFrame, months_ago: int) -> tuple[dict[str, float], pd.Timestamp]:

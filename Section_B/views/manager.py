@@ -27,11 +27,17 @@ st.markdown("Load a portfolio file you downloaded from **My portfolio** to see h
 up_col, demo_col = st.columns([3, 2])
 with up_col:
     uploaded = st.file_uploader("Upload your DAMM Hub portfolio file (.json or .csv)", type=["json", "csv"])
-    if uploaded is not None:
+    # Read a file only when a NEW one is uploaded; otherwise every click would reload it and undo a demo
+    if uploaded is not None and ss.get("upload_id") != uploaded.file_id:
+        ss.upload_id = uploaded.file_id
         try:
             ss.loaded_record = parse_upload(uploaded.name, uploaded.getvalue())
         except ValueError as err:
-            st.error(str(err))
+            ss.upload_error = str(err)
+        else:
+            ss.upload_error = None
+    if uploaded is not None and ss.get("upload_error"):
+        st.error(ss.upload_error)
 with demo_col:
     with st.container(border=True):
         st.markdown("**No file yet? Try a demo**")

@@ -6,9 +6,11 @@ Nothing personal is saved to disk: the profile and answers live only in
 st.session_state and disappear when the browser tab is closed.
 """
 
+import base64
+
 import streamlit as st
 
-from utils.config import (APP_NAME, APP_TAGLINE, COLOURS, DISCLAIMER, RISK_LEVELS,
+from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DISCLAIMER, RISK_LEVELS,
                           get_finnhub_key, get_gemini_key)
 from utils.news import load_news, load_quotes
 from utils.portfolio import load_prices, monthly_returns
@@ -43,6 +45,15 @@ def inject_css():
     """Site-wide CSS for design option C ("Calm Clarity"): teal buttons, white cards, card animation."""
     st.html(f"""
 <style>
+/* Less empty space above the page content */
+[data-testid="stMainBlockContainer"] {{ padding-top: 4.4rem; }}
+[data-testid="stHeader"] {{ background: transparent; }}  /* only the menu button stays visible */
+
+/* Two-row navigation bar: rounded pill buttons */
+.st-key-topnav button {{ border-radius: 999px; font-weight: 600; min-height: 42px; }}
+.st-key-topnav [data-testid="stHorizontalBlock"] {{ gap: .4rem; }}
+.st-key-topnav hr {{ margin: .3rem 0; }}
+
 /* Headings in deep teal */
 h1, h2, h3 {{ color: {COLOURS['brand_dark']}; letter-spacing: -0.02em; }}
 
@@ -84,49 +95,74 @@ def piggy_bank(coins: int, previous: int, total: int = 10):
     Piggy bank that fills with gold as questions are answered (one coin per answer).
     The fill animates from the previous level to the new one, and a coin drops in
     when a new answer is added.
+
+    st.html removes inline <svg> for safety, so the picture is sent as an <img> holding the
+    SVG as a data URI; the CSS animation inside the SVG still plays.
     """
     def offset(n):  # how far the gold layer is pushed down (100 = empty, 0 = full)
         return 100 * (1 - n / total)
 
-    name = f"fill_{previous}_{coins}"
     coin_drop = coins > previous
     full = coins >= total
     status = ("🎉 Your piggy bank is full! Unlock your portfolio below." if full
               else f"🪙 {coins} / {total} coins: answer all {total} questions to unlock your portfolio")
-    st.html(f"""
+    coin = ('<circle class="coin" cx="101" cy="14" r="9" fill="#f2a600" stroke="#c98500" stroke-width="2"/>'
+            if coin_drop else "")
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="170" height="128" viewBox="0 0 200 150">
 <style>
-@keyframes {name} {{ from {{ transform: translateY({offset(previous)}px); }}
-                     to   {{ transform: translateY({offset(coins)}px); }} }}
-@keyframes drop_{name} {{ 0% {{ transform: translateY(-20px); opacity: 0; }}
-                          30% {{ opacity: 1; }}
-                          100% {{ transform: translateY(28px); opacity: 0; }} }}
-.pig-gold-{name} {{ transform: translateY({offset(coins)}px); animation: {name} .9s ease-out; }}
-.pig-coin-{name} {{ opacity: 0; animation: drop_{name} .8s ease-in; }}
+@keyframes fill {{ from {{ transform: translateY({offset(previous)}px); }} to {{ transform: translateY({offset(coins)}px); }} }}
+@keyframes drop {{ 0% {{ transform: translateY(-20px); opacity: 0; }} 30% {{ opacity: 1; }}
+                  100% {{ transform: translateY(28px); opacity: 0; }} }}
+.gold {{ transform: translateY({offset(coins)}px); animation: fill .9s ease-out; }}
+.coin {{ opacity: 0; animation: drop .8s ease-in; }}
+@media (prefers-reduced-motion: reduce) {{ .gold, .coin {{ animation: none; }} }}
 </style>
+<defs><clipPath id="body"><ellipse cx="100" cy="85" rx="70" ry="50"/></clipPath></defs>
+{coin}
+<path d="M32 78 q-14 -6 -10 -16 q4 -8 10 0" fill="none" stroke="#e78fa3" stroke-width="3"/>
+<rect x="58" y="120" width="14" height="20" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<rect x="84" y="124" width="14" height="18" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<rect x="112" y="124" width="14" height="18" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<rect x="136" y="120" width="14" height="20" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<ellipse cx="100" cy="85" rx="70" ry="50" fill="#fde2e6"/>
+<g clip-path="url(#body)"><rect class="gold" x="28" y="35" width="144" height="100" fill="#f2b600" opacity=".9"/></g>
+<ellipse cx="100" cy="85" rx="70" ry="50" fill="none" stroke="#e78fa3" stroke-width="3"/>
+<path d="M128 44 L142 22 L152 50 Z" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<ellipse cx="168" cy="88" rx="15" ry="12" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
+<circle cx="164" cy="88" r="2.5" fill="#a85066"/><circle cx="172" cy="88" r="2.5" fill="#a85066"/>
+<circle cx="146" cy="70" r="4" fill="#333"/>
+<rect x="86" y="37" width="30" height="6" rx="3" fill="#8a4b5a"/>
+</svg>"""
+    src = "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    st.html(f"""
 <div style="display:flex;align-items:center;gap:18px;justify-content:center;">
-  <svg width="170" height="128" viewBox="0 0 200 150" role="img"
-       aria-label="Piggy bank {coins} of {total} full">
-    <defs><clipPath id="clip_{name}"><ellipse cx="100" cy="85" rx="70" ry="50"/></clipPath></defs>
-    {'<circle class="pig-coin-' + name + '" cx="101" cy="14" r="9" fill="#f2a600" stroke="#c98500" stroke-width="2"/>' if coin_drop else ''}
-    <path d="M32 78 q-14 -6 -10 -16 q4 -8 10 0" fill="none" stroke="#e78fa3" stroke-width="3"/>
-    <rect x="58" y="120" width="14" height="20" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <rect x="84" y="124" width="14" height="18" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <rect x="112" y="124" width="14" height="18" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <rect x="136" y="120" width="14" height="20" rx="4" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <ellipse cx="100" cy="85" rx="70" ry="50" fill="#fde2e6"/>
-    <g clip-path="url(#clip_{name})">
-      <rect class="pig-gold-{name}" x="28" y="35" width="144" height="100" fill="#f2b600" opacity=".9"/>
-    </g>
-    <ellipse cx="100" cy="85" rx="70" ry="50" fill="none" stroke="#e78fa3" stroke-width="3"/>
-    <path d="M128 44 L142 22 L152 50 Z" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <ellipse cx="168" cy="88" rx="15" ry="12" fill="#f7b6c2" stroke="#e78fa3" stroke-width="2"/>
-    <circle cx="164" cy="88" r="2.5" fill="#a85066"/><circle cx="172" cy="88" r="2.5" fill="#a85066"/>
-    <circle cx="146" cy="70" r="4" fill="#333"/>
-    <rect x="86" y="37" width="30" height="6" rx="3" fill="#8a4b5a"/>
-  </svg>
+  <img src="{src}" width="170" height="128" alt="Piggy bank, {coins} of {total} coins">
   <div style="font-size:1.05rem;max-width:330px;color:{COLOURS['text']};">{status}</div>
 </div>
 """)
+
+
+def top_nav(pages: list, current) -> None:
+    """
+    Navigation bar in two rows so every section is always visible (Streamlit's own top bar
+    hides tabs behind "N more" when the window is narrow). The current page is highlighted.
+    """
+    def nav_button(col, page):
+        active = page.url_path == current.url_path
+        label = f"{page.icon}  {page.title}"
+        if col.button(label, key=f"nav_{page.url_path or 'home'}", width="stretch",
+                      type="primary" if active else "tertiary") and not active:
+            st.switch_page(page)
+
+    with st.container(key="topnav"):
+        first = st.columns([1.5, 1, 1.2, 1.1, 1.3], vertical_alignment="center")
+        first[0].image(str(BASE_DIR / "assets" / "logo.svg"), width=210)
+        for col, page in zip(first[1:], pages[:4]):
+            nav_button(col, page)
+        second = st.columns([1.5, 1, 1.2, 1.1, 1.3], vertical_alignment="center")
+        for col, page in zip(second[1:], pages[4:]):
+            nav_button(col, page)
+    st.divider()
 
 
 def disclaimer():

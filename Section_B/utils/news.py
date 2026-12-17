@@ -175,9 +175,12 @@ def save_to_history(scored: pd.DataFrame, method: str) -> int:
     if new.empty:
         return 0
     combined = pd.concat([old, new], ignore_index=True) if not old.empty else new
-    tmp = SENTIMENT_HISTORY.with_suffix(".tmp")
-    combined.to_csv(tmp, index=False)
-    tmp.replace(SENTIMENT_HISTORY)
+    try:
+        tmp = SENTIMENT_HISTORY.with_suffix(".tmp")
+        combined.to_csv(tmp, index=False)
+        tmp.replace(SENTIMENT_HISTORY)
+    except OSError:
+        return 0  # e.g. a read-only folder: the page still works, the trend just doesn't grow
     return len(new)
 
 

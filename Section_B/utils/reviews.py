@@ -19,6 +19,8 @@ UPDATES = [
             "Level 5 (Adventurous) now uses risk aversion λ = 1 instead of 2, so it leans clearly more "
             "towards cyclical sectors than level 4.",
             "More space between the DAMM Hub name and the BETA badge.",
+            "Navigation in two rows, so every section is always visible.",
+            "Fixed: the piggy bank and the home page ticks now show up.",
         ],
     },
     {
@@ -69,7 +71,8 @@ def load_reviews() -> list[dict]:
         return []  # a damaged file shouldn't crash the page
 
 
-def save_review(nickname: str, role: str, page: str, stars: int, liked: str, improve: str) -> None:
+def save_review(nickname: str, role: str, page: str, stars: int, liked: str, improve: str) -> bool:
+    """Append a review. Returns False (instead of crashing) if the file can't be written."""
     reviews = load_reviews()
     reviews.append({
         "time": datetime.now().strftime("%d %b %Y %H:%M"),
@@ -77,6 +80,10 @@ def save_review(nickname: str, role: str, page: str, stars: int, liked: str, imp
         "role": role, "page": page, "stars": int(stars),
         "liked": liked.strip()[:600], "improve": improve.strip()[:600],
     })
-    tmp = REVIEWS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(reviews, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(REVIEWS_FILE)  # write-then-rename, so a crash can't half-write the file
+    try:
+        tmp = REVIEWS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(reviews, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(REVIEWS_FILE)  # write-then-rename, so a crash can't half-write the file
+    except OSError:
+        return False
+    return True

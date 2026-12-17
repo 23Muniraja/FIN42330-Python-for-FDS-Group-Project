@@ -20,10 +20,10 @@ st.html(f"""
 </style>
 """)
 
-CHECK = (f'<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" style="flex:none">'
-         f'<circle cx="15" cy="15" r="15" fill="{COLOURS["check"]}"/>'
-         f'<path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" '
-         f'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+# Green tick circle (plain HTML: st.html removes inline <svg> pictures)
+CHECK = (f'<span aria-hidden="true" style="flex:none;width:30px;height:30px;border-radius:50%;'
+         f'background:{COLOURS["check"]};color:#fff;font-weight:800;font-size:17px;display:flex;'
+         f'align-items:center;justify-content:center">✓</span>')
 STEPS = [
     ("Tell us about you", "Quick cards and 10 questions. Fill the piggy bank to unlock your portfolio."),
     ("See your example portfolio", "Risk level, cash buffer, a sector split, why the mix looks the way it does, "
@@ -39,7 +39,7 @@ items = "".join(
 )
 
 st.html(f"""
-<div style="max-width:900px;margin:40px auto 8px;text-align:center;font-family:inherit">
+<div style="max-width:900px;margin:0 auto 8px;text-align:center;font-family:inherit">
   <div style="font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:{COLOURS['brand']}">
     {APP_TAGLINE}</div>
   <h1 style="margin:10px 0 0;font-size:54px;line-height:1.08;font-weight:800;letter-spacing:-0.025em;

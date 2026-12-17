@@ -48,10 +48,12 @@ with reviews_col:
             elif not (liked.strip() or improve.strip()):
                 st.error("Please write at least one comment.")
             else:
-                save_review(nickname, role, page, stars + 1, liked, improve)  # feedback gives 0-4
-                ss.review_form_id += 1
-                st.toast("Thanks for your review! 🙌")
-                st.rerun()
+                if save_review(nickname, role, page, stars + 1, liked, improve):  # feedback gives 0-4
+                    ss.review_form_id += 1
+                    st.toast("Thanks for your review! 🙌")
+                    st.rerun()
+                else:
+                    st.error("Sorry, your review couldn't be saved on this computer (the data folder isn't writable).")
 
     for r in reversed(reviews[-20:]):  # newest first, last 20
         with st.container(border=True):
