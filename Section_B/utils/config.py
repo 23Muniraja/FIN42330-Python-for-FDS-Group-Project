@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # --- Website name ---------------------------------------------------------------
 APP_NAME = "DAMM Hub"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "1.6"
+APP_VERSION = "1.7"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent

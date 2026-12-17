@@ -5,7 +5,7 @@ This is the running log for the report: what we built, how the code works, the i
 every change and removal (with the reason), where AI fell short, and what's planned next.
 Updated with every round of changes. **§0 says how to update it.**
 
-**Current version:** v1.6 (17 Dec 2026). The group pushes each version to its GitHub repository. Code lives in the `Section_B` folder; start with `streamlit run app.py`
+**Current version:** v1.7 (17 Dec 2026). The group pushes each version to its GitHub repository. Code lives in the `Section_B` folder; start with `streamlit run app.py`
 (step-by-step instructions in its README). `CHANGELOG.md` in the folder lists every version's changes.
 
 ---
@@ -68,6 +68,8 @@ with numbers, so all the maths is done in Python and the AI only *explains* resu
 | 🧭 Guided tour (spotlight) | On the first visit to Home the page dims and a ring moves to each part of the top bar in turn, with a speech bubble explaining it (11 steps; Skip / Back / Next / Esc). The last step opens *Build my profile*. Once per session; "Take the tour" in the sidebar restarts it | `utils/tour.py`, `site_script()` in `utils/ui.py` |
 | 🌙 Light / dark mode | Button in the top bar; the whole site, charts included, switches colours | `.streamlit/config.toml`, `utils/ui.py`, `utils/charts.py` |
 
+*Since v1.7 the emoji in this table are only labels for this log. On the site, page icons are Streamlit Material icons (`:material/name:`), and the theme button is text only. See D54–D58.*
+
 ---
 
 ## 3. How the code is organised
@@ -77,7 +79,7 @@ Pages (`views/`) only draw the screen. All logic sits in `utils/`, so it can be 
 | File | What it does, in plain words |
 |---|---|
 | `app.py` | Sets the page style, the navigation bar along the top, the site script and the tour. |
-| `utils/config.py` | One place for settings: API keys (read from `.env`), the 11 ETFs and the 9 sector `GROUPS` (defensive or cyclical), the 5 risk levels (λ and cash share), light and dark chart colours (`COLOURS`, `DARK_COLOURS`, `SURFACE`), the disclaimer, `APP_VERSION`. |
+| `utils/config.py` | One place for settings: API keys (read from `.env`), the 11 ETFs and the 9 sector `GROUPS` (defensive or cyclical), the 5 risk levels (λ and cash share), light and dark colours for the whole site and charts (`COLOURS`, `DARK_COLOURS`, `SURFACE`; v1.7 water-tone palette), the disclaimer, `APP_VERSION`. |
 | `utils/questionnaire.py` | The 10 questions, their scores, the ℹ️ explanations, and `score_answers()`, which turns answers into a risk level. |
 | `utils/portfolio.py` | Downloads monthly prices (Yahoo Finance via `yfinance`, saved copy as backup), computes returns, estimates inputs, runs the optimiser (`scipy.optimize`), back-test and statistics. |
 | `utils/projection.py` | Target planner: simulates 2,000 possible futures from the portfolio's past monthly returns. |
@@ -92,7 +94,9 @@ Pages (`views/`) only draw the screen. All logic sits in `utils/`, so it can be 
 | `.streamlit/config.toml`, `assets/logo.svg`, `assets/logo_dark.svg` | Light and dark themes for design option C (colours, Plus Jakarta Sans font) and the logo in both colour sets. |
 | `utils/reviews.py` | Saving and loading reviews (one file each in `reviews/`); the update log shown to users. |
 | `utils/tour.py` | The guided tour: step texts, which element each step points at, and when it opens. |
-| `tests/test_logic.py` | 28 automated checks (run with `python -m pytest tests -q`). |
+| `DESIGN.md` | v1.7: the written design rules (colours with names, type, shapes, components, do's and don'ts). The reference for every UI change. |
+| `UI_CHANGES.md` | v1.7: the old and new colours, charts and icons, value by value. |
+| `tests/test_logic.py` | 32 automated checks (run with `python -m pytest tests -q`). |
 | `refresh_data.py` | Run once online to save backup data into `data/`. |
 | `requirements.txt` | Packages with tested versions (Streamlit ≥ 1.68 needed for the light/dark theme features). |
 
@@ -260,6 +264,12 @@ stored by us.
 | D51 | **Light/dark mode switch** | **Added 17 Dec (v1.6)** | Streamlit's own theme switch (both palettes in `config.toml`); custom CSS uses `light-dark()`; charts use a separate dark palette; dark logo. A hidden button reruns Python after a switch so charts change at once (Streamlit only tells Python the theme on a rerun). |
 | D52 | ~~Tour as pop-up cards~~ → **spotlight tour** pointing at each section | **Changed 17 Dec (v1.6)** | Requested: show *where* things are rather than describe them. Written in JavaScript because Streamlit can't highlight an element. |
 | D53 | `requirements.txt` updated: Streamlit ≥ 1.68, tested versions noted, pytest added | **Changed 17 Dec (v1.6)** | v1.6 theme features need a recent Streamlit; reproducibility. |
+| D54 | Design rules written down in `DESIGN.md`, named "The Patient Tutor": calm, plain-English, honest about uncertainty; not a trading terminal, not a hype site, not a childish game | **Added 17 Dec (v1.7)** | One reference for every later UI change (§9 polish). Written in Markdown only. |
+| D55 | Colours: ~~blue `#257de0` / orange `#f47230` / aqua `#00b894`~~ → colour-blind-safe **Okabe-Ito** hues (Defensive `#0072B2`, Cyclical `#D55E00`, Cash `#009E73`; dark `#56B4E9`, `#E69F00`, `#009E73`). Darker muted text, borders and axes. | **Changed 17 Dec (v1.7)** | Text should reach 4.5:1 and chart marks, borders and focus rings 3:1 (WCAG 2.2 AA). The old greys (`#c2c2c2`, `#666666`) were too faint. A new test now measures this in both modes. |
+| D56 | Gains and losses: ~~blue vs red~~ → **blue vs vermilion with ▲ / ▼**; Market mood rows start with ▲, ▼ or – | **Changed 17 Dec (v1.7)** | Red against green reads as gambling and fails for colour-blind users; colour should never be the only signal. |
+| D57 | Emoji ~~everywhere~~ → **Material icons** in navigation, titles, headings, buttons and notes; 🎉 🙌 👋 👇 removed; tour titles and the theme button are plain text; sidebar key status is "✔ found" / "✖ missing" instead of 🟢/🔴 | **Changed 17 Dec (v1.7)** | Icons follow the theme colour; confetti-style emoji clash with the calm, honest tone. The tour is JavaScript, which cannot show Material icons. |
+| D58 | Bar-segment labels get a colour per segment (white on blue, near-black on orange and aqua); 3px teal keyboard focus outline; Home tick circles in teal (one brand colour) | **Added 17 Dec (v1.7)** | White on orange or aqua is below 4.5:1; keyboard users need a visible focus. |
+| D59 | ~~A JSON "sidecar" file with the design data~~ | **Removed 17 Dec (v1.7)** | The design tool made it, but the group wants the project to use only Python (and Markdown for notes). Deleted the same day. |
 
 ---
 
@@ -317,6 +327,20 @@ stored by us.
 - **Dark-mode details only visible in screenshots (v1.6):** the logo text (fixed colour in the SVG)
   and the white gaps between bar segments looked wrong on the dark background. Found by looking at
   dark-mode screenshots, not by tests.
+- **Process skipped (v1.7):** the assistant made the colour and icon changes *before* it had read this
+  log, so it did not follow §0 (no version bump, changelog or log entries at the time). The records were
+  written afterwards, in a separate round. Lesson: read the log first, every time.
+- **"Checked" without looking (v1.7):** the colour and icon changes were checked only by compiling, the
+  automated tests, and loading each page in Streamlit's headless `AppTest`, which only catches errors.
+  Nobody has looked at the pages in a browser. The hidden-picture bug above is the reason to doubt that.
+  A wrong Material icon name would show as plain text, not an error.
+- **Contrast first said "estimated by hand" (v1.7):** the first write-up admitted the contrast numbers were
+  guesses. They are now measured by tests (all text ≥ 4.5:1, all chart marks ≥ 3:1, bar labels ≥ 4.58:1).
+- **Typo caught by the tests (v1.7):** a bulk replace of emoji put unescaped quotes inside a Python
+  string in `utils/reviews.py`; the review test failed on it and it was fixed straight away.
+- **Wrong Streamlit version noticed late (v1.7):** the assistant's own checks ran on Streamlit 1.58, but
+  `requirements.txt` needs ≥ 1.68. That is why it printed `"theme.light.base" is not a valid config
+  option`. The group's `.venv` should have 1.68+; the click-through below must be done there.
 - **Deployment lesson (v1.2):** after the files were updated, the already-running Streamlit server kept
   the old settings module in memory while the pages loaded new code, giving `KeyError: 'brand_tint'` on
   most pages. Fix: stop and restart the server after every update (now in the README).
@@ -377,6 +401,7 @@ hours". The page shows the exact time span.
 | 17 Dec, ~10:30 | v1.4 | Guided tour (pop-up cards). Browser-tested: 10 checks; 25 automated tests and all 7 pages still pass. |
 | 17 Dec, ~11:30 | v1.5 | 9 sector groups; sticky piggy bank; ↓ scroll button; 👤 profile editor; comparison-chart fix (Streamlit theme); end value on back-test; full reasons; disclaimer last; new chat icons; rounding fix in rebalancing. 26 automated tests + 12 browser checks pass. |
 | 17 Dec, ~12:00 | v1.6 | Light/dark switch across the whole site; spotlight tour; piggy bank from the first question; shorter "Why this mix?"; sample-ETF wording; reviews as one file each in `reviews/` for sharing through GitHub; updated `requirements.txt`; this log added to the repository. 28 automated tests, all 7 pages, 14 browser checks and light/dark screenshots pass. |
+| 17 Dec, evening | v1.7 | Look and feel only: new calm water-tone palette (colour-blind-safe chart hues, blue/vermilion gains and losses with ▲ / ▼), darker text and borders, per-segment bar labels, teal focus outline, Material icons instead of emoji, `DESIGN.md` and `UI_CHANGES.md`. 32 automated tests (4 new) and all 7 pages load in `AppTest`; **not yet checked in a browser**. |
 
 ---
 
@@ -385,6 +410,10 @@ hours". The page shows the exact time span.
 **Done:** ✅ guided tour (v1.4, spotlight in v1.6); ✅ wider λ range (D28, v1.3); ✅ light/dark mode (v1.6).
 **Still open:** best/worst-case stress tests (option 3 below); item 9 (§13, discuss first);
 UI/UX polish and usability testing with friends (planned with the Impeccable design skill).
+**Started in v1.7:** palette, icons and written design rules (`DESIGN.md`). Still to do: look at every page in
+light and dark mode in a browser; decide whether to soften the heavy shadows on the tour bubble and
+scroll button (`DESIGN.md` says shadows should be soft); check Streamlit's own message boxes
+(`st.error`, `st.warning`, `st.success`), which keep Streamlit's colours; usability testing with friends.
 
 **Options assessed on 17 Dec.** ✅ = implemented, ⬜ = not yet.
 
@@ -435,7 +464,7 @@ Gemini (`method = AI`), with scores from −0.8 to +0.8 and sectors tagged (e.g.
 Middle East tanker attacks revive supply concerns" → Energy, +0.2). So the API key, the model name and
 the JSON checking all work on a real machine.
 
-**Automated checks** (`python -m pytest tests -q`, 28 passed in v1.6, no API keys needed):
+**Automated checks** (`python -m pytest tests -q`, 28 passed in v1.6 and **32 passed in v1.7**, no API keys needed):
 
 | Area | What is checked |
 |---|---|
@@ -446,6 +475,7 @@ the JSON checking all work on a real machine.
 | Portfolio files | JSON and CSV round trip with no drift (12 holdings); no name/gender in files; money sold = money bought when rebalancing; top-up adds up to the new money; bad files rejected with friendly messages |
 | AI privacy | A profile with name "Zaphod" and gender "Non-binary": neither appears anywhere in what is sent to Gemini |
 | AI answers | Sentiment requests contain only headlines; out-of-range scores clipped, unknown sectors → "General"; unreadable answers → word-count fallback; missing key → message, no crash; the real `google-genai` call is built with the right model, system message and JSON mode |
+| Look and feel (v1.7) | Text ≥ 4.5:1 and chart marks, borders and focus colour ≥ 3:1 in light and dark mode; text on teal buttons ≥ 4.5:1; every bar label ≥ 4.5:1 on its own segment; gain and loss colours differ and the old reds are gone; no emoji left in `app.py`, `views/` or `utils/` |
 | Storage | Headline history saves once per headline (no duplicates); trend label correct; reviews saved one file each (no overwrite in the same second), old file still read, damaged file skipped |
 
 **Browser click-through, v1.3 QA** (Chrome, real saved data, no API keys; 31 checks passed): all 7
@@ -459,6 +489,9 @@ steps 3 and 10; Back and Skip work; theme button switches the whole site to dark
 flips; no piggy bank on the setup cards; piggy bank appears at question 1, centred in the right half;
 review saved as a file and listed; no JavaScript errors. Light and dark screenshots checked by eye.
 
+**v1.7 page-load check:** all 7 pages run in Streamlit's `AppTest` with no exceptions (on Streamlit 1.58, older
+than the required 1.68). This does not show how the pages *look*; the browser checks in §12 (E3) are still to do.
+
 **Not yet tested by the assistant:** live Gemini chat answers and live Finnhub fetching (the
 assistant's sandbox can't reach those services). Covered by the group's manual checks in §12.
 
@@ -466,7 +499,7 @@ assistant's sandbox can't reach those services). Covered by the group's manual c
 
 ## 12. Manual test checklist (for the group)
 
-Restart the site first (Ctrl + C, then `streamlit run app.py`). In the sidebar both keys should show 🟢.
+Restart the site first (Ctrl + C, then `streamlit run app.py`). In the sidebar both keys should read "✔ … found".
 Tick each one and note anything odd: screenshots of these make good report material.
 
 **A. Data collection**
@@ -508,15 +541,27 @@ Tick each one and note anything odd: screenshots of these make good report mater
 **E. Guided tour**
 - [ ] Open the site in a new tab: the page dims and a ring highlights each part of the top bar as you press Next. Back works; Skip and Esc close it.
 - [ ] Move between tabs and back to Home: the tour doesn't come back.
-- [ ] "🧭 Take the tour" in the sidebar restarts it; the last step's "Build my profile" opens the profile cards.
+- [ ] "Take the tour" in the sidebar restarts it; the last step's "Build my profile" opens the profile cards.
 
 **E2. Light / dark mode and reviews**
-- [ ] 🌙 Dark mode: every page, card and chart changes; nothing is dark-on-dark or white-on-white. ☀️ switches back.
+- [ ] "Dark mode": every page, card and chart changes; nothing is dark-on-dark or white-on-white. "Light mode" switches back.
 - [ ] Leave a review: a new file appears in `reviews/`. Commit and push it; a friend runs `git pull` and sees it.
+
+**E3. v1.7 colours and icons (do these in the `.venv` with Streamlit 1.68+, in light AND dark mode)**
+- [ ] Restart the site first. No `"theme.light.base" is not a valid config option` message in the Terminal.
+- [ ] Every nav button, page title and heading shows a small icon, not text like `:material/home:`. Note any that show as text (wrong icon name).
+- [ ] Learn & Ask AI: the two switch buttons show icons; switching between them works.
+- [ ] Charts: Defensive is blue, Cyclical is orange, Cash is aqua; bar labels (e.g. "Cyclical 44%") are easy to read on each colour.
+- [ ] Market mood: each sector row starts with ▲, ▼ or –; no red and no green anywhere.
+- [ ] Press Tab to move through the buttons: a teal outline shows where you are.
+- [ ] Home: tick circles are teal with a readable ✓; "Start" button text is readable in dark mode.
+- [ ] The tour titles have no emoji and still point at the right parts.
+- [ ] Piggy-bank status line has no emoji; when full it says "Your piggy bank is full!".
+- [ ] Look at an error or warning box (e.g. remove the Gemini key): it is readable in both modes.
 
 **F. Look and feel**
 - [ ] All 7 tabs visible in two rows; the current one highlighted.
-- [ ] Piggy bank appears at question 1 and fills one coin per answer; ℹ️ buttons explain every option.
+- [ ] Piggy bank appears at question 1 and fills one coin per answer; the info (i) buttons explain every option.
 - [ ] Hovering charts shows values.
 - [ ] A narrow window (about phone width) is still usable.
 

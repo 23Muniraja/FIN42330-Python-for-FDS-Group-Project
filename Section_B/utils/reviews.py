@@ -22,6 +22,16 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "17 Dec 2026", "version": "1.7",
+        "title": "Calmer colours and simpler icons",
+        "notes": [
+            "New calm colour palette in light and dark mode, with clearer text and borders.",
+            "Charts use colour-blind-safe blue, orange and aqua, and every bar or mood row also has a label or a ▲ / ▼ mark.",
+            "Emoji replaced by simple icons that follow the theme colour.",
+            "A clear teal outline shows where you are when you use the keyboard.",
+        ],
+    },
+    {
         "date": "17 Dec 2026", "version": "1.6",
         "title": "Dark mode, a pointing tour, shared reviews",
         "notes": [

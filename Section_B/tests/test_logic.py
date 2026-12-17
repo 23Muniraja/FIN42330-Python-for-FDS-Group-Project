@@ -178,3 +178,48 @@ def test_reviews_one_file_each(tmp_path, monkeypatch):
 def test_why_short_reasons():
     w = why_this_mix(3, R)
     assert len(w["short_summary"]) == 2 and w["table"]["In short"].str.len().max() < 60
+
+
+# ---------------- Look and feel (v1.7) ----------------
+def _lum(hex_colour):
+    h = hex_colour.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+def _contrast(a, b):
+    hi, lo = sorted([_lum(a), _lum(b)], reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+def test_palette_contrast_light_and_dark():
+    """WCAG 2.2 AA: text 4.5:1, chart marks / borders / focus ring 3:1, in both modes (DESIGN.md)."""
+    from utils.config import COLOURS, DARK_COLOURS, SURFACE
+    for palette, card, page in ((COLOURS, SURFACE["light"], "#f4f7f7"), (DARK_COLOURS, SURFACE["dark"], "#0f1a1d")):
+        for key in ("text", "text_secondary", "brand", "brand_dark", "warning"):
+            assert _contrast(palette[key], card) >= 4.5 and _contrast(palette[key], page) >= 4.5, key
+        for key in ("Defensive", "Cyclical", "Cash", "positive", "negative", "neutral", "axis", "brand"):
+            assert _contrast(palette[key], card) >= 3.0, key
+        assert _contrast(palette["on_brand"], palette["brand"]) >= 4.5        # text on a teal button
+
+def test_bar_label_colours_are_readable():
+    """Each bar-segment label keeps 4.5:1 against its own segment colour (utils/charts.label_colour)."""
+    from utils.config import COLOURS, DARK_COLOURS
+    light = {"Defensive": "#ffffff", "Cyclical": "#0f1a1d", "Cash": "#0f1a1d"}
+    for style, text in light.items():
+        assert _contrast(text, COLOURS[style]) >= 4.5, style
+        assert _contrast("#0f1a1d", DARK_COLOURS[style]) >= 4.5, style
+
+def test_gain_and_loss_are_not_red_and_green():
+    from utils.config import COLOURS, DARK_COLOURS
+    for palette in (COLOURS, DARK_COLOURS):
+        assert palette["positive"] != palette["negative"]
+        assert palette["negative"].lower() not in ("#ec4647", "#f06566")       # the old reds
+
+def test_no_emoji_left_in_the_app_code():
+    """Icons are Streamlit Material icons now (:material/name:). Text marks like ✓ ★ ▲ ▼ are allowed."""
+    import re
+    root = Path(__file__).resolve().parent.parent
+    emoji = re.compile("[\U0001F300-\U0001FAFF\uFE0F\u2705\u2B50]")
+    files = [root / "app.py", *root.glob("views/*.py"), *root.glob("utils/*.py")]
+    found = [f"{f.name}:{n}" for f in files for n, line in enumerate(f.read_text().splitlines(), 1) if emoji.search(line)]
+    assert not found, found

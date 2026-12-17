@@ -1,5 +1,35 @@
 # DAMM Hub – changelog
 
+## v1.7 – 17 Dec 2026
+Look and feel only: no change to pages, maths, AI or data. The design rules are written down in
+`DESIGN.md`; `UI_CHANGES.md` lists every old and new value.
+
+**Colours** (`utils/config.py`, `.streamlit/config.toml`)
+- New "Calm Clarity" water-tone palette for light and dark mode. Chart roles use colour-blind-safe
+  hues: Defensive blue `#0072B2`, Cyclical vermilion `#D55E00`, Cash aqua `#009E73` (dark mode:
+  `#56B4E9`, `#E69F00`, `#009E73`).
+- Gains and losses are blue and vermilion with ▲ / ▼, never red against green.
+- Text, muted text, borders and axis lines are darker, so text meets 4.5:1 and chart marks and
+  borders meet 3:1 (measured by a new test). New keys `on_brand` and `warning`; the Home ticks are teal.
+- Streamlit theme: added `linkColor` and `borderColor` for both modes.
+
+**Charts** (`utils/charts.py`)
+- Bar-segment labels use a colour chosen for each segment (white on blue, near-black on orange and aqua).
+- Market mood rows start with ▲, ▼ or –, so mood does not depend on colour.
+
+**Icons**
+- Emoji replaced by Streamlit's Material icons (`:material/name:`) in the navigation, page titles,
+  headings, buttons, expanders, toasts and notes. Removed outright: 🎉, 🙌, 👋, 👇.
+- Guided-tour text is plain (the tour is JavaScript and cannot show Material icons). The theme
+  button says "Dark mode" / "Light mode". The sidebar key status reads "✔ … found" / "✖ … missing".
+- Market mood trend uses ▲ / ▼ / –.
+
+**Keyboard**: a 3px teal focus outline on buttons and links.
+
+**Tests**: 32 automated tests (4 new: palette contrast in both modes, bar-label contrast, gain/loss
+colours, no emoji left in the code); all 7 pages load without errors in Streamlit's `AppTest`.
+**Not yet done:** a look at the changed pages in a real browser, in light and dark mode.
+
 ## v1.6 – 17 Dec 2026
 **Look and feel**
 - 🌙 **Dark mode / ☀️ Light mode** button in the top bar (it drives Streamlit's own theme switch, so

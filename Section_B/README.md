@@ -65,7 +65,7 @@ Anyone who runs `git pull` then sees every tester's review on the page. See `rev
 
 ## Light and dark mode
 
-Use **🌙 Dark mode / ☀️ Light mode** in the top bar (or Streamlit's ⋮ menu → System / Light / Dark).
+Use **Dark mode / Light mode** in the top bar (or Streamlit's ⋮ menu → System / Light / Dark).
 Both colour sets are in `.streamlit/config.toml`; custom parts use CSS `light-dark()` and charts redraw
 in the matching palette, so nothing clashes after a switch.
 
@@ -76,7 +76,7 @@ pip install pytest
 python -m pytest tests -q
 ```
 
-25 checks of the data, scoring, portfolio maths, portfolio files, privacy of AI calls and news storage.
+32 checks of the data, scoring, portfolio maths, portfolio files, privacy of AI calls, news storage and the colour contrast of the palette.
 No API keys needed.
 
 ## Saved data (offline fallback)
@@ -97,6 +97,8 @@ short, test results and the manual test checklist. §0 explains how to update it
 
 ```
 app.py               page style + navigation bar along the top (start here)
+DESIGN.md            the design rules: colours, type, shapes, do's and don'ts
+UI_CHANGES.md        old and new look, value by value (v1.7)
 .streamlit/          theme colours
 assets/logo.svg      DAMM Hub logo
 views/               one file per page
@@ -118,7 +120,7 @@ utils/               logic, kept separate from the pages
   reviews.py         saving/loading reviews + the developer update log
   tour.py            guided tour: spotlight on each part of the page (first visit, or "Take the tour")
 assets/logo.svg, logo_dark.svg   the logo in light and dark colours
-  profile_options.py choices for the profile fields (shared by the cards and the 👤 editor)
+  profile_options.py choices for the profile fields (shared by the cards and the My profile editor)
 reviews/             one JSON file per review (tracked by git, so testers can share them)
   llm.py             Gemini calls and system messages
   news.py            Finnhub requests and Pandas sentiment summary

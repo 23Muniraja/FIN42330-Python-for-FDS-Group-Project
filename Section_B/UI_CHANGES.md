@@ -85,11 +85,11 @@ Kept as text marks: ✓ (tick circles), ✔ / ✖ (key status), ★ / ☆ (ratin
 - Layout, navigation, page content and the piggy bank (pink and gold are illustration colours). Copy changed only where an emoji was removed.
 - Guided-tour bubble shadow (`0 12px 40px`, 35% black) and the scroll-button shadow are still heavier than the "soft, only when floating" rule in `DESIGN.md`.
 - Streamlit's own `st.error`, `st.warning` and `st.success` boxes keep Streamlit's built-in colours.
-- Contrast ratios were estimated by hand, not measured with a checker, and the changes have not been viewed in a browser.
+- Contrast is now measured by tests (text at least 4.5:1, chart marks and borders at least 3:1, bar labels at least 4.58:1). The changes have not yet been viewed in a browser.
 
 ## 7. Verification
 
 - `python -m py_compile` on `app.py`, `utils/` and `views/`: passes.
-- `pytest tests`: 28 passed.
+- `pytest tests`: 32 passed (4 new look-and-feel tests).
 - Sentiment chart builds in light and dark mode.
 - All seven pages render headlessly with Streamlit `AppTest` and raise no exceptions (not viewed in a browser).
