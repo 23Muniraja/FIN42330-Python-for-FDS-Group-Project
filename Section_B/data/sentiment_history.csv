@@ -46,3 +46,37 @@ datetime,headline,sector,sentiment,method
 2026-12-17 00:05:46+00:00,Bank of England set to raise rates even as slowdown signs gather - Reuters,Financials,-0.3,AI
 2026-12-16 22:59:15+00:00,"Canada spy chief says threats rising from Russia, Iran and China; does not list India - Reuters",General,-0.2,AI
 2026-12-16 19:06:27+00:00,Top US Senate Republican sees no path for Iran war restrictions in funding talks - Reuters,General,-0.1,AI
+2026-12-17 15:40:36+00:00,Charles Schwab says Thinkorswim outage caused by suspicious activity found during cybersecurity review,General,0.0,word count
+2026-12-17 14:46:22+00:00,Chipotle’s removal of nonstick grill liners may be a tougher sell for other chains,General,0.0,word count
+2026-12-17 14:39:10+00:00,"Exxon, TotalEnergies, Santos approve $14 billion investment for Papua LNG project - Reuters",General,0.0,word count
+2026-12-17 14:30:01+00:00,JPMorgan's bankers for the ultra rich are getting a small army of AI agents,General,0.0,word count
+2026-12-17 14:13:32+00:00,Trump vows to repeatedly veto Epstein files bill even though US Constitution says he can't - Reuters,General,0.0,word count
+2026-12-17 14:04:01+00:00,Jim Cramer's top 10 things to watch in the stock market Thursday,General,0.0,word count
+2026-12-17 12:55:01+00:00,'Dunesday' pits Disney against Warner Bros. on Hollywood's highly anticipated opening weekend,General,0.0,word count
+2026-12-17 12:00:01+00:00,"Airport terminals are more beautiful than ever, but delays and congestion continue to plague air travel",General,0.0,word count
+2026-12-17 12:00:01+00:00,Peterson: The Fed's $5 trillion-a-day payment system has never been hacked. AI is raising new fears,General,-1.0,word count
+2026-12-17 11:59:45+00:00,Iran says two tankers hit mines during oil transfers as part of new Hormuz management phase - Reuters,General,0.0,word count
+2026-12-17 11:49:38+00:00,Foxconn cooperating with police after reported Nvidia chip theft in Taiwan - Reuters,General,0.0,word count
+2026-12-17 11:21:14+00:00,"China's Liaoning aircraft carrier sets record with over two months of far-sea training, state media reports - Reuters",General,1.0,word count
+2026-12-17 11:11:48+00:00,"EXCLUSIVE: Canada's WestJet to cut flights, citing fuel costs and government loans to rivals - Reuters",General,-1.0,word count
+2026-12-17 10:43:13+00:00,US set to ban Chinese cars despite fears it will backfire - Reuters,General,-1.0,word count
+2026-12-17 10:36:10+00:00,"Trump gambles on Saudi nuclear deal to win Israel recognition, Riyadh holds firm - Reuters",General,0.0,word count
+2026-12-17 10:28:29+00:00,"Middle East conflict to drive global coal demand to new record high this year, IEA says - Reuters",General,1.0,word count
+2026-12-17 10:22:58+00:00,"Indian shares end flat as higher crude, Fed rate hike worries weigh - Reuters",General,1.0,word count
+2026-12-17 10:09:47+00:00,"Eight killed, dozens wounded in Russian strikes on Ukraine's Zaporizhzhia, Kharkiv - Reuters",General,0.0,word count
+2026-12-17 10:07:05+00:00,"Indian rupee edges down, volatility expectations dampen - Reuters",General,-1.0,word count
+2026-12-17 09:16:01+00:00,India's bank cash deficit hits near 2-year high on advance tax outflows - Reuters,General,0.0,word count
+2026-12-17 09:03:43+00:00,China hints at potential foreign subsidy probes against EU firms - Reuters,General,0.0,word count
+2026-12-17 06:33:30+00:00,South Africa's MTN finds Iranian associate got unauthorised US tech - Reuters,General,0.0,word count
+2026-12-17 05:38:58+00:00,Australia warns against panic buying as Woolworths hack leaves some shelves bare - Reuters,General,0.0,word count
+2026-12-17 01:37:52+00:00,TSMC confirms new $22.6 billion factory in Texas - Reuters,General,0.0,word count
+2026-12-16 22:29:07+00:00,Germany's SPD nominates new leadership duo as Merz coalition struggles - Reuters,General,0.0,word count
+2026-12-16 22:20:45+00:00,Moody's lifts Ethiopia's ratings on completion of debt restructuring - Reuters,General,0.0,word count
+2026-12-17 16:08:22+00:00,"Congress passes bill banning Chinese vehicles in U.S., sends to Trump",Consumer Discretionary,-0.2,AI
+2026-12-17 16:04:38+00:00,Oil prices surge 3% as Iran escalates attacks on Middle East tankers,Energy,0.6,AI
+2026-12-17 16:04:24+00:00,We're adding to our position in a consumer stock that's out of favor,Consumer Staples,0.5,AI
+2026-12-17 15:05:36+00:00,"Iran hits at least eight oil tankers in a day, sources say - Reuters",Energy,0.5,AI
+2026-12-17 14:29:29+00:00,West Bank paramedics risk their lives trying to save others as settler violence rises - Reuters,General,-0.7,AI
+2026-12-17 12:52:46+00:00,Iraqi forces seize 181 drones on outskirts of Baghdad - Reuters,General,0.2,AI
+2026-12-17 12:05:49+00:00,COMMENTARY: Has the oil industry cracked the Hormuz chokepoint? - Reuters,Energy,0.3,AI
+2026-12-17 10:15:33+00:00,"Israeli PM Eisenkot to meet Trump on December 22, his office says - Reuters",General,0.1,AI
