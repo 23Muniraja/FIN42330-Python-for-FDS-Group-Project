@@ -1,0 +1,203 @@
+"""
+Everything that talks to the Gemini API.
+
+The LLM is used for three jobs, each with its own system message:
+  1. explain the example portfolio that Python has already calculated
+  2. answer beginner questions in the "Ask AI" chat
+  3. score news headlines for sentiment and tag them with a sector
+
+Every call goes through `ask_gemini`, which never raises: on a missing key or a
+failed call it returns an error message, so the website keeps working.
+"""
+
+import json
+
+from utils.config import GEMINI_MODEL, SECTOR_NAMES, get_gemini_key
+
+# ----------------------------------------------------------------------------
+# System messages
+# ----------------------------------------------------------------------------
+SYSTEM_PORTFOLIO = """You are a friendly investing teacher on an educational website for beginners.
+Python has already calculated an EXAMPLE portfolio for the user. Your job is only to explain it.
+
+Rules:
+- Use plain, warm English. Short sentences. Explain any finance word the first time you use it.
+- Explain: what their risk level means, why the cash share is the size it is, why some sectors
+  are "defensive" and others "cyclical", and how spreading money across sectors manages risk.
+- Use ONLY the numbers given to you. Never invent figures, forecasts or expected returns.
+- Never promise or predict returns. If you mention the historical back-test, say clearly that
+  past performance does not predict the future.
+- Never tell the user to buy or sell a specific investment, and never change the weights.
+  Say it is an educational example, not financial advice.
+- If the user's situation suggests caution (low savings, money needed soon), say so kindly.
+- Format: three short sections with the headings "Your risk level", "How your example
+  portfolio is built", "Things to keep in mind". At most 250 words in total."""
+
+SYSTEM_CHAT = """You are "Ask AI", a patient investing teacher on an educational website for beginners
+(many users are students or new to investing).
+
+Rules:
+- Answer in plain English, in at most 150 words, with one everyday example where it helps.
+- Explain general ideas: risk and return, diversification, sectors, ETFs, cash, inflation,
+  time horizon, rebalancing, market sentiment, scams.
+- Do not give personal financial advice: never say what a specific person should buy, sell or
+  hold, and never predict prices or returns. If asked, explain how to think about the
+  question instead and suggest a regulated financial adviser for personal decisions.
+- You cannot see live prices or news. Don't make up numbers, dates or facts; say when you are
+  unsure.
+- If a question isn't about money or investing, politely steer back to investing topics."""
+
+SYSTEM_SENTIMENT = f"""You label financial news headlines for an educational dashboard.
+For EACH headline return:
+- "id": the id you were given (integer)
+- "sentiment": a number from -1 (very negative for investors) to 1 (very positive); 0 = neutral
+- "sector": the US stock market sector the headline is mostly about, chosen from exactly this
+  list: {json.dumps(SECTOR_NAMES + ["General"])}. Use "General" for whole-market or economy news.
+Judge only the headline text. Return ONLY a JSON list of objects, nothing else."""
+
+
+# ----------------------------------------------------------------------------
+# Core call
+# ----------------------------------------------------------------------------
+def gemini_available() -> bool:
+    return bool(get_gemini_key())
+
+
+def ask_gemini(system: str, contents, temperature: float = 0.3,
+               json_mode: bool = False) -> tuple[str | None, str | None]:
+    """
+    Send one request to Gemini.
+    `contents` is either a string or a list of {"role": "user"/"assistant", "content": str}.
+    Returns (text, None) on success or (None, friendly error message) on failure.
+    """
+    key = get_gemini_key()
+    if not key:
+        return None, "No Gemini API key found. Add GEMINI_API_KEY to the .env file."
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=key)
+        if isinstance(contents, list):  # chat history -> Gemini's format
+            contents = [
+                types.Content(role="model" if m["role"] == "assistant" else "user",
+                              parts=[types.Part.from_text(text=m["content"])])
+                for m in contents
+            ]
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=temperature,
+            response_mime_type="application/json" if json_mode else "text/plain",
+        )
+        response = client.models.generate_content(model=GEMINI_MODEL, contents=contents,
+                                                  config=config)
+        text = (response.text or "").strip()
+        if not text:
+            return None, "Gemini returned an empty answer. Please try again."
+        return text, None
+    except Exception as err:  # bad key, quota, network, model name, etc.
+        message = str(err)
+        if "API key" in message or "API_KEY" in message or "401" in message or "403" in message:
+            return None, "Gemini rejected the API key. Check GEMINI_API_KEY in the .env file."
+        if "429" in message or "quota" in message.lower():
+            return None, "Gemini's usage limit was reached. Please wait a minute and try again."
+        if "404" in message:
+            return None, (f"Gemini model '{GEMINI_MODEL}' was not found. "
+                          f"Set GEMINI_MODEL in .env to a current model name.")
+        return None, f"The AI service couldn't be reached ({type(err).__name__}). Please try again."
+
+
+# ----------------------------------------------------------------------------
+# Job 1: explain the portfolio
+# ----------------------------------------------------------------------------
+def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name: str,
+                          portfolio, stats: dict) -> dict:
+    """
+    Collect the facts the LLM is allowed to use.
+    Name and gender are deliberately left out: they are not needed and must not
+    influence the explanation.
+    """
+    return {
+        "age": profile.get("age"),
+        "occupation": profile.get("occupation"),
+        "goal": profile.get("goal"),
+        "target_year": profile.get("target_year"),
+        "amount_to_start": profile.get("amount"),
+        "monthly_amount": profile.get("monthly"),
+        "key_answers": {
+            "needs the money in": answers.get("q1"),
+            "emergency savings cover": answers.get("q2"),
+            "reaction to a 20% drop": answers.get("q6"),
+            "investing experience": answers.get("q9"),
+            "return goal": answers.get("q10"),
+        },
+        "risk_level": f"{result['level']} of 5 ({level_name})",
+        "capacity_score_1_to_5": result["capacity"],
+        "willingness_score_1_to_5": result["willingness"],
+        "reasons_for_adjustment": result["reasons"],
+        "portfolio_weights": {f"{r.Sector} ({r.Style})": f"{r.Weight:.0%}"
+                              for r in portfolio.itertuples()},
+        "historical_backtest": {k: (f"{v:.1%}" if k != "Final value" else f"€{v:,.0f} from €1,000")
+                                for k, v in stats.items()},
+    }
+
+
+def fallback_explanation(result: dict, level_name: str, portfolio) -> str:
+    """Plain template used when the AI is unavailable, so the page still explains the result."""
+    cash = portfolio.loc[portfolio["Ticker"] == "CASH", "Weight"].sum()
+    defensive = portfolio.loc[portfolio["Style"] == "Defensive", "Weight"].sum()
+    cyclical = portfolio.loc[portfolio["Style"] == "Cyclical", "Weight"].sum()
+    reasons = " ".join(result["reasons"])
+    return (
+        f"**Your risk level: {result['level']} of 5 ({level_name}).** {reasons}\n\n"
+        f"Your example portfolio keeps **{cash:.0%} in cash** as a safety buffer, "
+        f"**{defensive:.0%} in defensive sectors** (health care, consumer staples, utilities), "
+        f"which people keep buying even in hard times, and **{cyclical:.0%} in cyclical "
+        f"sectors**, which tend to grow more when the economy is strong but fall more when it's weak. "
+        f"No single sector is allowed more than 25% of the shares part, so one bad sector can't sink the whole portfolio.\n\n"
+        f"*This is an educational example, not financial advice. Past results don't predict future returns.*"
+    )
+
+
+def explain_portfolio(facts: dict) -> tuple[str | None, str | None]:
+    prompt = ("Explain this example portfolio to the user.\n\nFacts (use only these):\n"
+              + json.dumps(facts, indent=2, ensure_ascii=False))
+    return ask_gemini(SYSTEM_PORTFOLIO, prompt, temperature=0.3)
+
+
+# ----------------------------------------------------------------------------
+# Job 2: Ask AI chat
+# ----------------------------------------------------------------------------
+def chat_reply(history: list[dict], max_turns: int = 8) -> tuple[str | None, str | None]:
+    """Reply to the latest user message, sending only the last few turns to keep costs low."""
+    return ask_gemini(SYSTEM_CHAT, history[-max_turns:], temperature=0.4)
+
+
+# ----------------------------------------------------------------------------
+# Job 3: headline sentiment (one batched call for all headlines)
+# ----------------------------------------------------------------------------
+def score_headlines(headlines: list[str]) -> tuple[list[dict] | None, str | None]:
+    """
+    Score all headlines in ONE request (cheaper than one call per headline).
+    Returns a list of {"id", "sentiment", "sector"} or (None, error).
+    """
+    numbered = [{"id": i, "headline": h} for i, h in enumerate(headlines)]
+    text, error = ask_gemini(SYSTEM_SENTIMENT, json.dumps(numbered, ensure_ascii=False),
+                             temperature=0.0, json_mode=True)
+    if error:
+        return None, error
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict):  # sometimes wrapped, e.g. {"results": [...]}
+            data = next(v for v in data.values() if isinstance(v, list))
+        clean = []
+        for item in data:
+            sector = item.get("sector", "General")
+            clean.append({
+                "id": int(item["id"]),
+                "sentiment": max(-1.0, min(1.0, float(item["sentiment"]))),
+                "sector": sector if sector in SECTOR_NAMES else "General",
+            })
+        return clean, None
+    except Exception:
+        return None, "The AI's sentiment answer couldn't be read, so a simple word count was used instead."
