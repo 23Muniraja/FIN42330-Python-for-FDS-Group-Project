@@ -2,7 +2,7 @@
 
 An educational Streamlit website for beginner investors. Users build a profile on step-by-step
 cards and answer a 10-question risk questionnaire (a piggy bank fills as they go). Python then turns the answers into a risk level and builds an
-**example** portfolio (a cash share plus a split across the 11 US stock-market sectors) using
+**example** portfolio (a cash share plus a split across 9 stock-market sector groups, built from the 11 US sector ETFs) using
 mean-variance optimisation, plus a target planner that simulates how long a savings target might
 take. Google's **Gemini** AI explains the result in a chat, rates today's **Finnhub** market news by
 sector, and answers beginner questions. Peers can leave reviews and see developer updates.
@@ -99,6 +99,7 @@ utils/               logic, kept separate from the pages
   explain.py         rule-based "Why this mix?" reasons
   manager.py         portfolio files (JSON/CSV), drift and rebalancing maths
   reviews.py         saving/loading reviews + the developer update log
+  tour.py            guided tour pop-up cards (first visit, or "Take the tour" in the sidebar)
   llm.py             Gemini calls and system messages
   news.py            Finnhub requests and Pandas sentiment summary
   education.py       hand-written Learn content with sources

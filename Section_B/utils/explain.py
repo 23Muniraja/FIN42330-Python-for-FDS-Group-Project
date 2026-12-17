@@ -18,7 +18,7 @@ The AI may re-phrase these reasons in the chat, but it is given them as facts an
 import numpy as np
 import pandas as pd
 
-from utils.config import MAX_SECTOR_WEIGHT, MIN_SECTOR_WEIGHT, RISK_LEVELS, SECTORS
+from utils.config import GROUPS, MAX_SECTOR_WEIGHT, MIN_SECTOR_WEIGHT, RISK_LEVELS
 from utils.portfolio import estimate_inputs, optimise_weights
 
 TOLERANCE = 0.003  # weights this close to a limit count as "at" the limit
@@ -63,8 +63,8 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
 
     rows = []
     for i, ticker in enumerate(returns.columns):
-        name, style = SECTORS[ticker]["sector"], SECTORS[ticker]["style"]
-        facts = (f"{_risk_phrase(vol_rank[i], n)} of the {n} sectors ({vol[i]:.0%} a year) and "
+        name, style = GROUPS[ticker]["sector"], GROUPS[ticker]["style"]
+        facts = (f"{_risk_phrase(vol_rank[i], n)} of the {n} sector groups ({vol[i]:.0%} a year) and "
                  f"{_return_phrase(ret_rank[i], n)} ({exp_ret[i]:.1%} a year)")
         if weights[i] >= MAX_SECTOR_WEIGHT - TOLERANCE:
             role = "At the maximum"
@@ -83,7 +83,7 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
                      "Yearly volatility": vol[i], "Expected return used": exp_ret[i], "Why": why})
     table = pd.DataFrame(rows).sort_values("Share of portfolio", ascending=False).reset_index(drop=True)
 
-    styles = np.array([SECTORS[t]["style"] for t in returns.columns])
+    styles = np.array([GROUPS[t]["style"] for t in returns.columns])
     def_vol, cyc_vol = vol[styles == "Defensive"].mean(), vol[styles == "Cyclical"].mean()
     def_share = weights[styles == "Defensive"].sum() * equity_share
     cyc_share = weights[styles == "Cyclical"].sum() * equity_share
@@ -94,7 +94,7 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
         f"average volatility of {def_vol:.0%} a year against {cyc_vol:.0%} for cyclical sectors. Your risk "
         f"aversion (λ = {settings['lambda']}) decides how much that lower risk is worth to you.",
         f"**Rules:** every sector keeps at least {MIN_SECTOR_WEIGHT:.0%} and none gets more than "
-        f"{MAX_SECTOR_WEIGHT:.0%} of the shares part, so the mix stays spread across all {n} sectors.",
+        f"{MAX_SECTOR_WEIGHT:.0%} of the shares part, so the mix stays spread across all {n} sector groups.",
         "**Expected returns** are each sector's past average pulled halfway towards the average of all "
         "sectors, because a few years of data are a noisy guide. They are inputs, not predictions.",
     ]

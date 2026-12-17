@@ -9,7 +9,7 @@ from utils import charts
 from utils.education import ADVICE_VS_INFO, TOPICS, format_sources
 from utils.llm import chat_reply, gemini_available
 from utils.portfolio import DataUnavailable, diversification_curve, sector_risk_return
-from utils.ui import cached_returns, disclaimer
+from utils.ui import AVATARS, cached_returns, disclaimer
 
 ss = st.session_state
 BASICS, CHAT = "📖 Investing basics", "💬 Ask AI"
@@ -63,11 +63,11 @@ else:
     chat_box = st.container(height=480, border=True)
     with chat_box:
         if not ss.chat:
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=AVATARS["assistant"]):
                 st.markdown("Hi! I'm here to explain investing ideas in plain English. "
                             "Pick a question above or type your own below. 👇")
         for message in ss.chat:
-            with st.chat_message(message["role"]):
+            with st.chat_message(message["role"], avatar=AVATARS[message["role"]]):
                 st.markdown(message["content"])
 
     typed = st.chat_input("Ask a question about investing…", disabled=not gemini_available())
@@ -75,9 +75,9 @@ else:
     if question:
         ss.chat.append({"role": "user", "content": question})
         with chat_box:
-            with st.chat_message("user"):
+            with st.chat_message("user", avatar=AVATARS["user"]):
                 st.markdown(question)
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=AVATARS["assistant"]):
                 with st.spinner("Thinking…"):
                     answer, error = chat_reply(ss.chat)
                 if error:

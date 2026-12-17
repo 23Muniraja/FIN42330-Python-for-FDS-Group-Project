@@ -1,5 +1,40 @@
 # DAMM Hub – changelog
 
+## v1.5 – 17 Dec 2026
+**Portfolio model**
+- 11 sector ETFs combined into **9 sector groups** (`GROUPS` in `utils/config.py`): Technology &
+  Communication (XLK+XLC), Industrials & Materials (XLI+XLB), Consumer Discretionary, Financials,
+  Energy, Real Estate (cyclical); Health Care, Consumer Staples, Utilities (defensive). Staples and
+  Discretionary stay separate to keep the defensive/cyclical split. Each group's return is the
+  equal-weighted average of its ETFs; the optimiser, "Why this mix?", comparison, back-test, target
+  planner and Learn charts all use the groups. Portfolio files still list the 11 real ETFs (a group's
+  share split equally) and the Portfolio manager shows drift per group. News is mapped to the groups.
+
+**Pages**
+- Build my profile: question cards on the left half, piggy bank and progress on the right half,
+  staying in view while you scroll. "Target amount" renamed "Target portfolio value".
+- Floating ↓ button (every page): scrolls to the bottom, hides there, comes back when you scroll up.
+- 👤 My profile pop-up in the top bar: view and change name, age, gender, occupation, goal, target
+  value, target year, starting and monthly amounts from any page; a link to change questionnaire
+  answers. Saving resets every widget holding an old copy, so no stale values show anywhere. The
+  target planner's three inputs now also update the profile.
+- Comparison chart: fixed overlapping labels. Streamlit's own chart theme squashed the rows into one;
+  all charts now use DAMM Hub's styling only (`theme=None`).
+- Past back-test chart: the final value is written at the end of the line.
+- "Why this mix?": ⓘ help on the reasons column (double-click a cell to read it) and a
+  "Read every reason in full" section.
+- Portfolio chat: the question box sits under the conversation instead of being pinned to the window,
+  so the page no longer jumps to the bottom on its own; the disclaimer is now the last thing on the page.
+- Chat icons: person icon for you, a sparkle icon for the AI (both chats).
+- Fixed: rebalancing amounts could be off by fractions of a cent after a file was saved and reloaded
+  (target weights are now rescaled to exactly 100%).
+
+## v1.4 – 17 Dec 2026
+- Guided tour (`utils/tour.py`): 8 pop-up cards shown the first time someone opens Home, each with
+  Skip tour, Back and Next and a progress bar. The last card offers "Build my profile" or "Explore on
+  my own". Shown once per browser session (closing it with ✕ or Esc also counts as done);
+  "🧭 Take the tour" in the sidebar restarts it from any page.
+
 ## v1.3 – 17 Dec 2026
 - Level 5 (Adventurous): risk aversion λ lowered from 2 to 1 (`RISK_LEVELS` in `utils/config.py`).
   With real data its whole portfolio is now about 73% cyclical (was 53%), with shares-part volatility

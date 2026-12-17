@@ -12,7 +12,7 @@ from utils.config import get_finnhub_key
 from utils.manager import (drift_table, make_record, parse_upload, prices_at, rebalance_trades,
                            record_to_csv, record_to_json, top_up_plan)
 from utils.news import NewsUnavailable
-from utils.portfolio import DataUnavailable, build_portfolio
+from utils.portfolio import DataUnavailable, build_portfolio, group_returns, monthly_returns
 from utils.ui import cached_prices, cached_quotes, disclaimer
 
 ss = st.session_state
@@ -49,7 +49,7 @@ with demo_col:
                 past_prices, when = prices_at(prices_df, months)
                 level = ss.result["level"]
                 amount = float((ss.profile or {}).get("start_amount") or 1000) or 1000.0
-                ss.loaded_record = make_record(build_portfolio(level, prices_df.pct_change().dropna()),
+                ss.loaded_record = make_record(build_portfolio(level, group_returns(monthly_returns(prices_df))),
                                                level, amount, past_prices, created=when.date())
             except DataUnavailable as err:
                 st.error(str(err))
@@ -97,7 +97,7 @@ st.caption(f"Prices now: {price_note}. ETF prices are in US$; amounts are shown 
 
 left, right = st.columns([1.3, 1])
 with left:
-    st.altair_chart(charts.alt_drift(df), width="stretch")
+    st.altair_chart(charts.alt_drift(df), width="stretch", theme=None)
 with right:
     st.markdown("**Each holding**")
     st.dataframe(

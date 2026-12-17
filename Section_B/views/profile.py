@@ -18,11 +18,7 @@ ss = st.session_state
 PROFILE_STEPS = 2
 UNLOCK_STEP = PROFILE_STEPS + len(QUESTIONS)
 
-OCCUPATIONS = ["Student", "Employed full-time", "Employed part-time", "Self-employed",
-               "Looking for work", "Retired", "Other"]
-GENDERS = ["Prefer not to say", "Female", "Male", "Non-binary", "Other"]
-GOALS = ["Building general savings", "House or rent deposit", "Further education",
-         "Travel or a big purchase", "Retirement", "Not sure yet"]
+from utils.profile_options import GENDERS, GOALS, OCCUPATIONS  # noqa: E402  (shared with "My profile")
 
 
 # ----------------------------------------------------------------------------
@@ -77,19 +73,22 @@ if ss.step > 0 and not ss.profile:  # e.g. after "Clear my data"
     ss.step = 0
 
 coins = sum(ss.answers.get(q["id"]) is not None for q in QUESTIONS)
-piggy_bank(coins, ss.prev_coins)
-ss.prev_coins = coins
-st.progress(min(ss.step, UNLOCK_STEP) / UNLOCK_STEP,
-            text=f"Card {min(ss.step + 1, UNLOCK_STEP + 1)} of {UNLOCK_STEP + 1}")
-
-if ss.get("profile_error"):
-    st.error(ss.profile_error)
-
 saved = ss.profile or {}
 step = ss.step
-_, middle, _ = st.columns([1, 3, 1])
+
+# Two equal halves: the question cards on the left, the piggy bank on the right.
+# The right column stays in view while you scroll (CSS "sticky", see utils/ui.py).
+middle, side = st.columns([1, 1], gap="large")
+with side:
+    with st.container(key="piggy_side"):
+        piggy_bank(coins, ss.prev_coins)
+        st.progress(min(ss.step, UNLOCK_STEP) / UNLOCK_STEP,
+                    text=f"Card {min(ss.step + 1, UNLOCK_STEP + 1)} of {UNLOCK_STEP + 1}")
+ss.prev_coins = coins
 
 with middle:
+    if ss.get("profile_error"):
+        st.error(ss.profile_error)
     with st.container(border=True, key=f"card_{step % 2}_{step}"):
 
         # ---------------- Card 1: about you ----------------
@@ -113,9 +112,10 @@ with middle:
                          key="p_goal", help="Your reason for investing. It helps the AI make its explanation relevant to you.")
             c1, c2 = st.columns(2)
             with c1:
-                st.number_input("Target amount (€)", min_value=100, max_value=10_000_000, step=500,
+                st.number_input("Target portfolio value (€)", min_value=100, max_value=10_000_000, step=500,
                                 value=int(saved.get("target_amount", 10_000)), key="p_target",
-                                help="The amount you'd like to reach. We'll estimate how long it might take.")
+                                help="The amount you'd like your portfolio to reach. We'll estimate how long it "
+                                     "might take. You can change it any time under 👤 at the top of the page.")
                 st.number_input("How much could you invest to start? (€)", min_value=0, max_value=10_000_000,
                                 step=100, value=int(saved.get("start_amount", 1_000)), key="p_start",
                                 help="A one-off amount you could put in today. It can be €0.")

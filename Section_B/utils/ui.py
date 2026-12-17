@@ -13,7 +13,8 @@ import streamlit as st
 from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DISCLAIMER, RISK_LEVELS,
                           get_finnhub_key, get_gemini_key)
 from utils.news import load_news, load_quotes
-from utils.portfolio import load_prices, monthly_returns
+from utils.portfolio import group_returns, load_prices, monthly_returns
+from utils.tour import restart_tour
 
 SESSION_DEFAULTS = {
     "profile": None,        # dict from the profile cards
@@ -53,6 +54,19 @@ def inject_css():
 .st-key-topnav button {{ border-radius: 999px; font-weight: 600; min-height: 42px; }}
 .st-key-topnav [data-testid="stHorizontalBlock"] {{ gap: .4rem; }}
 .st-key-topnav hr {{ margin: .3rem 0; }}
+
+/* Build my profile: the piggy bank column on the right stays in view while you scroll (v1.5) */
+[data-testid="stColumn"]:has(.st-key-piggy_side) {{ align-self: stretch; }}
+.st-key-piggy_side {{ position: sticky; top: 1rem; }}
+
+/* Floating "scroll down" button (v1.5), shown by the script in scroll_button() */
+#damm-scroll-btn {{
+  position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: 52px; height: 52px;
+  border-radius: 50%; border: none; background: {COLOURS['brand']}; color: #fff; font-size: 24px;
+  cursor: pointer; box-shadow: 0 6px 18px rgba(18,49,58,.3); transition: opacity .25s, transform .25s;
+}}
+#damm-scroll-btn:hover {{ background: {COLOURS['brand_dark']}; }}
+#damm-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
 
 /* Headings in deep teal */
 h1, h2, h3 {{ color: {COLOURS['brand_dark']}; letter-spacing: -0.02em; }}
@@ -155,14 +169,119 @@ def top_nav(pages: list, current) -> None:
             st.switch_page(page)
 
     with st.container(key="topnav"):
-        first = st.columns([1.5, 1, 1.2, 1.1, 1.3], vertical_alignment="center")
+        widths = [1.5, 0.9, 1.15, 1.05, 1.25, 1.15]
+        first = st.columns(widths, vertical_alignment="center")
         first[0].image(str(BASE_DIR / "assets" / "logo.svg"), width=210)
-        for col, page in zip(first[1:], pages[:4]):
+        for col, page in zip(first[1:5], pages[:4]):
             nav_button(col, page)
-        second = st.columns([1.5, 1, 1.2, 1.1, 1.3], vertical_alignment="center")
-        for col, page in zip(second[1:], pages[4:]):
+        with first[5]:
+            profile_editor()  # 👤 My profile: view and edit from any page
+        second = st.columns(widths, vertical_alignment="center")
+        for col, page in zip(second[1:4], pages[4:]):
             nav_button(col, page)
     st.divider()
+
+
+# Chat avatars (v1.5): simple, professional icons instead of the default robot / face
+AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
+
+
+def scroll_button():
+    """
+    A round "↓" button fixed at the bottom right. It scrolls to the end of the page, hides when you
+    are at the bottom and comes back when you scroll up. Added once; a small script checks the
+    scroll position twice a second.
+    """
+    st.html("""
+<script>
+(function () {
+  if (window.__dammScroll) return;           // only once per browser tab
+  window.__dammScroll = true;
+  const doc = window.document;
+  function scroller() {                       // the element that actually scrolls in Streamlit
+    const c = [doc.querySelector('[data-testid="stMain"]'), doc.querySelector('[data-testid="stAppViewContainer"]'),
+               doc.scrollingElement];
+    return c.find(e => e && e.scrollHeight - e.clientHeight > 5) || doc.scrollingElement;
+  }
+  const btn = doc.createElement('button');
+  btn.id = 'damm-scroll-btn'; btn.className = 'hidden'; btn.type = 'button';
+  btn.setAttribute('aria-label', 'Scroll to the bottom of the page'); btn.title = 'Scroll down';
+  btn.textContent = '↓';
+  btn.addEventListener('click', () => { const s = scroller(); s.scrollTo({top: s.scrollHeight, behavior: 'smooth'}); });
+  doc.body.appendChild(btn);
+  setInterval(() => {
+    const s = scroller();
+    const left = s.scrollHeight - s.clientHeight - s.scrollTop;
+    btn.classList.toggle('hidden', left < 80);  // hide near the bottom, show again when scrolling up
+  }, 500);
+})();
+</script>
+""", unsafe_allow_javascript=True)
+
+
+PROFILE_WIDGET_KEYS = ("p_name", "p_age", "p_gender", "p_occupation", "p_goal", "p_target", "p_year",
+                       "p_start", "p_monthly", "plan_target", "plan_start", "plan_monthly")
+
+
+def save_profile_changes(changes: dict) -> None:
+    """
+    Update the profile and make sure nothing shows the old values: widgets that hold a copy of a
+    profile value (the profile cards and the target planner) are reset so they read the new value.
+    Everything else (sidebar, charts, AI facts, files) reads st.session_state.profile on every run.
+    """
+    st.session_state.profile = {**(st.session_state.profile or {}), **changes}
+    for key in PROFILE_WIDGET_KEYS:
+        st.session_state.pop(key, None)
+
+
+def profile_editor():
+    """The "👤 My profile" pop-up in the top bar: view and change the profile from any page (v1.5)."""
+    from datetime import date
+    from utils.profile_options import GENDERS, GOALS, OCCUPATIONS, index_of
+
+    ss = st.session_state
+    profile = ss.profile
+    label = f"👤 {profile['name']}" if profile else "👤 My profile"
+    with st.popover(label, width="stretch"):
+        if not profile:
+            st.markdown("You haven't built a profile yet.")
+            if st.button("🐷 Build my profile", key="pe_build", type="primary", width="stretch"):
+                st.switch_page("views/profile.py")
+            return
+        with st.form("profile_edit_form", border=False):
+            st.markdown("**My profile** · changes apply everywhere straight away")
+            name = st.text_input("First name", value=profile.get("name", ""), max_chars=40)
+            c1, c2 = st.columns(2)
+            age = c1.number_input("Age", 18, 100, int(profile.get("age", 25)))
+            gender = c2.selectbox("Gender (optional)", GENDERS, index=index_of(GENDERS, profile.get("gender")))
+            occupation = st.selectbox("Occupation", OCCUPATIONS, index=index_of(OCCUPATIONS, profile.get("occupation")))
+            goal = st.selectbox("Investing for", GOALS, index=index_of(GOALS, profile.get("goal")))
+            this_year = date.today().year
+            c3, c4 = st.columns(2)
+            target = c3.number_input("Target portfolio value (€)", 100, 10_000_000, step=500,
+                                     value=int(profile.get("target_amount", 10_000)))
+            year = c4.number_input("Target year", this_year + 1, this_year + 50,
+                                   int(profile.get("target_year", this_year + 5)))
+            c5, c6 = st.columns(2)
+            start = c5.number_input("Starting amount (€)", 0, 10_000_000, step=100,
+                                    value=int(profile.get("start_amount", 1_000)))
+            monthly = c6.number_input("Every month (€)", 0, 100_000, step=25, value=int(profile.get("monthly", 100)))
+            saved = st.form_submit_button("Save changes", type="primary", width="stretch")
+        if saved:
+            if not name.strip():
+                st.error("Please enter a first name.")
+            elif target <= start:
+                st.error("The target should be bigger than the starting amount.")
+            else:
+                save_profile_changes({"name": name.strip(), "age": int(age), "gender": gender,
+                                      "occupation": occupation, "goal": goal, "target_amount": float(target),
+                                      "target_year": int(year), "start_amount": float(start),
+                                      "monthly": float(monthly)})
+                st.toast("Profile updated everywhere ✅")
+                st.rerun()
+        if st.button("✏️ Change my questionnaire answers", key="pe_answers", width="stretch"):
+            ss.step = 2  # first question card
+            st.switch_page("views/profile.py")
 
 
 def disclaimer():
@@ -184,6 +303,8 @@ def sidebar():
         else:
             st.caption("You're exploring as a guest.")
 
+        st.button("🧭 Take the tour", width="stretch", on_click=restart_tour,
+                  help="A 30-second walk through every part of DAMM Hub.")
         st.caption("🔒 Your details stay in this browser tab only and are deleted when you close it.")
         if st.button("Clear my data", width="stretch"):
             clear_my_data()
@@ -200,8 +321,9 @@ def sidebar():
 # ----------------------------------------------------------------------------
 @st.cache_data(ttl=6 * 3600, show_spinner="Loading sector price history…")
 def cached_returns():
+    """Monthly returns of the 9 sector groups (built from the 11 ETFs' prices)."""
     prices, source = cached_prices()
-    return monthly_returns(prices), source
+    return group_returns(monthly_returns(prices)), source
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner="Loading sector prices…")

@@ -102,7 +102,8 @@ TOPICS = [
             "An **ETF (exchange-traded fund)** is a basket of many investments that you can "
             "buy and sell on a stock exchange like a single share. One sector ETF holds many "
             "companies from that sector, so it's diversified within the sector.\n\n"
-            "This website uses the 11 US sector ETFs (tickers such as XLK for technology) "
+            "This website uses the 11 US sector ETFs (tickers such as XLK for technology), combined into "
+            "9 sector groups (e.g. Technology & Communication = XLK + XLC), "
             "only as an **example** of how a portfolio can be split. It is not suggesting "
             "you buy them."
         ),

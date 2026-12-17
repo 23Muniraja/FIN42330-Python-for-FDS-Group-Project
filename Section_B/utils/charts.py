@@ -129,7 +129,7 @@ def alt_scores(capacity: float, willingness: float):
     df = pd.DataFrame({"Score": ["Ability to take risk (capacity)", "Comfort with risk (willingness)"],
                        "Value": [capacity, willingness]})
     base = alt.Chart(df).encode(
-        y=alt.Y("Score:N", title=None, sort=None),
+        y=alt.Y("Score:N", title=None, sort=list(df["Score"]), axis=alt.Axis(labelLimit=260)),
         x=alt.X("Value:Q", title=None, scale=alt.Scale(domain=[0, 5]), axis=alt.Axis(values=[1, 2, 3, 4, 5])),
         tooltip=[alt.Tooltip("Score:N"), alt.Tooltip("Value:Q", title="Score out of 5", format=".1f")],
     )
@@ -179,6 +179,14 @@ def alt_backtest(value: pd.Series):
     chart = _hover_line(df, "Date", ["Example portfolio", "Starting €1,000"],
                         [COLOURS["Defensive"], COLOURS["axis"]], None, "€,.0f",
                         dashed=("Starting €1,000",))
+    # Final value written at the end of the line (v1.5)
+    last = pd.DataFrame({"Date": [value.index[-1]], "Value": [value.iloc[-1]],
+                         "label": [f"€{value.iloc[-1]:,.0f}"]})
+    end_point = alt.Chart(last).mark_point(size=70, filled=True, color=COLOURS["Defensive"]).encode(
+        x="Date:T", y="Value:Q")
+    end_label = alt.Chart(last).mark_text(align="right", dx=-8, dy=-14, fontWeight="bold", fontSize=13,
+                                          color=COLOURS["text"]).encode(x="Date:T", y="Value:Q", text="label:N")
+    chart = alt.layer(chart, end_point, end_label)
     return _alt_style(chart.properties(
         height=300, title="What €1,000 in this mix would have become (past data, not a forecast)"))
 
@@ -222,17 +230,27 @@ def alt_compare_levels(levels: list[dict]):
     for item in levels:
         label = f"Level {item['level']} – {item['name']}" + ("  (you)" if item["is_user"] else "")
         totals = item["portfolio"].groupby("Style")["Weight"].sum()
+        start = 0.0
         for i, style in enumerate(STYLE_ORDER):
-            rows.append({"Level": label, "Style": style, "Share": float(totals.get(style, 0)), "order": i})
+            share = float(totals.get(style, 0))
+            rows.append({"Level": label, "Style": style, "Share": share, "start": start,
+                         "end": start + share, "mid": start + share / 2})
+            start += share
     df = pd.DataFrame(rows)
-    bars = alt.Chart(df).mark_bar(height=26, stroke="white", strokeWidth=2).encode(
-        y=alt.Y("Level:N", title=None, sort=None),
-        x=alt.X("Share:Q", stack="zero", title=None, axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
+    order = list(dict.fromkeys(df["Level"]))
+    # Bars drawn from explicit start/end values (no stacking), in a layer with their % labels:
+    # Streamlit squashed the plain stacked version into a single row.
+    base = alt.Chart(df).encode(y=alt.Y("Level:N", title=None, sort=order, axis=alt.Axis(labelLimit=260)))
+    bars = base.mark_bar(height=26, stroke="white", strokeWidth=2).encode(
+        x=alt.X("start:Q", title=None, axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
+        x2="end:Q",
         color=alt.Color("Style:N", scale=STYLE_SCALE, title=None),
-        order="order:Q",
         tooltip=[alt.Tooltip("Level:N"), alt.Tooltip("Style:N"), alt.Tooltip("Share:Q", format=".0%")],
     )
-    return _alt_style(bars.properties(height=46 * len(levels) + 30, title="How the mix changes with the risk level"))
+    labels = base.transform_filter("datum.Share >= 0.08").mark_text(color="white", fontWeight="bold").encode(
+        x="mid:Q", text=alt.Text("Share:Q", format=".0%"))
+    return _alt_style((bars + labels).properties(height=52 * len(levels) + 20,
+                                                 title="How the mix changes with the risk level"))
 
 
 def alt_mood_trend(daily: pd.DataFrame, title: str):

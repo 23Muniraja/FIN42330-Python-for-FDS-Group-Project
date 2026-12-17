@@ -13,6 +13,26 @@ from utils.config import REVIEWS_FILE
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "17 Dec 2026", "version": "1.5",
+        "title": "9 sector groups, profile editor, easier reading",
+        "notes": [
+            "Sectors combined into 9 groups (e.g. Technology & Communication) so the mix is easier to read.",
+            "Change your profile any time from 👤 at the top of every page.",
+            "Piggy bank stays on the right while you answer the questions.",
+            "A ↓ button takes you to the bottom of long pages.",
+            "Clearer comparison chart, final value on the past-performance chart, full reasons in Why this mix?",
+            "New chat icons; the chat box no longer makes the page jump.",
+        ],
+    },
+    {
+        "date": "17 Dec 2026", "version": "1.4",
+        "title": "Guided tour",
+        "notes": [
+            "A 30-second tour of every section when you first open DAMM Hub, with a Skip button.",
+            "Take it again any time with \"🧭 Take the tour\" in the sidebar.",
+        ],
+    },
+    {
         "date": "17 Dec 2026", "version": "1.3",
         "title": "Bolder Adventurous level, logo spacing",
         "notes": [

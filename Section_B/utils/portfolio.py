@@ -7,7 +7,7 @@ with three extra rules so the result is sensible for a beginner:
     * weights add up to 1   (fully invested in the equity part)
     * no short selling      (every weight >= 0)
     * no sector above 25%   (spreads the risk)
-    * every sector at least 2% (v1.2: real diversification across all 11 sectors)
+    * every sector group at least 2% (v1.2: real diversification; 9 groups since v1.5)
 The cash share for each risk level is set in config.RISK_LEVELS.
 """
 
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from utils.config import (MAX_SECTOR_WEIGHT, MIN_SECTOR_WEIGHT, PRICE_START_DATE,
+from utils.config import (GROUPS, MAX_SECTOR_WEIGHT, MIN_SECTOR_WEIGHT, PRICE_START_DATE,
                           PRICES_CACHE, RISK_LEVELS, SECTORS)
 
 
@@ -67,8 +67,17 @@ def load_prices() -> tuple[pd.DataFrame, str]:
 
 
 def monthly_returns(prices: pd.DataFrame) -> pd.DataFrame:
-    """Simple monthly returns, R_t = P_t / P_{t-1} - 1."""
+    """Simple monthly returns of the 11 ETFs, R_t = P_t / P_{t-1} - 1."""
     return prices.pct_change().dropna()
+
+
+def group_returns(etf_returns: pd.DataFrame) -> pd.DataFrame:
+    """
+    Monthly returns of the 9 sector groups (v1.5): each group is an equal-weighted mix of its ETFs,
+    rebalanced monthly. Columns are the group ids (TECH, INDM, ...). Everything that builds or tests
+    portfolios uses these group returns.
+    """
+    return pd.DataFrame({gid: etf_returns[g["etfs"]].mean(axis=1) for gid, g in GROUPS.items()})
 
 
 def estimate_inputs(returns: pd.DataFrame, shrink: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
@@ -119,11 +128,11 @@ def build_portfolio(level: int, returns: pd.DataFrame) -> pd.DataFrame:
     equity_w = optimise_weights(mu, sigma, settings["lambda"])
     equity_share = 1 - settings["cash"]
 
-    rows = [{"Ticker": t, "Sector": SECTORS[t]["sector"], "Style": SECTORS[t]["style"],
-             "Weight": w * equity_share}
-            for t, w in zip(returns.columns, equity_w)]
+    rows = [{"Ticker": gid, "ETFs": " + ".join(GROUPS[gid]["etfs"]), "Sector": GROUPS[gid]["sector"],
+             "Style": GROUPS[gid]["style"], "Weight": w * equity_share}
+            for gid, w in zip(returns.columns, equity_w)]
     if settings["cash"] > 0:
-        rows.append({"Ticker": "CASH", "Sector": "Cash", "Style": "Cash",
+        rows.append({"Ticker": "CASH", "ETFs": "–", "Sector": "Cash", "Style": "Cash",
                      "Weight": settings["cash"]})
     table = pd.DataFrame(rows).sort_values("Weight", ascending=False).reset_index(drop=True)
     return table
@@ -161,10 +170,10 @@ def performance_stats(value: pd.Series) -> dict:
 
 
 def sector_risk_return(returns: pd.DataFrame) -> pd.DataFrame:
-    """Annualised average return and volatility for each sector (for the Learn page)."""
+    """Annualised average return and volatility for each sector group (for the Learn page)."""
     out = pd.DataFrame({
-        "Sector": [SECTORS[t]["sector"] for t in returns.columns],
-        "Style": [SECTORS[t]["style"] for t in returns.columns],
+        "Sector": [GROUPS[t]["sector"] for t in returns.columns],
+        "Style": [GROUPS[t]["style"] for t in returns.columns],
         "Average yearly return": returns.mean().to_numpy() * 12,
         "Yearly volatility": returns.std().to_numpy() * np.sqrt(12),
     }, index=returns.columns)
@@ -173,8 +182,8 @@ def sector_risk_return(returns: pd.DataFrame) -> pd.DataFrame:
 
 def diversification_curve(returns: pd.DataFrame, trials: int = 300, seed: int = 42) -> pd.DataFrame:
     """
-    Average volatility of equal-weight portfolios holding k randomly chosen sectors,
-    for k = 1..11. Shows how spreading money across sectors lowers risk.
+    Average volatility of equal-weight portfolios holding k randomly chosen sector groups,
+    for k = 1..9. Shows how spreading money across sectors lowers risk.
     """
     rng = np.random.default_rng(seed)
     cols = returns.columns.to_numpy()

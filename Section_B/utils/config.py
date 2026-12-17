@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # --- Website name ---------------------------------------------------------------
 APP_NAME = "DAMM Hub"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "1.3"
+APP_VERSION = "1.5"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -60,6 +60,30 @@ SECTORS = {
     "XLU": {"sector": "Utilities", "style": "Defensive"},
 }
 SECTOR_NAMES = [v["sector"] for v in SECTORS.values()]
+
+# --- v1.5: the 11 ETFs are combined into 9 sector GROUPS, and the portfolio is built on the groups ---
+# Each group's monthly return is the equal-weighted average of its ETFs. Consumer Staples (defensive)
+# and Consumer Discretionary (cyclical) stay separate so the defensive/cyclical split still holds.
+# Pharmaceutical companies are already part of Health Care (XLV).
+GROUPS = {
+    "TECH": {"sector": "Technology & Communication", "style": "Cyclical", "etfs": ["XLK", "XLC"]},
+    "INDM": {"sector": "Industrials & Materials", "style": "Cyclical", "etfs": ["XLI", "XLB"]},
+    "DISC": {"sector": "Consumer Discretionary", "style": "Cyclical", "etfs": ["XLY"]},
+    "FIN": {"sector": "Financials", "style": "Cyclical", "etfs": ["XLF"]},
+    "ENRG": {"sector": "Energy", "style": "Cyclical", "etfs": ["XLE"]},
+    "REAL": {"sector": "Real Estate", "style": "Cyclical", "etfs": ["XLRE"]},
+    "HLTH": {"sector": "Health Care", "style": "Defensive", "etfs": ["XLV"]},
+    "STAP": {"sector": "Consumer Staples", "style": "Defensive", "etfs": ["XLP"]},
+    "UTIL": {"sector": "Utilities", "style": "Defensive", "etfs": ["XLU"]},
+}
+GROUP_NAMES = [g["sector"] for g in GROUPS.values()]
+ETF_TO_GROUP = {etf: gid for gid, g in GROUPS.items() for etf in g["etfs"]}
+SECTOR_TO_GROUP_NAME = {SECTORS[etf]["sector"]: GROUPS[gid]["sector"] for etf, gid in ETF_TO_GROUP.items()}
+
+
+def to_group_name(sector_name: str) -> str:
+    """Map one of the 11 sector names (e.g. 'Materials') to its group ('Industrials & Materials')."""
+    return SECTOR_TO_GROUP_NAME.get(sector_name, sector_name)
 
 # XLC (the youngest ETF) started trading in June 2018, so all ETFs share data from July 2018
 PRICE_START_DATE = "2018-07-01"

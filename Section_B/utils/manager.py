@@ -20,7 +20,7 @@ from datetime import date
 
 import pandas as pd
 
-from utils.config import APP_NAME, APP_VERSION, RISK_LEVELS, SECTORS
+from utils.config import APP_NAME, APP_VERSION, ETF_TO_GROUP, GROUPS, RISK_LEVELS, SECTORS
 
 CSV_COLUMNS = ["created", "risk_level", "risk_level_name", "invested", "ticker", "sector", "style",
                "target_weight", "price_at_start", "units"]
@@ -31,15 +31,25 @@ CSV_COLUMNS = ["created", "risk_level", "risk_level_name", "invested", "ticker",
 # ----------------------------------------------------------------------------
 def make_record(portfolio: pd.DataFrame, level: int, invested: float, prices: dict[str, float],
                 created: date | None = None) -> dict:
-    """Turn an example portfolio into a record of holdings (units bought at the given prices)."""
+    """
+    Turn an example portfolio into a record of holdings (units bought at the given prices).
+    The portfolio is built on 9 sector groups; each group's share is split equally between its
+    ETFs (e.g. Technology & Communication -> half XLK, half XLC), so the file lists real ETFs.
+    """
     holdings = []
     for row in portfolio.itertuples():
-        price = 1.0 if row.Ticker == "CASH" else float(prices[row.Ticker])
-        holdings.append({
-            "ticker": row.Ticker, "sector": row.Sector, "style": row.Style,
-            "target_weight": round(float(row.Weight), 6), "price_at_start": round(price, 4),
-            "units": round(invested * float(row.Weight) / price, 6),
-        })
+        if row.Ticker == "CASH":
+            parts = [("CASH", "Cash", "Cash", float(row.Weight), 1.0)]
+        else:
+            etfs = GROUPS[row.Ticker]["etfs"]
+            parts = [(etf, row.Sector, row.Style, float(row.Weight) / len(etfs), float(prices[etf]))
+                     for etf in etfs]
+        for ticker, sector, style, weight, price in parts:
+            holdings.append({
+                "ticker": ticker, "sector": sector, "style": style,
+                "target_weight": round(weight, 6), "price_at_start": round(price, 4),
+                "units": round(invested * weight / price, 6),
+            })
     return {
         "app": APP_NAME, "version": APP_VERSION,
         "created": (created or date.today()).isoformat(),
@@ -96,14 +106,15 @@ def validate_record(record: dict) -> dict:
     for h in record["holdings"]:
         ticker = str(h.get("ticker", "")).upper()
         if ticker != "CASH" and ticker not in SECTORS:
-            raise ValueError(f"Unknown holding '{ticker}'. Only DAMM Hub's sector ETFs and CASH are supported.")
+            raise ValueError(f"Unknown holding '{ticker}'. Only DAMM Hub's 11 sector ETFs and CASH are supported.")
         try:
             weight, price, units = float(h["target_weight"]), float(h["price_at_start"]), float(h["units"])
         except (KeyError, TypeError, ValueError) as err:
             raise ValueError(f"Holding {ticker} has a missing or non-numeric value.") from err
         if weight < 0 or price <= 0 or units < 0:
             raise ValueError(f"Holding {ticker} has a negative or zero value.")
-        info = SECTORS.get(ticker, {"sector": "Cash", "style": "Cash"})
+        info = (GROUPS[ETF_TO_GROUP[ticker]] if ticker in ETF_TO_GROUP  # sector group of this ETF
+                else {"sector": "Cash", "style": "Cash"})
         clean.append({"ticker": ticker, "sector": info["sector"], "style": info["style"],
                       "target_weight": weight, "price_at_start": price, "units": units})
     total = sum(h["target_weight"] for h in clean)
@@ -130,6 +141,12 @@ def drift_table(record: dict, prices_now: dict[str, float]) -> pd.DataFrame:
                      "Value now": h["units"] * price_now,
                      "Price change": price_now / h["price_at_start"] - 1})
     df = pd.DataFrame(rows)
+    # Show one row per sector group (e.g. XLK + XLC together), as on the My portfolio page
+    df = (df.groupby(["Sector", "Style"], as_index=False)
+            .agg(Ticker=("Ticker", " + ".join), **{"Target weight": ("Target weight", "sum"),
+                 "Value at start": ("Value at start", "sum"), "Value now": ("Value now", "sum")}))
+    df["Price change"] = df["Value now"] / df["Value at start"] - 1
+    df["Target weight"] = df["Target weight"] / df["Target weight"].sum()  # exactly 100% after file rounding
     df["Current weight"] = df["Value now"] / df["Value now"].sum()
     df["Drift (points)"] = (df["Current weight"] - df["Target weight"]) * 100
     return df.sort_values("Drift (points)", ascending=False).reset_index(drop=True)

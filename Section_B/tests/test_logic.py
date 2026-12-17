@@ -12,14 +12,15 @@ from pathlib import Path
 from unittest import mock
 import numpy as np, pandas as pd, pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the app folder
-from utils.config import RISK_LEVELS, SECTORS, MIN_SECTOR_WEIGHT, MAX_SECTOR_WEIGHT
+from utils.config import GROUPS, RISK_LEVELS, SECTORS, MIN_SECTOR_WEIGHT, MAX_SECTOR_WEIGHT, to_group_name
 from utils.questionnaire import QUESTIONS, score_answers
-from utils.portfolio import monthly_returns, build_portfolio, backtest, performance_stats, estimate_inputs, optimise_weights
+from utils.portfolio import group_returns, monthly_returns, build_portfolio, backtest, performance_stats, estimate_inputs, optimise_weights
 from utils import llm, manager, news, projection
 from utils.explain import why_this_mix
 
 PRICES = pd.read_csv(Path(__file__).resolve().parent.parent / "data" / "sector_prices_monthly.csv", index_col=0, parse_dates=True)
-R = monthly_returns(PRICES)
+ETF_R = monthly_returns(PRICES)
+R = group_returns(ETF_R)            # the 9 sector groups the portfolio is built on
 
 def answers(pick):  # pick(question) -> answer
     return {q["id"]: pick(q) for q in QUESTIONS}
@@ -30,7 +31,13 @@ HIGHEST = answers(lambda q: 5 if q["type"] == "slider" else q["options"][-1][0])
 def test_price_data_complete():
     assert list(PRICES.columns) == list(SECTORS)
     assert PRICES.isna().sum().sum() == 0 and len(PRICES) >= 90
-    assert (R.abs() < 0.5).all().all()           # no impossible monthly moves
+    assert (ETF_R.abs() < 0.5).all().all()       # no impossible monthly moves
+
+def test_groups_cover_every_etf_once():
+    etfs = [e for g in GROUPS.values() for e in g["etfs"]]
+    assert sorted(etfs) == sorted(SECTORS) and len(GROUPS) == 9
+    assert to_group_name("Materials") == "Industrials & Materials" and to_group_name("General") == "General"
+    tech = R["TECH"]; assert abs(tech - ETF_R[["XLK", "XLC"]].mean(axis=1)).max() < 1e-12
 
 # ---------------- Questionnaire scoring ----------------
 def test_extremes():
@@ -50,7 +57,7 @@ def test_missing_answer_rejected():
 @pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
 def test_weights_valid(level):
     p = build_portfolio(level, R)
-    assert abs(p.Weight.sum() - 1) < 1e-6 and len(p[p.Ticker != "CASH"]) == 11
+    assert abs(p.Weight.sum() - 1) < 1e-6 and len(p[p.Ticker != "CASH"]) == len(GROUPS)
     eq = 1 - RISK_LEVELS[level]["cash"]
     shares = p[p.Ticker != "CASH"].Weight / eq
     assert shares.min() >= MIN_SECTOR_WEIGHT - 1e-4 and shares.max() <= MAX_SECTOR_WEIGHT + 1e-4
@@ -84,6 +91,7 @@ def test_file_round_trip_and_no_personal_data():
     for name, data in [("p.json", manager.record_to_json(rec)), ("p.csv", manager.record_to_csv(rec))]:
         back = manager.parse_upload(name, data.encode())
         df = manager.drift_table(back, PRICES.iloc[-1].to_dict())
+        assert len(back["holdings"]) == 12              # 11 real ETFs (groups split equally) + cash
         assert abs(df["Value now"].sum() - 2000) < 0.01 and df["Drift (points)"].abs().max() < 0.001  # file rounds units to 6 decimals
         assert "MJ" not in data and "gender" not in data.lower() and '"name"' not in data
 def test_rebalance_trades_balance():

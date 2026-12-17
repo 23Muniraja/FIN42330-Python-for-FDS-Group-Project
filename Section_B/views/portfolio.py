@@ -18,7 +18,7 @@ from utils.portfolio import (DataUnavailable, backtest, build_portfolio, compare
                              performance_stats)
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
-from utils.ui import cached_prices, cached_quotes, cached_returns, disclaimer
+from utils.ui import AVATARS, cached_prices, cached_quotes, cached_returns, disclaimer
 
 ss = st.session_state
 st.title("📊 My example portfolio")
@@ -45,7 +45,7 @@ m3.metric("Risk aversion (λ)", settings["lambda"],
 
 left, right = st.columns([1.1, 1])
 with left:
-    st.altair_chart(charts.alt_scores(result["capacity"], result["willingness"]), width="stretch")
+    st.altair_chart(charts.alt_scores(result["capacity"], result["willingness"]), width="stretch", theme=None)
 with right:
     st.markdown("**How we got here**")
     st.markdown("We use the **lower** of your two scores, so your level is never above what you can afford.")
@@ -67,10 +67,10 @@ portfolio = build_portfolio(level, returns)
 value = backtest(portfolio, returns)
 stats = performance_stats(value)
 
-st.altair_chart(charts.alt_style_split(portfolio), width="stretch")
+st.altair_chart(charts.alt_style_split(portfolio), width="stretch", theme=None)
 c1, c2 = st.columns([1.4, 1])
 with c1:
-    st.altair_chart(charts.alt_allocation(portfolio), width="stretch")
+    st.altair_chart(charts.alt_allocation(portfolio), width="stretch", theme=None)
 with c2:
     st.markdown("**The holdings**")
     table = portfolio.copy()
@@ -94,9 +94,15 @@ st.dataframe(
     why_table, hide_index=True, width="stretch",
     column_config={
         "Share of portfolio": st.column_config.NumberColumn(format="percent"),
-        "Why": st.column_config.TextColumn("Why it got this share", width="large"),
+        "Why": st.column_config.TextColumn(
+            "Why it got this share", width="large",
+            help="Reasons are long: double-click a cell to read it in full, or open "
+                 "'Read every reason in full' below the table."),
     },
 )
+with st.expander("📖 Read every reason in full"):
+    for r in why["table"].to_dict("records"):
+        st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%} · *{r['Role']}*  \n{r['Why']}")
 st.caption("These reasons are worked out in Python from the same numbers the optimiser used, so they always "
            "match the weights. Ask the AI below to explain any of them in simpler words.")
 
@@ -108,7 +114,7 @@ st.header("⚖️ Compare with the levels either side")
 st.caption("The same calculation for one level more cautious and one level more adventurous, so you can see "
            "the trade-off between a smoother ride and more growth.")
 levels = compare_levels(level, returns)
-st.altair_chart(charts.alt_compare_levels(levels), width="stretch")
+st.altair_chart(charts.alt_compare_levels(levels), width="stretch", theme=None)
 for col, item in zip(st.columns(len(levels)), levels):
     with col:
         with st.container(border=True):
@@ -129,9 +135,24 @@ st.caption("Past figures from the same back-test as below (in-sample, not a pred
 st.divider()
 st.header("🎯 How long might it take to reach your target?")
 p1, p2, p3, p4 = st.columns(4)
-target = p1.number_input("Target (€)", min_value=100, step=500, value=int(profile["target_amount"]))
-start = p2.number_input("Starting amount (€)", min_value=0, step=100, value=int(profile["start_amount"]))
-monthly = p3.number_input("Every month (€)", min_value=0, step=25, value=int(profile["monthly"]))
+# These three are linked to the profile: changing them here updates the profile everywhere,
+# and changing the profile (👤 at the top) resets them, so old values never linger.
+for key, field in (("plan_target", "target_amount"), ("plan_start", "start_amount"), ("plan_monthly", "monthly")):
+    if key not in ss:
+        ss[key] = int(profile[field])
+
+
+def _sync_plan_to_profile():
+    ss.profile.update(target_amount=float(ss.plan_target), start_amount=float(ss.plan_start),
+                      monthly=float(ss.plan_monthly))
+
+
+target = p1.number_input("Target portfolio value (€)", min_value=100, step=500, key="plan_target",
+                         on_change=_sync_plan_to_profile)
+start = p2.number_input("Starting amount (€)", min_value=0, step=100, key="plan_start",
+                        on_change=_sync_plan_to_profile)
+monthly = p3.number_input("Every month (€)", min_value=0, step=25, key="plan_monthly",
+                          on_change=_sync_plan_to_profile)
 assumption = p4.selectbox("Future returns", ["Cautious (half the past average)", "Same as the past average"],
                           help="2018 onwards was a strong period for shares. The cautious setting assumes "
                                "only half the past average return, with the same ups and downs.")
@@ -153,7 +174,7 @@ else:
     k3.metric("If markets are weak", describe_months(plan["slow"]), "1 in 10 chance of being this slow",
               delta_color="off")
     k4.metric(f"Chance of reaching it by {profile['target_year']}", f"{plan['chance_by_target']:.0%}")
-    st.altair_chart(charts.alt_projection(plan["fan"], target), width="stretch")
+    st.altair_chart(charts.alt_projection(plan["fan"], target), width="stretch", theme=None)
     st.caption(
         f"How this works: we take this portfolio's real monthly returns ({returns.index[0]:%b %Y}–"
         f"{returns.index[-1]:%b %Y}), {'halve the average return, ' if scale < 1 else ''}then create 2,000 "
@@ -174,7 +195,7 @@ else:
 # ----------------------------------------------------------------------------
 st.divider()
 st.header("How this mix behaved in the past")
-st.altair_chart(charts.alt_backtest(value), width="stretch")
+st.altair_chart(charts.alt_backtest(value), width="stretch", theme=None)
 s1, s2, s3, s4 = st.columns(4)
 s1.metric("Average yearly return", f"{stats['Average yearly return']:.1%}")
 s2.metric("Yearly ups and downs (volatility)", f"{stats['Yearly volatility']:.1%}")
@@ -233,20 +254,23 @@ for col, text in zip(st.columns(len(SUGGESTIONS)), SUGGESTIONS):
 chat_box = st.container(height=440, border=True)
 with chat_box:
     if not ss.portfolio_chat:
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATARS["assistant"]):
             st.markdown(f"Hi {profile['name']}! Tap **{EXPLAIN}** or type a question below. 👇")
     for message in ss.portfolio_chat:
-        with st.chat_message(message["role"]):
+        with st.chat_message(message["role"], avatar=AVATARS[message["role"]]):
             st.markdown(message["content"])
 
-typed = st.chat_input("Ask about your example portfolio…")  # pinned to the bottom of the page
+# The question box sits right under the conversation (not pinned to the window), so the page no
+# longer jumps to the bottom on its own; the floating ↓ button gets you there in one click.
+with st.container(key="portfolio_chat_input"):
+    typed = st.chat_input("Ask about your example portfolio…")
 question = typed or picked
 if question:
     ss.portfolio_chat.append({"role": "user", "content": question})
     with chat_box:
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=AVATARS["user"]):
             st.markdown(question)
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATARS["assistant"]):
             with st.spinner("Thinking…"):
                 answer, error = portfolio_chat_reply(facts, ss.portfolio_chat)
             if error and question == EXPLAIN:
