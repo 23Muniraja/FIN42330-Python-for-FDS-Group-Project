@@ -1,140 +1,233 @@
 # DAMM Hub – Investing and Learning (FIN42330 Section B)
 
-An educational Streamlit website for beginner investors. Users build a profile on step-by-step
-cards and answer a 10-question risk questionnaire (a piggy bank fills as they go). Python then turns the answers into a risk level and builds an
-**example** portfolio (a cash share plus a split across 9 stock-market sector groups, built from the 11 US sector ETFs) using
-mean-variance optimisation, plus a target planner that simulates how long a savings target might
-take. Google's **Gemini** AI explains the result in a chat, rates today's **Finnhub** market news by
-sector, and answers beginner questions. Peers can leave reviews and see developer updates.
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![Finnhub](https://img.shields.io/badge/News-Finnhub-1DB954)
+![pytest](https://img.shields.io/badge/pytest-32_tests-0A9EDC?logo=pytest&logoColor=white)
 
-*Educational tool only. It does not give financial advice.*
+An educational Streamlit website for beginner investors (students and young professionals). Users answer a 10-question risk questionnaire; Python turns the answers into a risk level and an **example** sector portfolio, and Google's Gemini explains it in plain English. *Educational tool only. It does not give financial advice.*
 
-## How to run (step by step, Mac)
+This is Section B of the group project. Section A (the Jupyter notebook) and the repository-level setup are described in the [root README](../README.md).
 
-**First time**
+---
 
-1. Open **Terminal** (press Cmd + Space, type `Terminal`, press Enter).
-2. Go to this folder. Type `cd ` (with a space), drag the `Section_B` folder from Finder into the
-   Terminal window, then press Enter.
-3. Check Python is installed: `python3 --version` (3.10 or newer).
-4. Create a private environment for the packages, so they don't clash with others:
-   `python3 -m venv .venv`
-5. Switch it on: `source .venv/bin/activate` (the prompt now starts with `(.venv)`).
-6. Install the packages: `pip install -r requirements.txt` (takes a minute or two).
-7. Check your keys: open `.env` in TextEdit and make sure both lines have a key after the `=`.
-   (`.env` is hidden in Finder: press Cmd + Shift + . to show hidden files.)
-8. Save backup data (needs internet): `python refresh_data.py`
-9. Start the website: `streamlit run app.py`. Your browser opens at http://localhost:8501.
-10. To stop it, click the Terminal window and press Ctrl + C.
+## 1. Features and project structure
 
-> **After updating any files, always stop the server (Ctrl + C) and start it again.** A server left
-> running can mix old and new code and show errors like `KeyError: 'brand_tint'`.
+**What the website does**
+- **Build my profile:** step-by-step cards (about you, your goal, 10 questions) with a piggy bank that fills as you answer.
+- **My portfolio:** risk level and why; a cash share plus 9 sector groups (built from 11 US sector ETFs) chosen by mean-variance optimisation (SciPy); "Why this mix?"; comparison with the levels either side; a target planner (bootstrap simulation); a past back-test; JSON/CSV download; a chat about the portfolio.
+- **Portfolio manager:** load a saved portfolio file (or a demo) and see value now, drift from target weights, and rebalancing examples.
+- **Market mood:** today's sector moves (Finnhub quotes), AI-rated headline sentiment by sector, and a 5-day mood trend.
+- **Learn & Ask AI:** 11 hand-written topics with sources, two infographics, and a beginner Q&A chat.
+- **Reviews & updates:** peer reviews saved one file each in `reviews/`, plus the developers' update log.
+- Light and dark mode, a guided tour, and a "My profile" editor in the top bar.
+- All maths is done in Python; the AI only explains numbers it is given. Name and gender are never sent to the AI.
 
-**Every time after that**
+**Directory tree**
+
+```text
+Section_B/
+├── app.py                    entry point: page style, top navigation, guided tour
+├── views/                    one file per page (only draws the screen)
+│   ├── home.py
+│   ├── profile.py            profile cards, 10 questions, piggy bank
+│   ├── portfolio.py          portfolio, planner, back-test, chat
+│   ├── manager.py            portfolio files, drift, rebalancing
+│   ├── sentiment.py          Market mood
+│   ├── learn.py              Investing basics + Ask AI
+│   └── reviews.py            reviews + update log
+├── utils/                    all the logic (testable without the website)
+│   ├── config.py             settings, API keys, sectors, risk levels, colours, APP_VERSION
+│   ├── questionnaire.py      the questions and scoring
+│   ├── portfolio.py          prices, returns, optimiser, back-test
+│   ├── projection.py         target planner simulation
+│   ├── explain.py            rule-based "Why this mix?"
+│   ├── manager.py            portfolio files, drift, rebalancing maths
+│   ├── llm.py                every Gemini call and system message
+│   ├── news.py               Finnhub requests and sentiment summary
+│   ├── education.py          Learn page text and sources
+│   ├── charts.py             Altair and Matplotlib charts (light and dark)
+│   ├── reviews.py            saving/loading reviews, the update log
+│   ├── tour.py               guided tour steps
+│   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
+│   └── profile_options.py    choices for the profile fields
+├── tests/test_logic.py       32 automated tests
+├── assets/                   logo.svg, logo_dark.svg
+├── data/                     saved copies: prices, news, quotes, mood history (CSV), legacy reviews.json
+├── reviews/                  one JSON file per review (+ README.md)
+├── .streamlit/config.toml    light and dark theme
+├── refresh_data.py           saves backup data into data/
+├── requirements.txt          packages with tested versions
+├── sample.env                template for the API keys
+├── CHANGELOG.md              every version's changes
+├── section-b-decisions.md    design and build log (decisions, AI shortcomings, tests)
+├── DESIGN.md                 design rules (colours, type, shapes)
+└── UI_CHANGES.md             old and new look, value by value (v1.7)
+```
+
+---
+
+## 2. Prerequisites
+
+| Need | Details |
+|---|---|
+| Python | 3.11 or newer |
+| Streamlit | 1.68 or newer (installed by `requirements.txt`; needed for the light/dark theme features) |
+| Internet | Yahoo Finance (via `yfinance`) for monthly sector prices, Finnhub for news and quotes, Gemini for AI |
+| Gemini API key | Needed for AI features: https://aistudio.google.com/apikey |
+| Finnhub API key | Needed for live news and quotes (free plan): https://finnhub.io/register |
+
+Without keys the site still runs: it shows a message, uses a built-in explanation and word-count sentiment, and falls back to the saved files in `data/`.
+
+---
+
+## 3. Installation and setup
+
+Start from a clone of the repository, then work inside `Section_B`.
+
+### macOS (Zsh / Bash)
 
 ```bash
-cd <drag the Section_B folder here>
+git clone https://github.com/23Muniraja/FIN42330-Python-for-FDS-Group-Project.git
+cd FIN42330-Python-for-FDS-Group-Project/Section_B
+python3 -m venv .venv
 source .venv/bin/activate
-streamlit run app.py
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp sample.env .env
+open -e .env
 ```
 
-On Windows, use `py -m venv .venv` and `.venv\Scripts\activate` instead of steps 4–5.
-
-## API keys
-
-Put your keys in the `.env` file next to `app.py`:
-
-```
-GEMINI_API_KEY=your-gemini-key
-FINNHUB_API_KEY=your-finnhub-key
-```
-
-- **Gemini** (required for the AI features): https://aistudio.google.com/apikey
-  The default model is `gemini-3.5-flash-lite` (low cost). To use another model, add
-  `GEMINI_MODEL=model-name` to `.env`.
-- **Finnhub** (for live news and prices): free key at https://finnhub.io/register
-
-The site still runs if a key is missing or an API call fails: it shows a message, uses a simple
-built-in explanation or word-count sentiment instead, and falls back to saved data in `data/`.
-
-## Sharing reviews through GitHub
-
-Reviews from the **Reviews & updates** page are saved one file each in `reviews/` (no merge conflicts).
-After leaving a review: `git pull`, then `git add reviews && git commit -m "Review from <name>" && git push`.
-Anyone who runs `git pull` then sees every tester's review on the page. See `reviews/README.md`.
-
-## Light and dark mode
-
-Use **Dark mode / Light mode** in the top bar (or Streamlit's ⋮ menu → System / Light / Dark).
-Both colour sets are in `.streamlit/config.toml`; custom parts use CSS `light-dark()` and charts redraw
-in the matching palette, so nothing clashes after a switch.
-
-## Automated tests (optional)
-
-```bash
-pip install pytest
-python -m pytest tests -q
-```
-
-32 checks of the data, scoring, portfolio maths, portfolio files, privacy of AI calls, news storage and the colour contrast of the palette.
-No API keys needed.
-
-## Saved data (offline fallback)
-
-Sector price history comes from Yahoo Finance (via `yfinance`), because Finnhub's free plan does
-not include historical prices. To save offline backup copies of prices, news and quotes, run:
+Edit the two lines so each has a key after the `=`, save, then run:
 
 ```bash
 python refresh_data.py
+streamlit run app.py
 ```
 
-## Design & build log
+The browser opens at http://localhost:8501. Stop the server with `Ctrl + C`.
 
-`section-b-decisions.md` records every decision, change and removal (with reasons), where AI fell
-short, test results and the manual test checklist. §0 explains how to update it with each version.
+### Windows (PowerShell)
 
-## Folder structure
-
-```
-app.py               page style + navigation bar along the top (start here)
-DESIGN.md            the design rules: colours, type, shapes, do's and don'ts
-UI_CHANGES.md        old and new look, value by value (v1.7)
-.streamlit/          theme colours
-assets/logo.svg      DAMM Hub logo
-views/               one file per page
-  home.py            home page: feature cards + two big start buttons
-  profile.py         step-by-step profile cards, 10 questions, piggy-bank progress
-  portfolio.py       risk level, split, why this mix, level comparison, target planner,
-                     back-test, file export, portfolio chat
-  manager.py         load a saved portfolio file: drift and rebalancing
-  sentiment.py       Finnhub news and quotes, AI sentiment by sector
-  learn.py           sourced educational topics + Ask AI chat
-  reviews.py         peer reviews + developer updates
-utils/               logic, kept separate from the pages
-  config.py          keys, sectors, risk levels, colours
-  questionnaire.py   questions and scoring rules
-  portfolio.py       data loading, optimiser, back-test (NumPy/Pandas/SciPy)
-  projection.py      target planner simulation (bootstrap of past monthly returns)
-  explain.py         rule-based "Why this mix?" reasons
-  manager.py         portfolio files (JSON/CSV), drift and rebalancing maths
-  reviews.py         saving/loading reviews + the developer update log
-  tour.py            guided tour: spotlight on each part of the page (first visit, or "Take the tour")
-assets/logo.svg, logo_dark.svg   the logo in light and dark colours
-  profile_options.py choices for the profile fields (shared by the cards and the My profile editor)
-reviews/             one JSON file per review (tracked by git, so testers can share them)
-  llm.py             Gemini calls and system messages
-  news.py            Finnhub requests and Pandas sentiment summary
-  education.py       hand-written Learn content with sources
-  charts.py          interactive Altair charts + Matplotlib infographics
-  ui.py              CSS, piggy bank, sidebar, session state, cached loaders
-refresh_data.py      saves backup data into data/
-data/                saved data (created automatically)
+```powershell
+git clone https://github.com/23Muniraja/FIN42330-Python-for-FDS-Group-Project.git
+cd FIN42330-Python-for-FDS-Group-Project\Section_B
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item sample.env .env
+notepad .env
 ```
 
-## Privacy
+If activation is blocked ("running scripts is disabled"), run this once and activate again:
 
-There is no sign-up. Everything the user enters is kept only in the browser session
-(`st.session_state`) and is deleted when the tab is closed. The user's name and gender are never
-sent to the AI or used in any calculation. The only thing saved to disk is a review, if someone
-chooses to leave one (one file each in `reviews/`, shared through GitHub), and the scores of public news headlines for the 5-day
-mood trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+After saving the keys in Notepad:
+
+```powershell
+python refresh_data.py
+streamlit run app.py
+```
+
+### Windows (Command Prompt)
+
+```cmd
+git clone https://github.com/23Muniraja/FIN42330-Python-for-FDS-Group-Project.git
+cd FIN42330-Python-for-FDS-Group-Project\Section_B
+py -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+copy sample.env .env
+notepad .env
+```
+
+After saving the keys:
+
+```cmd
+python refresh_data.py
+streamlit run app.py
+```
+
+> **Every time after that:** open a terminal in `Section_B`, activate the environment (`source .venv/bin/activate`, `.\.venv\Scripts\Activate.ps1`, or `.venv\Scripts\activate.bat`) and run `streamlit run app.py`.
+>
+> **After updating any files, stop the server (`Ctrl + C`) and start it again.** A server left running can mix old and new code and show errors like `KeyError: 'brand_tint'`.
+
+---
+
+## 4. Configuration and usage
+
+Run from `Section_B/`, in this order:
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `python refresh_data.py` | Saves backup prices, news and quotes into `data/` (needs internet). Without a Finnhub key it saves prices only. |
+| 2 | `streamlit run app.py` | Starts the website. |
+| 3 | `python -m pytest tests -q` | Runs the automated tests (optional; no API keys needed). |
+
+**Environment variables** (in `.env`, template in `sample.env`; `.env` is git-ignored, never commit real keys):
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | For AI features | Portfolio chat, Ask AI, headline sentiment |
+| `FINNHUB_API_KEY` | For live news and quotes | Market mood page and `refresh_data.py` |
+| `GEMINI_MODEL` | No | Overrides the default model, `gemini-3.5-flash-lite` |
+
+**Other settings**
+- `.streamlit/config.toml`: theme colours, font and corner radius for light and dark mode.
+- `utils/config.py`: the 11 ETFs and 9 sector groups, the 5 risk levels (risk aversion and cash share), sector weight limits (2% minimum, 25% maximum), chart colours, `APP_VERSION`.
+
+**Sharing reviews through GitHub.** A review left on **Reviews & updates** is saved as its own file in `reviews/`. To share it: `git pull`, then `git add reviews`, `git commit -m "Review from <your name>"`, `git push`. See `reviews/README.md`.
+
+### Verify it worked
+
+| Check | Expected result |
+|---|---|
+| `python -m pytest tests -q` | `32 passed` |
+| `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
+| `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
+| Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |
+| Market mood page | "Source: Finnhub, live" and today's sector moves |
+| Build my profile → answer all 10 questions → unlock | A portfolio with a risk level, a split chart and a chat box |
+
+The full manual test checklist is in `section-b-decisions.md` (§12).
+
+---
+
+## 5. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `command not found: python` (macOS) | Use `python3` before the environment is active; after `source .venv/bin/activate`, `python` works. |
+| `'python' is not recognized` (Windows) | Use `py -m venv .venv`. If the Microsoft Store opens, turn off the "python.exe" app alias in Settings → Apps → Advanced app settings → App execution aliases. |
+| PowerShell: "running scripts is disabled" | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`, then activate again; or use Command Prompt with `.venv\Scripts\activate.bat`. |
+| `pip` installs into the wrong Python (for example conda) | Activate `.venv` first and use `python -m pip install ...`. |
+| `streamlit: command not found` | The environment is not active or packages are not installed: activate `.venv` and run `pip install -r requirements.txt`. |
+| `"theme.light.base" is not a valid config option`, or a wrong-looking theme | Streamlit is older than 1.68: `pip install -U "streamlit>=1.68,<2"`. |
+| `KeyError: 'brand_tint'` or other odd errors after updating files | Stop the server (`Ctrl + C`) and start it again. |
+| `.env` is not visible | It is hidden. macOS Finder: `Cmd + Shift + .`. Windows Explorer: View → Show → Hidden items. |
+| "Gemini key rejected" or "No Gemini key found" | Check `.env` has a key right after `GEMINI_API_KEY=` (no spaces or quotes), then restart. |
+| Yahoo Finance or Finnhub fails | Check your connection. The site uses the saved files in `data/`; run `python refresh_data.py` when online. |
+| `Port 8501 is already in use` | Stop the other Streamlit, or run `streamlit run app.py --server.port 8502`. |
+| Tests fail on a missing `data/sector_prices_monthly.csv` | Run `python refresh_data.py` first. |
+
+---
+
+## 6. Privacy
+
+There is no sign-up. Everything a user enters stays in the browser session (`st.session_state`) and is deleted when the tab closes. Name and gender are never sent to the AI or used in a calculation. Saved to disk: reviews (only if someone leaves one) and the scores of public news headlines for the mood trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.
+
+---
+
+## 7. Contributors and license
+
+**Contributors:** Muniraja Meenatchi Sundaram, David Fernandes, Malavika P Ranjith, Anirudh Seshagiri.
+
+**Contributing:** pull before you push, never commit `.env`, run `python -m pytest tests -q` before pushing code, and follow the steps in §0 of `section-b-decisions.md` (version number, `CHANGELOG.md`, update list, log).
+
+**License:** [MIT](../LICENSE).
