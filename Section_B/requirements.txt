@@ -1,10 +1,22 @@
-streamlit>=1.50
-pandas>=2.0
-numpy>=1.26
-scipy>=1.11
-matplotlib>=3.8
-altair>=5.0
-yfinance>=0.2.50
-requests>=2.31
-python-dotenv>=1.0
-google-genai>=1.0
+# DAMM Hub – Python packages
+# Install with:  pip install -r requirements.txt
+# Tested with Python 3.11+ and the versions noted on the right.
+
+# Website
+streamlit>=1.68,<2        # tested 1.68.0 (needs light/dark theme sections, st.context.theme, st.html with JavaScript)
+altair>=5.0               # tested 6.4.0  – interactive charts
+matplotlib>=3.8           # tested 3.11.2 – Learn page infographics
+
+# Data and maths
+pandas>=2.0               # tested 3.0.5
+numpy>=1.26               # tested 2.5.3
+scipy>=1.11               # tested 1.18.1 – portfolio optimiser (SLSQP)
+yfinance>=0.2.50          # tested 1.8.0  – monthly sector ETF prices
+
+# APIs (keys go in .env, never in code)
+google-genai>=1.0         # tested 3.11.0 – Gemini LLM
+requests>=2.31            # tested 2.34.2 – Finnhub news and quotes
+python-dotenv>=1.0        # tested 1.2.3  – reads the .env file
+
+# Automated tests (optional):  python -m pytest tests -q
+pytest>=8.0               # tested 9.1.1
