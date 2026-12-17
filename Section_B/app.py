@@ -13,20 +13,20 @@ from utils.config import APP_NAME
 from utils.tour import init_tour_state, maybe_show_tour
 from utils.ui import init_state, inject_css, sidebar, site_script, top_nav
 
-st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon="🧭", layout="wide")
+st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon=":material/explore:", layout="wide")
 init_state()
 init_tour_state()
 inject_css()
-site_script()  # ↓ scroll button, 🌙/☀️ theme switch, chart redraw after a switch, guided tour
+site_script()  # ↓ scroll button, light/dark theme switch, chart redraw after a switch, guided tour
 
 pages = [
-    st.Page("views/home.py", title="Home", icon="🏠", default=True),
-    st.Page("views/profile.py", title="Build my profile", icon="🐷"),
-    st.Page("views/portfolio.py", title="My portfolio", icon="📊"),
-    st.Page("views/manager.py", title="Portfolio manager", icon="🧰"),
-    st.Page("views/sentiment.py", title="Market mood", icon="📰"),
-    st.Page("views/learn.py", title="Learn & Ask AI", icon="📚"),
-    st.Page("views/reviews.py", title="Reviews & updates", icon="⭐"),
+    st.Page("views/home.py", title="Home", icon=":material/home:", default=True),
+    st.Page("views/profile.py", title="Build my profile", icon=":material/savings:"),
+    st.Page("views/portfolio.py", title="My portfolio", icon=":material/bar_chart:"),
+    st.Page("views/manager.py", title="Portfolio manager", icon=":material/tune:"),
+    st.Page("views/sentiment.py", title="Market mood", icon=":material/newspaper:"),
+    st.Page("views/learn.py", title="Learn & Ask AI", icon=":material/menu_book:"),
+    st.Page("views/reviews.py", title="Reviews & updates", icon=":material/star:"),
 ]
 
 # Streamlit's own menu is hidden; top_nav draws a two-row bar so every section is always visible

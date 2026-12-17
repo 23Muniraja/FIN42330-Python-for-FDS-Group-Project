@@ -88,6 +88,11 @@ not include historical prices. To save offline backup copies of prices, news and
 python refresh_data.py
 ```
 
+## Design & build log
+
+`section-b-decisions.md` records every decision, change and removal (with reasons), where AI fell
+short, test results and the manual test checklist. §0 explains how to update it with each version.
+
 ## Folder structure
 
 ```

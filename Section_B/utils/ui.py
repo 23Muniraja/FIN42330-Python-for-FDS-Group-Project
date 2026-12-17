@@ -156,8 +156,8 @@ def piggy_bank(coins: int, previous: int, total: int = 10):
 
     coin_drop = coins > previous
     full = coins >= total
-    status = ("🎉 Your piggy bank is full! Unlock your portfolio below." if full
-              else f"🪙 {coins} / {total} coins: answer all {total} questions to unlock your portfolio")
+    status = ("Your piggy bank is full! Unlock your portfolio below." if full
+              else f"{coins} / {total} coins: answer all {total} questions to unlock your portfolio")
     coin = ('<circle class="coin" cx="101" cy="14" r="9" fill="#f2a600" stroke="#c98500" stroke-width="2"/>'
             if coin_drop else "")
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="170" height="128" viewBox="0 0 200 150">
@@ -216,7 +216,7 @@ def top_nav(pages: list, current) -> None:
             nav_button(col, page)
         with first[5]:
             with st.container(key="nav_me"):
-                profile_editor()  # 👤 My profile: view and edit from any page
+                profile_editor()  # My profile: view and edit from any page
         second = st.columns(widths, vertical_alignment="center")
         for col, page in zip(second[1:4], pages[4:]):
             nav_button(col, page)
@@ -234,7 +234,7 @@ def site_script():
     """
     One small script for the whole site, added once per browser tab (st.html with JavaScript):
       1. the floating ↓ button: scrolls to the bottom, hides there, returns when you scroll up;
-      2. the 🌙/☀️ theme button: drives Streamlit's own Light/Dark switch in its ⋮ menu;
+      2. the light/dark theme button: drives Streamlit's own Light/Dark switch in its ⋮ menu;
       3. after any theme switch, clicks a hidden button so Python reruns and charts redraw in the
          new colours (Streamlit only reports the theme to Python on a rerun);
       4. the guided tour: a spotlight on each part of the page with a speech bubble (started from
@@ -268,7 +268,7 @@ def site_script():
   let lastScheme = null;
   function themeLabel() {
     const t = doc.getElementById('damm-theme-btn');
-    if (t) t.textContent = isDark() ? '☀️ Light mode' : '🌙 Dark mode';
+    if (t) t.textContent = isDark() ? 'Light mode' : 'Dark mode';
   }
   doc.addEventListener('click', (e) => {
     if (!e.target.closest('#damm-theme-btn')) return;
@@ -360,9 +360,9 @@ def site_script():
 
 
 def theme_controls():
-    """The visible 🌙/☀️ button (its click is handled by site_script) and the hidden redraw button."""
+    """The visible light/dark button (its click is handled by site_script) and the hidden redraw button."""
     st.html('<button id="damm-theme-btn" type="button" aria-label="Switch between light and dark mode">'
-            '🌙 Dark mode</button>')
+            'Dark mode</button>')
     st.button("sync theme", key="theme_sync")  # hidden by CSS; clicked by the script after a switch
 
 
@@ -382,17 +382,17 @@ def save_profile_changes(changes: dict) -> None:
 
 
 def profile_editor():
-    """The "👤 My profile" pop-up in the top bar: view and change the profile from any page (v1.5)."""
+    """The "My profile" pop-up in the top bar: view and change the profile from any page (v1.5)."""
     from datetime import date
     from utils.profile_options import GENDERS, GOALS, OCCUPATIONS, index_of
 
     ss = st.session_state
     profile = ss.profile
-    label = f"👤 {profile['name']}" if profile else "👤 My profile"
+    label = f":material/person: {profile['name']}" if profile else ":material/person: My profile"
     with st.popover(label, width="stretch"):
         if not profile:
             st.markdown("You haven't built a profile yet.")
-            if st.button("🐷 Build my profile", key="pe_build", type="primary", width="stretch"):
+            if st.button(":material/savings: Build my profile", key="pe_build", type="primary", width="stretch"):
                 st.switch_page("views/profile.py")
             return
         with st.form("profile_edit_form", border=False):
@@ -424,24 +424,24 @@ def profile_editor():
                                       "occupation": occupation, "goal": goal, "target_amount": float(target),
                                       "target_year": int(year), "start_amount": float(start),
                                       "monthly": float(monthly)})
-                st.toast("Profile updated everywhere ✅")
+                st.toast("Profile updated everywhere", icon=":material/check_circle:")
                 st.rerun()
-        if st.button("✏️ Change my questionnaire answers", key="pe_answers", width="stretch"):
+        if st.button(":material/edit: Change my questionnaire answers", key="pe_answers", width="stretch"):
             ss.step = 2  # first question card
             st.switch_page("views/profile.py")
 
 
 def disclaimer():
-    st.info(DISCLAIMER, icon="ℹ️")
+    st.info(DISCLAIMER, icon=":material/info:")
 
 
 def sidebar():
     """Profile summary, key status and a button to wipe the session."""
     with st.sidebar:
-        st.markdown(f"### 🧭 {APP_NAME}\n*{APP_TAGLINE}*")
+        st.markdown(f"### :material/explore: {APP_NAME}\n*{APP_TAGLINE}*")
         profile, result = st.session_state.profile, st.session_state.result
         if profile:
-            st.markdown(f"**Hi {profile['name']} 👋**")
+            st.markdown(f"**Hi {profile['name']}**")
             if result:
                 lvl = result["level"]
                 st.markdown(f"Risk level: **{lvl} of 5 – {RISK_LEVELS[lvl]['name']}**")
@@ -450,9 +450,9 @@ def sidebar():
         else:
             st.caption("You're exploring as a guest.")
 
-        st.button("🧭 Take the tour", width="stretch", on_click=restart_tour,
+        st.button(":material/explore: Take the tour", width="stretch", on_click=restart_tour,
                   help="A 30-second walk through every part of DAMM Hub.")
-        st.caption("🔒 Your details stay in this browser tab only and are deleted when you close it.")
+        st.caption(":material/lock: Your details stay in this browser tab only and are deleted when you close it.")
         if st.button("Clear my data", width="stretch"):
             clear_my_data()
             st.rerun()

@@ -21,12 +21,12 @@ from utils.projection import (date_after, describe_months, portfolio_monthly_ret
 from utils.ui import AVATARS, cached_prices, cached_quotes, cached_returns, disclaimer
 
 ss = st.session_state
-st.title("📊 My example portfolio")
+st.title(":material/bar_chart: My example portfolio")
 
 result, profile = ss.result, ss.profile
 if not result or not profile or "target_amount" not in profile:
     st.info("Fill your piggy bank first: build your profile and answer the 10 questions.")
-    if st.button("🐷 Build my profile →", type="primary"):
+    if st.button(":material/savings: Build my profile →", type="primary"):
         st.switch_page("views/profile.py")
     st.stop()
 
@@ -50,7 +50,7 @@ with right:
     st.markdown("**How we got here**")
     st.markdown("We use the **lower** of your two scores, so your level is never above what you can afford.")
     for reason in result["reasons"]:
-        st.warning(reason, icon="🛡️")
+        st.warning(reason, icon=":material/shield:")
 
 # ----------------------------------------------------------------------------
 # Portfolio (calculated in Python)
@@ -85,7 +85,7 @@ with c2:
 # Why this mix? (rule-based reasons, always consistent with the numbers)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("🧩 Why this mix?")
+st.header(":material/lightbulb: Why this mix?")
 why = why_this_mix(level, returns)
 for line in why["short_summary"]:
     st.markdown(f"- {line}")
@@ -104,7 +104,7 @@ st.dataframe(
                                                               help="Smoothed past average used by the optimiser."),
     },
 )
-with st.expander("📖 Detailed reasons"):
+with st.expander(":material/menu_book: Detailed reasons"):
     for r in why["table"].to_dict("records"):
         st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
 st.caption("Worked out in Python from the optimiser's own numbers, so the reasons always match the weights.")
@@ -113,7 +113,7 @@ st.caption("Worked out in Python from the optimiser's own numbers, so the reason
 # Compare with the levels either side (sample portfolios)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("⚖️ Compare with the levels either side")
+st.header(":material/balance: Compare with the levels either side")
 st.caption("The same calculation for one level more cautious and one level more adventurous, so you can see "
            "the trade-off between a smoother ride and more growth.")
 levels = compare_levels(level, returns)
@@ -136,10 +136,10 @@ st.caption("Past figures from the same back-test as below (in-sample, not a pred
 # Target planner (bootstrap simulation from past monthly returns)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("🎯 How long might it take to reach your target?")
+st.header(":material/flag: How long might it take to reach your target?")
 p1, p2, p3, p4 = st.columns(4)
 # These three are linked to the profile: changing them here updates the profile everywhere,
-# and changing the profile (👤 at the top) resets them, so old values never linger.
+# and changing the profile (My profile at the top) resets them, so old values never linger.
 for key, field in (("plan_target", "target_amount"), ("plan_start", "start_amount"), ("plan_monthly", "monthly")):
     if key not in ss:
         ss[key] = int(profile[field])
@@ -215,7 +215,7 @@ st.caption(
 # Save this portfolio to a file for the Portfolio manager (we store nothing)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("💾 Keep this portfolio")
+st.header(":material/save: Keep this portfolio")
 st.caption("Download your example portfolio and load it on the **Portfolio manager** page later to see how it "
            "has drifted. The file stays with you; DAMM Hub doesn't store it. It lists **sample stock-market funds "
            "(ETFs)**, one or two per sector group (e.g. XLK and XLC for Technology & Communication). They only "
@@ -231,9 +231,9 @@ except NewsUnavailable:
 invest_amount = max(float(start), 1.0)
 record = make_record(portfolio, level, invest_amount, start_prices)
 e1, e2, e3 = st.columns([1, 1, 2])
-e1.download_button("⬇️ Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
+e1.download_button(":material/download: Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
                    mime="application/json", width="stretch")
-e2.download_button("⬇️ Download (CSV)", record_to_csv(record), file_name="damm_hub_portfolio.csv",
+e2.download_button(":material/download: Download (CSV)", record_to_csv(record), file_name="damm_hub_portfolio.csv",
                    mime="text/csv", width="stretch")
 e3.caption(f"Records €{invest_amount:,.0f} (your starting amount) split by the weights above, at {price_note}. "
            "No name or personal details are in the file.")
@@ -242,7 +242,7 @@ e3.caption(f"Records €{invest_amount:,.0f} (your starting amount) split by the
 # Chat about the portfolio: conversation scrolls, question box fixed at the bottom
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("🤖 Explain it to me")
+st.header(":material/auto_awesome: Explain it to me")
 st.caption("Ask anything about your example portfolio. The AI explains the numbers above; it doesn't choose "
            "them, and it never sees your name or gender.")
 
@@ -260,7 +260,7 @@ chat_box = st.container(height=440, border=True)
 with chat_box:
     if not ss.portfolio_chat:
         with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-            st.markdown(f"Hi {profile['name']}! Tap **{EXPLAIN}** or type a question below. 👇")
+            st.markdown(f"Hi {profile['name']}! Tap **{EXPLAIN}** or type a question below.")
     for message in ss.portfolio_chat:
         with st.chat_message(message["role"], avatar=AVATARS[message["role"]]):
             st.markdown(message["content"])

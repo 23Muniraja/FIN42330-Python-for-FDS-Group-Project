@@ -12,9 +12,9 @@ from utils.portfolio import DataUnavailable, diversification_curve, sector_risk_
 from utils.ui import AVATARS, cached_returns, disclaimer
 
 ss = st.session_state
-BASICS, CHAT = "📖 Investing basics", "💬 Ask AI"
+BASICS, CHAT = ":material/menu_book: Investing basics", ":material/chat: Ask AI"
 
-st.title("📚 Learn & Ask AI")
+st.title(":material/menu_book: Learn & Ask AI")
 view = st.segmented_control("View", [BASICS, CHAT], default=BASICS, key="learn_view",
                             label_visibility="collapsed") or BASICS
 
@@ -23,8 +23,8 @@ view = st.segmented_control("View", [BASICS, CHAT], default=BASICS, key="learn_v
 # ----------------------------------------------------------------------------
 if view == BASICS:
     st.markdown("Short, plain-English explanations. Each topic shows the trusted source it's based on. "
-                "Have a question? Switch to **💬 Ask AI** above.")
-    st.success(ADVICE_VS_INFO, icon="⚖️")
+                "Have a question? Switch to **Ask AI** above.")
+    st.success(ADVICE_VS_INFO, icon=":material/balance:")
     try:
         returns, source = cached_returns()
     except DataUnavailable:
@@ -65,7 +65,7 @@ else:
         if not ss.chat:
             with st.chat_message("assistant", avatar=AVATARS["assistant"]):
                 st.markdown("Hi! I'm here to explain investing ideas in plain English. "
-                            "Pick a question above or type your own below. 👇")
+                            "Pick a question above or type your own below.")
         for message in ss.chat:
             with st.chat_message(message["role"], avatar=AVATARS[message["role"]]):
                 st.markdown(message["content"])

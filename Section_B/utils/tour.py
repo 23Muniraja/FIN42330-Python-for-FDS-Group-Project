@@ -3,7 +3,7 @@ Guided tour (v1.6): a spotlight that points at each part of the page in turn, wi
 (Skip tour / Back / Next). Replaces the pop-up cards of v1.4.
 
 * Starts automatically the first time someone opens Home in a browser session.
-* "🧭 Take the tour" in the sidebar starts it again from any page.
+* "Take the tour" in the sidebar starts it again from any page.
 * Python decides WHEN to start; the drawing and the Back/Next buttons run in the browser
   (window.dammTour in utils/ui.py: site_script), so moving through the tour doesn't reload the page.
 * Each step names a CSS selector for the part of the page to highlight (Streamlit gives every
@@ -15,34 +15,34 @@ import json
 import streamlit as st
 
 TOUR_STEPS = [
-    {"title": "👋 Welcome to DAMM Hub", "target": None,
+    {"title": "Welcome to DAMM Hub", "target": None,
      "text": "Learn how a portfolio is built for someone like you, step by step. This tour points out each "
              "part of the site. It takes about 30 seconds, and you can skip it at any time."},
-    {"title": "🧭 Find your way around", "target": ".st-key-topnav",
+    {"title": "Find your way around", "target": ".st-key-topnav",
      "text": "These buttons take you to every part of the site. The highlighted one shows where you are."},
-    {"title": "🐷 Build my profile", "target": ".st-key-nav_profile",
+    {"title": "Build my profile", "target": ".st-key-nav_profile",
      "text": "Start here: a few quick cards about you, then 10 friendly questions. Each answer drops a coin "
              "in the piggy bank; fill it to unlock your portfolio."},
-    {"title": "📊 My portfolio", "target": ".st-key-nav_portfolio",
+    {"title": "My portfolio", "target": ".st-key-nav_portfolio",
      "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "
              "long your target might take, and a chat with the AI about it."},
-    {"title": "🧰 Portfolio manager", "target": ".st-key-nav_manager",
+    {"title": "Portfolio manager", "target": ".st-key-nav_manager",
      "text": "Download your example portfolio as a file, load it later and see how it has drifted, with "
              "examples of how to get back on track."},
-    {"title": "📰 Market mood", "target": ".st-key-nav_sentiment",
+    {"title": "Market mood", "target": ".st-key-nav_sentiment",
      "text": "Today's sector moves and the mood of the latest news, rated by AI, plus a 5-day trend."},
-    {"title": "📚 Learn & Ask AI", "target": ".st-key-nav_learn",
+    {"title": "Learn & Ask AI", "target": ".st-key-nav_learn",
      "text": "Investing basics in plain English from trusted sources, and an AI that answers beginner questions."},
-    {"title": "⭐ Reviews & updates", "target": ".st-key-nav_reviews",
+    {"title": "Reviews & updates", "target": ".st-key-nav_reviews",
      "text": "Tell us what works and what doesn't, and see what the developers changed."},
-    {"title": "👤 Your profile", "target": ".st-key-nav_me",
+    {"title": "Your profile", "target": ".st-key-nav_me",
      "text": "Change your details, target value or monthly amount here at any time. Everything updates straight away."},
-    {"title": "🌙 Light or dark", "target": ".st-key-nav_theme",
+    {"title": "Light or dark", "target": ".st-key-nav_theme",
      "text": "Switch between light and dark mode whenever you like."},
-    {"title": "🔒 Ready?", "target": ".st-key-cta_start",
+    {"title": "Ready?", "target": ".st-key-cta_start",
      "text": "No sign-up: your details stay in this browser tab only. DAMM Hub is educational, not financial "
              "advice. Ready to fill your piggy bank?",
-     "finish": "🐷 Build my profile", "go": ".st-key-nav_profile button"},
+     "finish": "Build my profile", "go": ".st-key-nav_profile button"},
 ]
 
 

@@ -8,7 +8,7 @@ from utils.ui import disclaimer
 ss = st.session_state
 ss.setdefault("review_form_id", 0)  # changing this clears the form after a submit
 
-st.title("⭐ Reviews & updates")
+st.title(":material/star: Reviews & updates")
 st.markdown("Tell us what works and what doesn't. Every review helps us improve DAMM Hub, "
             "and the developers post what they've changed here.")
 
@@ -52,7 +52,7 @@ with reviews_col:
             else:
                 if save_review(nickname, role, page, stars + 1, liked, improve):  # feedback gives 0-4
                     ss.review_form_id += 1
-                    st.toast("Thanks for your review! 🙌")
+                    st.toast("Thanks for your review!")
                     st.rerun()
                 else:
                     st.error("Sorry, your review couldn't be saved on this computer (the data folder isn't writable).")
@@ -62,9 +62,9 @@ with reviews_col:
             st.markdown(f"**{r['nickname']}** · {r['role']} · {r['time']}  \n"
                         f"{'★' * r['stars']}{'☆' * (5 - r['stars'])} on *{r['page']}*")
             if r.get("liked"):
-                st.markdown(f"👍 {r['liked']}")
+                st.markdown(f":material/thumb_up: {r['liked']}")
             if r.get("improve"):
-                st.markdown(f"🔧 {r['improve']}")
+                st.markdown(f":material/build: {r['improve']}")
 
 # ----------------------------------------------------------------------------
 # Developer updates

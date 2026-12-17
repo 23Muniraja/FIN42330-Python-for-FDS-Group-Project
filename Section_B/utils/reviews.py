@@ -25,7 +25,7 @@ UPDATES = [
         "date": "17 Dec 2026", "version": "1.6",
         "title": "Dark mode, a pointing tour, shared reviews",
         "notes": [
-            "🌙 Dark mode: switch with the button in the top bar; every page, chart and card follows.",
+            "Dark mode: switch with the button in the top bar; every page, chart and card follows.",
             "The guided tour now points at each part of the page instead of showing cards.",
             "Piggy bank appears from the first question, centred on the right.",
             "Shorter \"Why this mix?\" with a details section.",
@@ -37,7 +37,7 @@ UPDATES = [
         "title": "9 sector groups, profile editor, easier reading",
         "notes": [
             "Sectors combined into 9 groups (e.g. Technology & Communication) so the mix is easier to read.",
-            "Change your profile any time from 👤 at the top of every page.",
+            "Change your profile any time from \"My profile\" at the top of every page.",
             "Piggy bank stays on the right while you answer the questions.",
             "A ↓ button takes you to the bottom of long pages.",
             "Clearer comparison chart, final value on the past-performance chart, full reasons in Why this mix?",
@@ -49,7 +49,7 @@ UPDATES = [
         "title": "Guided tour",
         "notes": [
             "A 30-second tour of every section when you first open DAMM Hub, with a Skip button.",
-            "Take it again any time with \"🧭 Take the tour\" in the sidebar.",
+            "Take it again any time with \"Take the tour\" in the sidebar.",
         ],
     },
     {

@@ -68,7 +68,7 @@ with right:
 st.write("")
 _, middle, _ = st.columns([1, 4, 1])
 with middle:
-    with st.expander("🔒 What happens to my details?"):
+    with st.expander(":material/lock: What happens to my details?"):
         st.markdown(
             "- Everything you enter stays **in this browser tab only**. Nothing is saved to a database "
             "or file, and it's deleted when you close the tab or click *Clear my data*.\n"
@@ -77,7 +77,7 @@ with middle:
             "- Saved on this computer: reviews (only if you leave one) and the scores of public news "
             "headlines for the mood trend. Your portfolio file stays with you."
         )
-    with st.expander("🤔 Is this financial advice?"):
+    with st.expander(":material/help: Is this financial advice?"):
         st.markdown(
             "No. DAMM Hub is an **educational tool**. The example portfolio shows *how* a mix could be built "
             "for a profile like yours, so you can learn the ideas. It doesn't recommend buying or selling "

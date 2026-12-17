@@ -68,7 +68,7 @@ def _index(options, value, default=0):
 # ----------------------------------------------------------------------------
 # Page
 # ----------------------------------------------------------------------------
-st.title("🐷 Build my profile")
+st.title(":material/savings: Build my profile")
 if ss.step > 0 and not ss.profile:  # e.g. after "Clear my data"
     ss.step = 0
 
@@ -99,8 +99,8 @@ with middle:
 
         # ---------------- Card 1: about you ----------------
         if step == 0:
-            st.subheader("👋 First, about you")
-            st.caption("🔒 Kept in this browser tab only. Your name is just for greeting you.")
+            st.subheader("First, about you")
+            st.caption(":material/lock: Kept in this browser tab only. Your name is just for greeting you.")
             st.text_input("First name", value=saved.get("name", ""), max_chars=40, key="p_name")
             st.number_input("Age", min_value=18, max_value=100, value=int(saved.get("age", 25)),
                             key="p_age", help="You need to be 18 or over to open most investment accounts.")
@@ -112,7 +112,7 @@ with middle:
 
         # ---------------- Card 2: goal and amounts ----------------
         elif step == 1:
-            st.subheader("🎯 Your goal")
+            st.subheader(":material/flag: Your goal")
             this_year = date.today().year
             st.selectbox("What are you investing for?", GOALS, index=_index(GOALS, saved.get("goal")),
                          key="p_goal", help="Your reason for investing. It helps the AI make its explanation relevant to you.")
@@ -121,7 +121,7 @@ with middle:
                 st.number_input("Target portfolio value (€)", min_value=100, max_value=10_000_000, step=500,
                                 value=int(saved.get("target_amount", 10_000)), key="p_target",
                                 help="The amount you'd like your portfolio to reach. We'll estimate how long it "
-                                     "might take. You can change it any time under 👤 at the top of the page.")
+                                     "might take. You can change it any time under My profile at the top of the page.")
                 st.number_input("How much could you invest to start? (€)", min_value=0, max_value=10_000_000,
                                 step=100, value=int(saved.get("start_amount", 1_000)), key="p_start",
                                 help="A one-off amount you could put in today. It can be €0.")
@@ -148,7 +148,7 @@ with middle:
             st.caption(f"{part} · Question {number} of {len(QUESTIONS)}")
             head, tip = st.columns([6, 1])
             head.markdown(f"### {q['text']}")
-            with tip.popover("ℹ️", help="What do these options mean?"):
+            with tip.popover(":material/info:", help="What do these options mean?"):
                 st.markdown(f"**Why we ask:** {info['why']}")
                 for option, meaning in info["options"].items():
                     st.markdown(f"- **{option}**: {meaning}")
@@ -163,7 +163,7 @@ with middle:
             else:
                 current = ss.answers.get(q["id"])
                 for i, (label, _) in enumerate(q["options"]):
-                    st.button(("✅  " if label == current else "") + label, key=f"opt_{q['id']}_{i}",
+                    st.button((":material/check_circle:  " if label == current else "") + label, key=f"opt_{q['id']}_{i}",
                               type="primary" if label == current else "secondary",
                               on_click=choose, args=(q["id"], label), width="stretch")
             st.button("← Back", on_click=go_to, args=(step - 1,))
@@ -179,9 +179,9 @@ with middle:
                     st.button(f"Answer question {idx + 1}: {q['text']}", key=f"jump_{q['id']}",
                               on_click=go_to, args=(PROFILE_STEPS + idx,))
             else:
-                st.subheader("🎉 Your piggy bank is full!")
+                st.subheader("Your piggy bank is full!")
                 st.write("Check your answers below, then unlock your example portfolio.")
-                if st.button("🔓  Unlock my example portfolio", type="primary", width="stretch"):
+                if st.button(":material/lock_open:  Unlock my example portfolio", type="primary", width="stretch"):
                     ss.result = score_answers(ss.answers)
                     ss.portfolio_chat = []  # old chat no longer matches the new result
                     st.switch_page("views/portfolio.py")

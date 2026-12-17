@@ -80,3 +80,8 @@ datetime,headline,sector,sentiment,method
 2026-12-17 12:52:46+00:00,Iraqi forces seize 181 drones on outskirts of Baghdad - Reuters,General,0.2,AI
 2026-12-17 12:05:49+00:00,COMMENTARY: Has the oil industry cracked the Hormuz chokepoint? - Reuters,Energy,0.3,AI
 2026-12-17 10:15:33+00:00,"Israeli PM Eisenkot to meet Trump on December 22, his office says - Reuters",General,0.1,AI
+2026-12-17 18:31:12+00:00,Oil prices up more than $3 as Middle East tanker attacks fan supply concerns - Reuters,General,1.0,word count
+2026-12-17 18:10:00+00:00,Volkswagen to build new Audi vehicle at EV startup Scout Motors' U.S. plant,General,0.0,word count
+2026-12-17 17:44:46+00:00,Micron reports after the closing bell. What Jim Cramer sees happening with the stock,General,0.0,word count
+2026-12-17 14:56:37+00:00,Saudi economy reckons with impact of war as Houthis attack landmark towers - Reuters,General,0.0,word count
+2026-12-17 14:39:28+00:00,US single-family housing starts dive to 6-1/2-year low in November - Reuters,General,0.0,word count

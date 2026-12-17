@@ -16,7 +16,7 @@ from utils.portfolio import DataUnavailable, build_portfolio, group_returns, mon
 from utils.ui import cached_prices, cached_quotes, disclaimer
 
 ss = st.session_state
-st.title("🧰 Portfolio manager")
+st.title(":material/tune: Portfolio manager")
 st.markdown("Load a portfolio file you downloaded from **My portfolio** to see how it has changed since you "
             "saved it, and what keeping it on track (rebalancing) would involve. Your file stays with you: "
             "DAMM Hub doesn't store it. The file lists **sample ETFs** that stand in for each sector group: they "
@@ -118,7 +118,7 @@ with right:
 # 4. Rebalancing (educational example)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("🔁 Keeping it on track")
+st.header(":material/autorenew: Keeping it on track")
 threshold = st.slider("Rebalance holdings that have drifted by more than (percentage points)", 1.0, 10.0, 5.0, 0.5,
                       help="Many investors rebalance once a year, or when a holding drifts past a set band like "
                            "5 points. Small drifts usually aren't worth the trading costs.")
@@ -158,9 +158,9 @@ st.caption("Your file's targets and units, unchanged, plus today's date in the f
            "again later.")
 stamp = date.today().isoformat()
 c1, c2, _ = st.columns([1, 1, 2])
-c1.download_button("⬇️ JSON", record_to_json(record), file_name=f"damm_hub_portfolio_{stamp}.json",
+c1.download_button(":material/download: JSON", record_to_json(record), file_name=f"damm_hub_portfolio_{stamp}.json",
                    mime="application/json", width="stretch")
-c2.download_button("⬇️ CSV", record_to_csv(record), file_name=f"damm_hub_portfolio_{stamp}.csv",
+c2.download_button(":material/download: CSV", record_to_csv(record), file_name=f"damm_hub_portfolio_{stamp}.csv",
                    mime="text/csv", width="stretch")
 
 disclaimer()

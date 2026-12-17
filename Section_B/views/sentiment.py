@@ -11,7 +11,7 @@ from utils.news import (NewsUnavailable, daily_mood, label, load_history, save_t
 from utils.portfolio import DataUnavailable, build_portfolio
 from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
 
-st.title("📰 Market mood")
+st.title(":material/newspaper: Market mood")
 st.markdown(
     "What's the mood in the news today? We take the latest market headlines from **Finnhub**, "
     "ask the AI to rate each one from −1 (negative) to +1 (positive) and tag its sector, then "
@@ -26,7 +26,7 @@ def cached_scores(headlines: tuple[str, ...]):
 
 
 key = get_finnhub_key()
-if st.button("🔄 Refresh news and prices"):
+if st.button(":material/refresh: Refresh news and prices"):
     cached_news.clear()
     cached_quotes.clear()
     cached_scores.clear()
@@ -134,7 +134,7 @@ with st.expander("See all headlines"):
 # 5-day mood trend (built from headlines saved each time the page is refreshed)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header("📈 5-day mood trend")
+st.header(":material/trending_up: 5-day mood trend")
 st.caption("Every time news is fetched, the scored headlines are saved. Here they're grouped by the day they were "
            "published and averaged, with a 3-day rolling average. Refresh on different days to grow the trend.")
 history = load_history()
@@ -147,7 +147,7 @@ if daily.empty:
     st.info("No saved headlines for this view yet.")
 else:
     headline, detail = trend_message(daily)
-    icon = {"Mood is improving": "📈", "Mood is worsening": "📉", "Mood is steady": "➖"}.get(headline, "🕒")
+    icon = {"Mood is improving": "▲", "Mood is worsening": "▼", "Mood is steady": "–"}.get(headline, "·")
     t1, t2 = st.columns([1, 3])
     t1.metric("Trend", f"{icon} {headline.replace('Mood is ', '').capitalize()}")
     t2.markdown(f"**{headline}.** {detail}")

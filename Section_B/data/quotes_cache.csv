@@ -1,12 +1,12 @@
 Ticker,Sector,Style,Price ($),Change today (%),Time
-XLK,Technology,Cyclical,164.13,4.8486,2026-12-17 16:50:06+00:00
-XLY,Consumer Discretionary,Cyclical,115.18,1.6324,2026-12-17 16:50:03+00:00
-XLC,Communication Services,Cyclical,111.06,2.0772,2026-12-17 16:50:03+00:00
-XLF,Financials,Cyclical,54.01,1.5798,2026-12-17 16:50:01+00:00
-XLI,Industrials,Cyclical,163.46,2.0859,2026-12-17 16:50:01+00:00
-XLE,Energy,Cyclical,58.55,2.378,2026-12-17 16:50:06+00:00
-XLB,Materials,Cyclical,48.26,0.6675,2026-12-17 16:50:05+00:00
-XLRE,Real Estate,Cyclical,44.14,0.8684,2026-12-17 16:50:06+00:00
-XLV,Health Care,Defensive,177.52,0.6692,2026-12-17 16:50:05+00:00
-XLP,Consumer Staples,Defensive,87.84,0.1368,2026-12-17 16:50:01+00:00
-XLU,Utilities,Defensive,42.53,1.3584,2026-12-17 16:50:03+00:00
+XLK,Technology,Cyclical,164.63,5.168,2026-12-17 19:05:00+00:00
+XLY,Consumer Discretionary,Cyclical,115.0,1.4736,2026-12-17 19:05:01+00:00
+XLC,Communication Services,Cyclical,111.11,2.1232,2026-12-17 19:05:01+00:00
+XLF,Financials,Cyclical,54.1,1.7491,2026-12-17 19:04:55+00:00
+XLI,Industrials,Cyclical,163.21,1.9298,2026-12-17 19:05:01+00:00
+XLE,Energy,Cyclical,58.57,2.413,2026-12-17 19:05:01+00:00
+XLB,Materials,Cyclical,48.29,0.7301,2026-12-17 19:04:57+00:00
+XLRE,Real Estate,Cyclical,44.09,0.7541,2026-12-17 19:04:58+00:00
+XLV,Health Care,Defensive,177.08,0.4196,2026-12-17 19:05:01+00:00
+XLP,Consumer Staples,Defensive,87.69,-0.0342,2026-12-17 19:04:58+00:00
+XLU,Utilities,Defensive,42.54,1.3823,2026-12-17 19:05:01+00:00
