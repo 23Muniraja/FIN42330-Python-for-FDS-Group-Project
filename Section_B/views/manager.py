@@ -19,7 +19,8 @@ ss = st.session_state
 st.title("🧰 Portfolio manager")
 st.markdown("Load a portfolio file you downloaded from **My portfolio** to see how it has changed since you "
             "saved it, and what keeping it on track (rebalancing) would involve. Your file stays with you: "
-            "DAMM Hub doesn't store it.")
+            "DAMM Hub doesn't store it. The file lists **sample ETFs** that stand in for each sector group: they "
+            "are examples, not recommendations.")
 
 # ----------------------------------------------------------------------------
 # 1. Load a portfolio (upload, or a demo built from the user's example portfolio)

@@ -1,9 +1,19 @@
-# Design option C, "Calm Clarity": light background, deep-teal text, teal buttons.
+# Design option C, "Calm Clarity", in two modes. Switch with 🌙/☀️ in the top bar
+# (or Streamlit's own ⋮ menu: System / Light / Dark). Shared settings first, then each mode's colours.
 [theme]
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap, sans-serif"
+baseRadius = "medium"
+
+[theme.light]
 base = "light"
 primaryColor = "#245b70"
 backgroundColor = "#f4f7f7"
 secondaryBackgroundColor = "#e4eff1"
 textColor = "#12313a"
-font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap, sans-serif"
-baseRadius = "medium"
+
+[theme.dark]
+base = "dark"
+primaryColor = "#5fb3c9"
+backgroundColor = "#0f1a1d"
+secondaryBackgroundColor = "#18272b"
+textColor = "#e6f0f2"

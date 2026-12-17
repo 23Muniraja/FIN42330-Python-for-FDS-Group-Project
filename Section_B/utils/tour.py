@@ -1,109 +1,74 @@
 """
-Guided tour: a short series of pop-up cards shown the first time someone opens the home page,
-with Back / Next and a "Skip tour" button on every card.
+Guided tour (v1.6): a spotlight that points at each part of the page in turn, with a speech bubble
+(Skip tour / Back / Next). Replaces the pop-up cards of v1.4.
 
-* Shown once per browser session (closing it with ✕, Esc or a click outside also counts as done).
-* "Take the tour" in the sidebar starts it again from any page.
-* Built with st.dialog: each Back/Next only redraws the pop-up (a "fragment"), not the whole page.
+* Starts automatically the first time someone opens Home in a browser session.
+* "🧭 Take the tour" in the sidebar starts it again from any page.
+* Python decides WHEN to start; the drawing and the Back/Next buttons run in the browser
+  (window.dammTour in utils/ui.py: site_script), so moving through the tour doesn't reload the page.
+* Each step names a CSS selector for the part of the page to highlight (Streamlit gives every
+  element with a key the class "st-key-<key>"). A step with no target is shown in the centre.
 """
+
+import json
 
 import streamlit as st
 
 TOUR_STEPS = [
-    {"icon": "👋", "title": "Welcome to DAMM Hub",
-     "text": "DAMM Hub helps you **learn how a portfolio is built** for someone like you, step by step. "
-             "This quick tour takes about 30 seconds. You can skip it at any time."},
-    {"icon": "🧭", "title": "Find your way around",
-     "text": "The **tabs at the top** take you to every part of the site. The highlighted tab shows where "
-             "you are. Your name and risk level appear in the **sidebar** once you've built your profile."},
-    {"icon": "🐷", "title": "1. Build my profile",
-     "text": "A few quick cards about you and your goal, then **10 friendly questions**, one at a time. "
-             "Each answer drops a coin in the **piggy bank**; fill it to unlock your portfolio. "
-             "Not sure what an option means? Tap the **ℹ️** button."},
-    {"icon": "📊", "title": "2. My portfolio",
-     "text": "Your **risk level**, a cash safety buffer and a split across 9 stock-market sector groups. "
-             "**Why this mix?** explains every share, **Compare** shows the levels either side, and the "
-             "**target planner** estimates how long your goal might take. Hover over any chart to see values."},
-    {"icon": "🤖", "title": "Ask the AI about it",
-     "text": "At the bottom of *My portfolio*, chat with the AI: tap **Explain my example portfolio** or type "
-             "your own question. It explains the numbers; it never chooses them, and it **never sees your "
-             "name or gender**."},
-    {"icon": "🧰", "title": "3. Portfolio manager",
-     "text": "**Download** your portfolio as a file and **load it later** to see how it has drifted from "
-             "its target mix, with examples of how to rebalance. The file stays with you."},
-    {"icon": "📰", "title": "4. Market mood and learning",
-     "text": "**Market mood** shows today's sector moves and the mood of the latest news, plus a 5-day trend. "
-             "**Learn & Ask AI** explains the basics from trusted sources and answers beginner questions. "
-             "Tell us what you think in **Reviews & updates**."},
-    {"icon": "🔒", "title": "Your privacy, and one reminder",
-     "text": "No sign-up. Your details stay **in this browser tab only** and are deleted when you close it. "
-             "DAMM Hub is **educational, not financial advice**.\n\nReady to fill your piggy bank?"},
+    {"title": "👋 Welcome to DAMM Hub", "target": None,
+     "text": "Learn how a portfolio is built for someone like you, step by step. This tour points out each "
+             "part of the site. It takes about 30 seconds, and you can skip it at any time."},
+    {"title": "🧭 Find your way around", "target": ".st-key-topnav",
+     "text": "These buttons take you to every part of the site. The highlighted one shows where you are."},
+    {"title": "🐷 Build my profile", "target": ".st-key-nav_profile",
+     "text": "Start here: a few quick cards about you, then 10 friendly questions. Each answer drops a coin "
+             "in the piggy bank; fill it to unlock your portfolio."},
+    {"title": "📊 My portfolio", "target": ".st-key-nav_portfolio",
+     "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "
+             "long your target might take, and a chat with the AI about it."},
+    {"title": "🧰 Portfolio manager", "target": ".st-key-nav_manager",
+     "text": "Download your example portfolio as a file, load it later and see how it has drifted, with "
+             "examples of how to get back on track."},
+    {"title": "📰 Market mood", "target": ".st-key-nav_sentiment",
+     "text": "Today's sector moves and the mood of the latest news, rated by AI, plus a 5-day trend."},
+    {"title": "📚 Learn & Ask AI", "target": ".st-key-nav_learn",
+     "text": "Investing basics in plain English from trusted sources, and an AI that answers beginner questions."},
+    {"title": "⭐ Reviews & updates", "target": ".st-key-nav_reviews",
+     "text": "Tell us what works and what doesn't, and see what the developers changed."},
+    {"title": "👤 Your profile", "target": ".st-key-nav_me",
+     "text": "Change your details, target value or monthly amount here at any time. Everything updates straight away."},
+    {"title": "🌙 Light or dark", "target": ".st-key-nav_theme",
+     "text": "Switch between light and dark mode whenever you like."},
+    {"title": "🔒 Ready?", "target": ".st-key-cta_start",
+     "text": "No sign-up: your details stay in this browser tab only. DAMM Hub is educational, not financial "
+             "advice. Ready to fill your piggy bank?",
+     "finish": "🐷 Build my profile", "go": ".st-key-nav_profile button"},
 ]
 
 
 def init_tour_state():
-    st.session_state.setdefault("tour_done", False)
-    st.session_state.setdefault("tour_step", 0)
-    st.session_state.setdefault("tour_force", False)
-
-
-def _finish_tour():
-    """Called by Skip, Finish, or closing the pop-up (✕ / Esc / click outside)."""
-    st.session_state.tour_done = True
-    st.session_state.tour_force = False
-    st.session_state.tour_step = 0
+    st.session_state.setdefault("tour_done", False)   # shown once per browser session
+    st.session_state.setdefault("tour_force", False)  # set by the sidebar button
 
 
 def restart_tour():
-    """Sidebar button: show the tour again from the first card."""
-    st.session_state.tour_done = False
+    """Sidebar button: show the tour again."""
     st.session_state.tour_force = True
-    st.session_state.tour_step = 0
-
-
-@st.dialog("Quick tour", width="medium", on_dismiss=_finish_tour)
-def _tour_dialog():
-    ss = st.session_state
-    n = len(TOUR_STEPS)
-    step = min(ss.tour_step, n - 1)
-    card = TOUR_STEPS[step]
-
-    st.progress((step + 1) / n, text=f"Step {step + 1} of {n}")
-    st.markdown(f"### {card['icon']} {card['title']}")
-    st.markdown(card["text"])
-    st.write("")
-
-    if step < n - 1:
-        skip, back, nxt = st.columns([1.2, 1, 1])
-        if skip.button("Skip tour", key="tour_skip", width="stretch"):
-            _finish_tour()
-            st.rerun()
-        if back.button("← Back", key="tour_back", width="stretch", disabled=step == 0):
-            ss.tour_step = step - 1
-            st.rerun(scope="fragment")
-        if nxt.button("Next →", key="tour_next", type="primary", width="stretch"):
-            ss.tour_step = step + 1
-            st.rerun(scope="fragment")
-    else:
-        back, own, start = st.columns([1, 1.3, 1.6])
-        if back.button("← Back", key="tour_back_last", width="stretch"):
-            ss.tour_step = step - 1
-            st.rerun(scope="fragment")
-        if own.button("Explore on my own", key="tour_explore", width="stretch"):
-            _finish_tour()
-            st.rerun()
-        if start.button("🐷 Build my profile →", key="tour_start", type="primary", width="stretch"):
-            _finish_tour()
-            ss.tour_goto = "views/profile.py"  # app.py switches page on the next full run
-            st.rerun()
 
 
 def maybe_show_tour(current_page) -> None:
-    """Open the tour on the first visit to the home page, or whenever the sidebar button asks for it."""
+    """Start the tour on the first visit to Home, or when the sidebar button asks for it."""
     ss = st.session_state
-    goto = ss.pop("tour_goto", None)
-    if goto:
-        st.switch_page(goto)
     on_home = current_page.url_path in ("", "home")
-    if not ss.tour_done and (on_home or ss.tour_force):
-        _tour_dialog()
+    if (on_home and not ss.tour_done) or ss.tour_force:
+        ss.tour_done, ss.tour_force = True, False
+        steps = json.dumps(TOUR_STEPS)
+        # Wait until the browser script and the navigation bar exist, then start
+        st.html(f"""
+<script>
+(function go(n) {{
+  if (window.dammTour && document.querySelector('.st-key-topnav')) {{ setTimeout(() => window.dammTour.start({steps}), 600); }}
+  else if (n < 60) {{ setTimeout(() => go(n + 1), 150); }}
+}})(0);
+</script>
+""", unsafe_allow_javascript=True)

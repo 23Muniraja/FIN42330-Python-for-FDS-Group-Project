@@ -157,3 +157,24 @@ def test_history_dedupe_and_trend(tmp_path, monkeypatch):
     d = news.daily_mood(news.load_history()); assert len(d) == 3
     assert news.trend_message(d)[0] == "Mood is improving"
     saved = pd.read_csv(tmp_path / "h.csv"); assert list(saved.columns) == ["datetime", "headline", "sector", "sentiment", "method"]
+
+
+# ---------------- Reviews: one file per review (shared through GitHub) ----------------
+def test_reviews_one_file_each(tmp_path, monkeypatch):
+    from utils import reviews
+    monkeypatch.setattr(reviews, "REVIEWS_DIR", tmp_path / "reviews")
+    monkeypatch.setattr(reviews, "REVIEWS_FILE", tmp_path / "old.json")
+    (tmp_path / "old.json").write_text(json.dumps([{"time": "16 Dec 2026 10:00", "nickname": "Old", "stars": 3,
+                                                    "role": "Tester", "page": "Home", "liked": "", "improve": ""}]))
+    assert reviews.save_review("Ana Ó", "Classmate", "Home", 5, "Nice", "")
+    assert reviews.save_review("Ana Ó", "Classmate", "Home", 4, "Again", "")      # same second: no overwrite
+    files = list((tmp_path / "reviews").glob("*.json"))
+    assert len(files) == 2 and all("_ana" in f.name for f in files)
+    loaded = reviews.load_reviews()
+    assert len(loaded) == 3 and {r["nickname"] for r in loaded} == {"Old", "Ana Ó"}
+    (tmp_path / "reviews" / "broken.json").write_text("{not json")
+    assert len(reviews.load_reviews()) == 3                                       # damaged file skipped
+
+def test_why_short_reasons():
+    w = why_this_mix(3, R)
+    assert len(w["short_summary"]) == 2 and w["table"]["In short"].str.len().max() < 60

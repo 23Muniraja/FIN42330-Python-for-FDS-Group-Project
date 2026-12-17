@@ -78,8 +78,11 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
             role = "In between"
             why = (f"A middle share: more would add more risk than return at your risk level, but it still "
                    f"helps balance the mix. It has {facts}.")
+        short = {"At the maximum": "Best return for its risk: capped at 25%",
+                 "At the minimum": "Too risky for its return: kept at the 2% floor",
+                 "In between": "Balances the mix"}[role]
         rows.append({"Sector": name, "Ticker": ticker, "Style": style,
-                     "Share of portfolio": weights[i] * equity_share, "Role": role,
+                     "Share of portfolio": weights[i] * equity_share, "Role": role, "In short": short,
                      "Yearly volatility": vol[i], "Expected return used": exp_ret[i], "Why": why})
     table = pd.DataFrame(rows).sort_values("Share of portfolio", ascending=False).reset_index(drop=True)
 
@@ -87,6 +90,13 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
     def_vol, cyc_vol = vol[styles == "Defensive"].mean(), vol[styles == "Cyclical"].mean()
     def_share = weights[styles == "Defensive"].sum() * equity_share
     cyc_share = weights[styles == "Cyclical"].sum() * equity_share
+    # Two short lines for the page (v1.6); the longer summary below goes to the AI and the "details" section
+    short_summary = [
+        f"**Cash {settings['cash']:.0%}** comes from your risk level. **Defensive {def_share:.0%} / cyclical "
+        f"{cyc_share:.0%}**: defensive groups moved less in the past ({def_vol:.0%} vs {cyc_vol:.0%} a year).",
+        f"Every group keeps {MIN_SECTOR_WEIGHT:.0%}–{MAX_SECTOR_WEIGHT:.0%} of the shares part. Expected returns are "
+        "smoothed past averages: inputs, not predictions.",
+    ]
     summary = [
         f"**Cash {settings['cash']:.0%}:** set by your risk level ({settings['name']}). More cautious levels "
         f"keep a bigger safety buffer that doesn't fall when markets do.",
@@ -98,7 +108,7 @@ def why_this_mix(level: int, returns: pd.DataFrame) -> dict:
         "**Expected returns** are each sector's past average pulled halfway towards the average of all "
         "sectors, because a few years of data are a noisy guide. They are inputs, not predictions.",
     ]
-    return {"table": table, "summary": summary}
+    return {"table": table, "summary": summary, "short_summary": short_summary}
 
 
 def reasons_for_ai(why: dict) -> dict:

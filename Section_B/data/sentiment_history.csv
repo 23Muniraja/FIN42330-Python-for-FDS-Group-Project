@@ -39,3 +39,10 @@ datetime,headline,sector,sentiment,method
 2026-12-16 17:31:11+00:00,"Lower gasoline prices curb US retail sales, but consumer spending remains resilient - Reuters",Consumer Discretionary,0.1,AI
 2026-12-16 17:05:01+00:00,"Defuse a tense work conversation in just 5 words, says expert: It makes people ‘less defensive’",General,0.0,AI
 2026-12-16 17:00:17+00:00,"Canadian oil and gas M&A surges in 2026, boosted by high crude prices, policy shifts - Reuters",Energy,0.8,AI
+2026-12-17 11:00:01+00:00,New York City Council votes on delivery bill Amazon has fought for months,Consumer Discretionary,-0.2,AI
+2026-12-17 10:30:01+00:00,"Government involvement in picking CEOs meets overwhelming opposition, CNBC survey finds",General,-0.1,AI
+2026-12-17 09:43:17+00:00,Oil prices extend gains as Middle East tanker attacks fan supply concerns - Reuters,Energy,0.6,AI
+2026-12-17 04:30:22+00:00,"US House rejects defense policy bill, raising concern it may fail for the first time - Reuters",Industrials,-0.4,AI
+2026-12-17 00:05:46+00:00,Bank of England set to raise rates even as slowdown signs gather - Reuters,Financials,-0.3,AI
+2026-12-16 22:59:15+00:00,"Canada spy chief says threats rising from Russia, Iran and China; does not list India - Reuters",General,-0.2,AI
+2026-12-16 19:06:27+00:00,Top US Senate Republican sees no path for Iran war restrictions in funding talks - Reuters,General,-0.1,AI

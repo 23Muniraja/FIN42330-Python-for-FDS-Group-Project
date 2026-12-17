@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # --- Website name ---------------------------------------------------------------
 APP_NAME = "DAMM Hub"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "1.5"
+APP_VERSION = "1.6"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -118,6 +118,17 @@ COLOURS = {
     "grid": "#e7e7e7",
     "axis": "#c2c2c2",
 }
+
+# Dark-mode versions (v1.6). Custom CSS uses the CSS light-dark() function with COLOURS / DARK_COLOURS,
+# so it switches instantly; charts pick their palette from the current theme (utils/charts.py).
+DARK_COLOURS = {
+    **COLOURS,
+    "Defensive": "#4d96ec", "Cyclical": "#f58a4e", "Cash": "#1fc9a5",
+    "positive": "#4d96ec", "negative": "#f06566", "neutral": "#7d8b90",
+    "brand": "#5fb3c9", "brand_dark": "#e6f0f2", "brand_tint": "#14262b", "check": "#3fb07c",
+    "band": "#2f5578", "text": "#e6f0f2", "text_secondary": "#a9c0c6", "grid": "#26363b", "axis": "#4a5d63",
+}
+SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds
 
 DISCLAIMER = (
     "**Educational purposes only.** This website explains investing ideas using an "

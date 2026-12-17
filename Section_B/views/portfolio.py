@@ -87,24 +87,27 @@ with c2:
 st.divider()
 st.header("🧩 Why this mix?")
 why = why_this_mix(level, returns)
-for line in why["summary"]:
+for line in why["short_summary"]:
     st.markdown(f"- {line}")
-why_table = why["table"][["Sector", "Style", "Share of portfolio", "Role", "Why"]]
+why_table = why["table"][["Sector", "Share of portfolio", "In short", "Yearly volatility", "Expected return used"]]
 st.dataframe(
     why_table, hide_index=True, width="stretch",
     column_config={
-        "Share of portfolio": st.column_config.NumberColumn(format="percent"),
-        "Why": st.column_config.TextColumn(
-            "Why it got this share", width="large",
-            help="Reasons are long: double-click a cell to read it in full, or open "
-                 "'Read every reason in full' below the table."),
+        "Sector": "Sector group",
+        "Share of portfolio": st.column_config.NumberColumn("Share", format="percent"),
+        "In short": st.column_config.TextColumn(
+            "Why it got this share", width="medium",
+            help="The short version. Open 'Detailed reasons' below for each group's full explanation."),
+        "Yearly volatility": st.column_config.NumberColumn("Risk (a year)", format="percent",
+                                                           help="How much it moved up and down in the past."),
+        "Expected return used": st.column_config.NumberColumn("Expected return", format="percent",
+                                                              help="Smoothed past average used by the optimiser."),
     },
 )
-with st.expander("📖 Read every reason in full"):
+with st.expander("📖 Detailed reasons"):
     for r in why["table"].to_dict("records"):
-        st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%} · *{r['Role']}*  \n{r['Why']}")
-st.caption("These reasons are worked out in Python from the same numbers the optimiser used, so they always "
-           "match the weights. Ask the AI below to explain any of them in simpler words.")
+        st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
+st.caption("Worked out in Python from the optimiser's own numbers, so the reasons always match the weights.")
 
 # ----------------------------------------------------------------------------
 # Compare with the levels either side (sample portfolios)
@@ -214,7 +217,9 @@ st.caption(
 st.divider()
 st.header("💾 Keep this portfolio")
 st.caption("Download your example portfolio and load it on the **Portfolio manager** page later to see how it "
-           "has drifted. The file stays with you; DAMM Hub doesn't store it.")
+           "has drifted. The file stays with you; DAMM Hub doesn't store it. It lists **sample stock-market funds "
+           "(ETFs)**, one or two per sector group (e.g. XLK and XLC for Technology & Communication). They only "
+           "stand in for each sector so price moves can be tracked: they are examples, not recommendations.")
 try:
     quotes, quote_source = cached_quotes(get_finnhub_key())
     start_prices = dict(zip(quotes["Ticker"], quotes["Price ($)"]))

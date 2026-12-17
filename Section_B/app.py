@@ -11,13 +11,13 @@ import streamlit as st
 
 from utils.config import APP_NAME
 from utils.tour import init_tour_state, maybe_show_tour
-from utils.ui import init_state, inject_css, scroll_button, sidebar, top_nav
+from utils.ui import init_state, inject_css, sidebar, site_script, top_nav
 
 st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon="🧭", layout="wide")
 init_state()
 init_tour_state()
 inject_css()
-scroll_button()  # floating ↓ button: hides at the bottom of the page, returns when you scroll up
+site_script()  # ↓ scroll button, 🌙/☀️ theme switch, chart redraw after a switch, guided tour
 
 pages = [
     st.Page("views/home.py", title="Home", icon="🏠", default=True),
@@ -33,5 +33,5 @@ pages = [
 current = st.navigation(pages, position="hidden")
 top_nav(pages, current)
 sidebar()
-maybe_show_tour(current)  # guided tour: first visit to Home, or the sidebar button
+maybe_show_tour(current)  # guided tour (spotlight): first visit to Home, or the sidebar button
 current.run()

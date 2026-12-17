@@ -1,5 +1,37 @@
 # DAMM Hub – changelog
 
+## v1.6 – 17 Dec 2026
+**Look and feel**
+- 🌙 **Dark mode / ☀️ Light mode** button in the top bar (it drives Streamlit's own theme switch, so
+  the ⋮ menu works too). Both colour sets are in `.streamlit/config.toml`. Custom parts (cards, home
+  page, buttons, piggy text, tour bubble) use CSS `light-dark()`, and charts redraw in a dark palette
+  (`DARK_COLOURS`, `SURFACE` in `utils/config.py`). The logo has a dark version (`assets/logo_dark.svg`).
+  After a switch, a hidden button makes Python rerun so the charts change at once.
+- Guided tour is now a **spotlight**: it dims the page, rings each part of the top bar in turn and
+  explains it in a speech bubble (Skip, Back, Next, Esc). The last step opens Build my profile.
+- Piggy bank appears only from the **first risk question** (not on the profile-setup cards), centred
+  in the right half; the progress bar counts questions.
+
+**Content**
+- "Why this mix?" is shorter: two summary lines and a five-column table with a short reason per group
+  (full reasons in "Detailed reasons").
+- The "Keep this portfolio" and Portfolio manager texts say the file is a list of **sample ETFs**
+  standing in for each sector group: examples, not recommendations.
+
+**Reviews**
+- Each review is saved as its own file in `reviews/` (tracked by git), so testers share reviews by
+  committing and pushing; nobody edits the same file, so there are no merge conflicts.
+  `data/reviews.json` from earlier versions is still read. See `reviews/README.md`.
+
+**Fixes found while testing**
+- Streamlit's HTML sanitiser silently deleted the whole site script because a JavaScript string
+  contained HTML tags; those `<` are now written as `\x3c`.
+- Bar-segment gaps were white lines in dark mode; they now use the card colour.
+
+**Tests**: 28 automated tests (2 new: review files, short reasons), all 7 pages load without errors,
+14 browser checks (tour spotlight on the right element, Back/Skip, theme switch both ways, piggy
+timing and position, review saved as a file, no JavaScript errors), and light/dark screenshots.
+
 ## v1.5 – 17 Dec 2026
 **Portfolio model**
 - 11 sector ETFs combined into **9 sector groups** (`GROUPS` in `utils/config.py`): Technology &

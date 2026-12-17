@@ -32,7 +32,7 @@ with reviews_col:
         st.markdown("**Leave a review**")
         fid = ss.review_form_id
         c1, c2 = st.columns(2)
-        nickname = c1.text_input("Nickname (optional)", max_chars=40, key=f"rv_name_{fid}")
+        nickname = c1.text_input("Your name or nickname (optional)", max_chars=40, key=f"rv_name_{fid}")
         role = c2.selectbox("You are a…", ["Classmate", "Lecturer", "Tester", "Other"], key=f"rv_role_{fid}")
         page = st.selectbox("Which part are you reviewing?",
                             ["Whole website", "Home", "Build my profile", "My portfolio", "Market mood",
@@ -41,7 +41,9 @@ with reviews_col:
         stars = st.feedback("stars", key=f"rv_stars_{fid}")
         liked = st.text_area("What worked well?", max_chars=600, key=f"rv_liked_{fid}")
         improve = st.text_area("What should we improve?", max_chars=600, key=f"rv_improve_{fid}")
-        st.caption("Reviews are saved on this website's computer (only what you type here) and are never sent to the AI.")
+        st.caption("Your review is saved as its own file in the `reviews/` folder (only what you type here) and is "
+                   "never sent to the AI. Testers share reviews through GitHub: after leaving one, run "
+                   "`git add reviews`, commit and push; `git pull` brings in everyone else's.")
         if st.button("Submit review", type="primary"):
             if stars is None:
                 st.error("Please choose a star rating.")

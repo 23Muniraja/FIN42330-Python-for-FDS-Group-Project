@@ -10,7 +10,7 @@ import base64
 
 import streamlit as st
 
-from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DISCLAIMER, RISK_LEVELS,
+from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DARK_COLOURS, DISCLAIMER, RISK_LEVELS, SURFACE,
                           get_finnhub_key, get_gemini_key)
 from utils.news import load_news, load_quotes
 from utils.portfolio import group_returns, load_prices, monthly_returns
@@ -42,8 +42,18 @@ def clear_my_data():
 # ----------------------------------------------------------------------------
 # Styling
 # ----------------------------------------------------------------------------
+def ld(key: str) -> str:
+    """CSS colour that follows the theme: light-dark(<light value>, <dark value>)."""
+    return f"light-dark({COLOURS[key]}, {DARK_COLOURS[key]})"
+
+
 def inject_css():
-    """Site-wide CSS for design option C ("Calm Clarity"): teal buttons, white cards, card animation."""
+    """
+    Site-wide CSS for design option C ("Calm Clarity").
+    Every custom colour uses light-dark(), which the browser resolves from the app's current
+    light/dark mode, so custom parts switch at the same moment as Streamlit's own widgets.
+    """
+    surface = f"light-dark({SURFACE['light']}, {SURFACE['dark']})"
     st.html(f"""
 <style>
 /* Less empty space above the page content */
@@ -55,36 +65,61 @@ def inject_css():
 .st-key-topnav [data-testid="stHorizontalBlock"] {{ gap: .4rem; }}
 .st-key-topnav hr {{ margin: .3rem 0; }}
 
-/* Build my profile: the piggy bank column on the right stays in view while you scroll (v1.5) */
-[data-testid="stColumn"]:has(.st-key-piggy_side) {{ align-self: stretch; }}
-.st-key-piggy_side {{ position: sticky; top: 1rem; }}
+/* Theme switch in the top bar (v1.6) */
+#damm-theme-btn {{
+  width: 100%; min-height: 42px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 600;
+  background: transparent; color: {ld('brand_dark')}; border: 1px solid {ld('axis')};
+}}
+#damm-theme-btn:hover {{ border-color: {ld('brand')}; color: {ld('brand')}; }}
+.st-key-theme_sync {{ display: none; }}  /* hidden button the script clicks to redraw charts after a switch */
 
-/* Floating "scroll down" button (v1.5), shown by the script in scroll_button() */
+/* Build my profile: the piggy bank sits centred in the right half and stays in view (v1.6) */
+[data-testid="stColumn"]:has(.st-key-piggy_side) {{ align-self: stretch; }}
+.st-key-piggy_side {{ position: sticky; top: 22vh; }}
+
+/* Floating "scroll down" button (v1.5) */
 #damm-scroll-btn {{
   position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: 52px; height: 52px;
-  border-radius: 50%; border: none; background: {COLOURS['brand']}; color: #fff; font-size: 24px;
-  cursor: pointer; box-shadow: 0 6px 18px rgba(18,49,58,.3); transition: opacity .25s, transform .25s;
+  border-radius: 50%; border: none; background: {ld('brand')}; color: {surface}; font-size: 24px;
+  cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: opacity .25s, transform .25s;
 }}
-#damm-scroll-btn:hover {{ background: {COLOURS['brand_dark']}; }}
+#damm-scroll-btn:hover {{ filter: brightness(1.1); }}
 #damm-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
 
-/* Headings in deep teal */
-h1, h2, h3 {{ color: {COLOURS['brand_dark']}; letter-spacing: -0.02em; }}
+/* Guided tour (v1.6): spotlight around the section being explained, with a speech bubble */
+#damm-tour-spot {{
+  position: fixed; z-index: 10001; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 4px {ld('brand')}, 0 0 0 9999px rgba(0,0,0,.55); transition: all .3s ease;
+}}
+#damm-tour-tip {{
+  position: fixed; z-index: 10002; width: min(360px, 90vw); padding: 18px 20px 14px; border-radius: 16px;
+  background: {surface}; color: {ld('text')}; box-shadow: 0 12px 40px rgba(0,0,0,.35); font-family: inherit;
+  transition: top .3s ease, left .3s ease;
+}}
+#damm-tour-tip .count {{ font-size: 12px; color: {ld('text_secondary')}; margin-bottom: 4px; }}
+#damm-tour-tip h4 {{ margin: 0 0 6px; font-size: 18px; color: {ld('brand_dark')}; }}
+#damm-tour-tip p {{ margin: 0 0 14px; font-size: 15px; line-height: 1.45; }}
+#damm-tour-tip .row {{ display: flex; gap: 8px; justify-content: space-between; align-items: center; }}
+#damm-tour-tip button {{ font: inherit; font-size: 14px; border-radius: 10px; padding: 7px 14px; cursor: pointer;
+  border: 1px solid {ld('axis')}; background: transparent; color: {ld('text')}; }}
+#damm-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {surface}; font-weight: 700; }}
+#damm-tour-tip button:disabled {{ opacity: .4; cursor: default; }}
 
-/* Bordered containers become soft white cards */
-[data-testid="stVerticalBlockBorderWrapper"] {{ background: #ffffff; border-radius: 18px; }}
+/* Headings in deep teal (light) / near-white (dark) */
+h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
+
+/* Bordered containers become soft cards */
+[data-testid="stVerticalBlockBorderWrapper"] {{ background: {surface}; border-radius: 18px; }}
 
 /* Big call-to-action buttons on the home page (same size, side by side) */
 .st-key-cta_start button, .st-key-cta_browse button {{
     height: 72px; font-size: 1.15rem; font-weight: 800; border-radius: 14px;
 }}
-.st-key-cta_start button {{ background: {COLOURS['brand']}; color: #ffffff; border: none;
-                            box-shadow: 0 6px 18px rgba(36,91,112,.25); }}
-.st-key-cta_start button:hover {{ background: {COLOURS['brand_dark']}; color: #ffffff; }}
-.st-key-cta_browse button {{ background: #ffffff; color: {COLOURS['brand']};
-                             border: 2px solid {COLOURS['brand']}; }}
-.st-key-cta_browse button:hover {{ background: {COLOURS['brand_tint']}; color: {COLOURS['brand_dark']};
-                                   border-color: {COLOURS['brand_dark']}; }}
+.st-key-cta_start button {{ background: {ld('brand')}; color: {surface}; border: none;
+                            box-shadow: 0 6px 18px rgba(0,0,0,.2); }}
+.st-key-cta_start button:hover {{ filter: brightness(1.1); color: {surface}; }}
+.st-key-cta_browse button {{ background: {surface}; color: {ld('brand')}; border: 2px solid {ld('brand')}; }}
+.st-key-cta_browse button:hover {{ background: {ld('brand_tint')}; color: {ld('brand_dark')}; }}
 
 /* Profile wizard cards: slide in each time the step changes.
    Two identical animations with different names, so the browser replays it every step. */
@@ -94,8 +129,8 @@ h1, h2, h3 {{ color: {COLOURS['brand_dark']}; letter-spacing: -0.02em; }}
                          to   {{ opacity: 1; transform: none; }} }}
 [class*="st-key-card_0_"] {{ animation: dammSlideA .45s ease-out; }}
 [class*="st-key-card_1_"] {{ animation: dammSlideB .45s ease-out; }}
-[class*="st-key-card_"] {{ border-radius: 18px; padding: 8px 6px; box-shadow: 0 10px 30px rgba(18,49,58,.08); }}
-@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"] {{ animation: none; }} }}
+[class*="st-key-card_"] {{ border-radius: 18px; padding: 8px 6px; box-shadow: 0 10px 30px rgba(0,0,0,.1); }}
+@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"], #damm-tour-spot, #damm-tour-tip {{ animation: none; transition: none; }} }}
 
 /* Answer options inside the question cards look like tappable cards */
 [class*="st-key-opt_"] button {{ justify-content: flex-start; text-align: left; min-height: 52px;
@@ -148,10 +183,11 @@ def piggy_bank(coins: int, previous: int, total: int = 10):
 <rect x="86" y="37" width="30" height="6" rx="3" fill="#8a4b5a"/>
 </svg>"""
     src = "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    # Centred: piggy bank on top, the coin count underneath (v1.6)
     st.html(f"""
-<div style="display:flex;align-items:center;gap:18px;justify-content:center;">
-  <img src="{src}" width="170" height="128" alt="Piggy bank, {coins} of {total} coins">
-  <div style="font-size:1.05rem;max-width:330px;color:{COLOURS['text']};">{status}</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+  <img src="{src}" width="230" height="173" alt="Piggy bank, {coins} of {total} coins">
+  <div style="font-size:1.1rem;font-weight:600;max-width:340px;color:{ld('text')};">{status}</div>
 </div>
 """)
 
@@ -171,14 +207,19 @@ def top_nav(pages: list, current) -> None:
     with st.container(key="topnav"):
         widths = [1.5, 0.9, 1.15, 1.05, 1.25, 1.15]
         first = st.columns(widths, vertical_alignment="center")
-        first[0].image(str(BASE_DIR / "assets" / "logo.svg"), width=210)
+        logo = "logo_dark.svg" if st.context.theme.type == "dark" else "logo.svg"  # matching colours per theme
+        first[0].image(str(BASE_DIR / "assets" / logo), width=210)
         for col, page in zip(first[1:5], pages[:4]):
             nav_button(col, page)
         with first[5]:
-            profile_editor()  # 👤 My profile: view and edit from any page
+            with st.container(key="nav_me"):
+                profile_editor()  # 👤 My profile: view and edit from any page
         second = st.columns(widths, vertical_alignment="center")
         for col, page in zip(second[1:4], pages[4:]):
             nav_button(col, page)
+        with second[5]:
+            with st.container(key="nav_theme"):
+                theme_controls()
     st.divider()
 
 
@@ -186,37 +227,140 @@ def top_nav(pages: list, current) -> None:
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
 
 
-def scroll_button():
+def site_script():
     """
-    A round "↓" button fixed at the bottom right. It scrolls to the end of the page, hides when you
-    are at the bottom and comes back when you scroll up. Added once; a small script checks the
-    scroll position twice a second.
+    One small script for the whole site, added once per browser tab (st.html with JavaScript):
+      1. the floating ↓ button: scrolls to the bottom, hides there, returns when you scroll up;
+      2. the 🌙/☀️ theme button: drives Streamlit's own Light/Dark switch in its ⋮ menu;
+      3. after any theme switch, clicks a hidden button so Python reruns and charts redraw in the
+         new colours (Streamlit only reports the theme to Python on a rerun);
+      4. the guided tour: a spotlight on each part of the page with a speech bubble (started from
+         Python by tour_trigger()).
     """
+    # Note: no "<" directly before a letter or "/" inside the JavaScript below (written as \\x3c instead):
+    # Streamlit's HTML sanitiser deletes a whole <script> whose text looks like it contains HTML tags.
     st.html("""
 <script>
 (function () {
-  if (window.__dammScroll) return;           // only once per browser tab
-  window.__dammScroll = true;
+  if (window.__dammSite) return;
+  window.__dammSite = true;
   const doc = window.document;
-  function scroller() {                       // the element that actually scrolls in Streamlit
+  const app = () => doc.querySelector('.stApp');
+  const isDark = () => app() && getComputedStyle(app()).colorScheme === 'dark';
+  function scroller() {
     const c = [doc.querySelector('[data-testid="stMain"]'), doc.querySelector('[data-testid="stAppViewContainer"]'),
                doc.scrollingElement];
     return c.find(e => e && e.scrollHeight - e.clientHeight > 5) || doc.scrollingElement;
   }
+
+  // 1. scroll button
   const btn = doc.createElement('button');
   btn.id = 'damm-scroll-btn'; btn.className = 'hidden'; btn.type = 'button';
   btn.setAttribute('aria-label', 'Scroll to the bottom of the page'); btn.title = 'Scroll down';
   btn.textContent = '↓';
   btn.addEventListener('click', () => { const s = scroller(); s.scrollTo({top: s.scrollHeight, behavior: 'smooth'}); });
   doc.body.appendChild(btn);
+
+  // 2 + 3. theme button and redraw after a switch
+  let lastScheme = null;
+  function themeLabel() {
+    const t = doc.getElementById('damm-theme-btn');
+    if (t) t.textContent = isDark() ? '☀️ Light mode' : '🌙 Dark mode';
+  }
+  doc.addEventListener('click', (e) => {
+    if (!e.target.closest('#damm-theme-btn')) return;
+    const want = isDark() ? 'light_mode' : 'dark_mode';      // icon names in Streamlit's menu
+    const menuBtn = doc.querySelector('[data-testid="stMainMenu"] button');
+    if (!menuBtn) return;
+    menuBtn.click();
+    setTimeout(() => {
+      const icon = [...doc.querySelectorAll('span')].find(el => el.textContent.trim() === want);
+      if (icon && icon.parentElement) icon.parentElement.click();
+      setTimeout(() => doc.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})), 150);
+    }, 200);
+  });
+
   setInterval(() => {
     const s = scroller();
-    const left = s.scrollHeight - s.clientHeight - s.scrollTop;
-    btn.classList.toggle('hidden', left < 80);  // hide near the bottom, show again when scrolling up
-  }, 500);
+    btn.classList.toggle('hidden', s.scrollHeight - s.clientHeight - s.scrollTop < 80);
+    themeLabel();
+    const scheme = isDark() ? 'dark' : 'light';
+    if (lastScheme && scheme !== lastScheme) {
+      const sync = doc.querySelector('.st-key-theme_sync button');
+      if (sync) sync.click();                                  // rerun so charts use the new palette
+    }
+    lastScheme = scheme;
+  }, 400);
+
+  // 4. guided tour
+  const tour = {steps: [], i: 0, spot: null, tip: null};
+  function endTour() {
+    tour.spot && tour.spot.remove(); tour.tip && tour.tip.remove();
+    tour.spot = tour.tip = null; doc.removeEventListener('keydown', onKey);
+  }
+  function onKey(e) { if (e.key === 'Escape') endTour(); }
+  function place() {
+    const step = tour.steps[tour.i];
+    const target = step.target ? doc.querySelector(step.target) : null;
+    const tip = tour.tip, spot = tour.spot, vw = window.innerWidth, vh = window.innerHeight;
+    tip.querySelector('.count').textContent = `Step ${tour.i + 1} of ${tour.steps.length}`;
+    tip.querySelector('h4').textContent = step.title;
+    tip.querySelector('p').textContent = step.text;
+    tip.querySelector('[data-a="back"]').disabled = tour.i === 0;
+    const last = tour.i === tour.steps.length - 1;
+    tip.querySelector('[data-a="next"]').textContent = last ? (step.finish || 'Finish') : 'Next →';
+    if (target && target.getBoundingClientRect().width > 0) {
+      target.scrollIntoView({block: 'center', behavior: 'instant'});
+      const r = target.getBoundingClientRect(), pad = 6;
+      Object.assign(spot.style, {display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px',
+                                 width: (r.width + 2 * pad) + 'px', height: (r.height + 2 * pad) + 'px'});
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let top = r.bottom + 14; if (top + th > vh - 10) top = Math.max(10, r.top - th - 14);
+      let left = Math.min(Math.max(10, r.left + r.width / 2 - tw / 2), vw - tw - 10);
+      Object.assign(tip.style, {top: top + 'px', left: left + 'px'});
+    } else {                                                   // no target: centre the bubble
+      Object.assign(spot.style, {display: 'block', left: '50%', top: '40%', width: '0px', height: '0px'});
+      Object.assign(tip.style, {top: (vh / 2 - tip.offsetHeight / 2) + 'px', left: (vw / 2 - tip.offsetWidth / 2) + 'px'});
+    }
+  }
+  function start(steps) {
+    endTour();
+    tour.steps = steps; tour.i = 0;
+    tour.spot = doc.createElement('div'); tour.spot.id = 'damm-tour-spot';
+    tour.tip = doc.createElement('div'); tour.tip.id = 'damm-tour-tip';
+    tour.tip.setAttribute('role', 'dialog'); tour.tip.setAttribute('aria-label', 'Guided tour');
+    tour.tip.innerHTML = '\\x3cdiv class="count">\\x3c/div>\\x3ch4>\\x3c/h4>\\x3cp>\\x3c/p>\\x3cdiv class="row">' +
+      '\\x3cbutton data-a="skip" type="button">Skip tour\\x3c/button>\\x3cspan style="display:flex;gap:8px">' +
+      '\\x3cbutton data-a="back" type="button">← Back\\x3c/button>' +
+      '\\x3cbutton data-a="next" class="primary" type="button">Next →\\x3c/button>\\x3c/span>\\x3c/div>';
+    tour.tip.addEventListener('click', (e) => {
+      const a = e.target.closest('button') && e.target.closest('button').dataset.a;
+      if (a === 'skip') endTour();
+      if (a === 'back' && tour.i > 0) { tour.i--; place(); }
+      if (a === 'next') {
+        if (tour.i < tour.steps.length - 1) { tour.i++; place(); }
+        else {
+          const go = tour.steps[tour.i].go && doc.querySelector(tour.steps[tour.i].go);
+          endTour(); if (go) go.click();
+        }
+      }
+    });
+    doc.body.appendChild(tour.spot); doc.body.appendChild(tour.tip);
+    doc.addEventListener('keydown', onKey);
+    place();
+  }
+  window.addEventListener('resize', () => tour.tip && place());
+  window.dammTour = {start: start, end: endTour};
 })();
 </script>
 """, unsafe_allow_javascript=True)
+
+
+def theme_controls():
+    """The visible 🌙/☀️ button (its click is handled by site_script) and the hidden redraw button."""
+    st.html('<button id="damm-theme-btn" type="button" aria-label="Switch between light and dark mode">'
+            '🌙 Dark mode</button>')
+    st.button("sync theme", key="theme_sync")  # hidden by CSS; clicked by the script after a switch
 
 
 PROFILE_WIDGET_KEYS = ("p_name", "p_age", "p_gender", "p_occupation", "p_goal", "p_target", "p_year",

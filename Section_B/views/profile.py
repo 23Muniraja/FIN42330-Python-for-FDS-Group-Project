@@ -76,15 +76,21 @@ coins = sum(ss.answers.get(q["id"]) is not None for q in QUESTIONS)
 saved = ss.profile or {}
 step = ss.step
 
-# Two equal halves: the question cards on the left, the piggy bank on the right.
-# The right column stays in view while you scroll (CSS "sticky", see utils/ui.py).
-middle, side = st.columns([1, 1], gap="large")
-with side:
-    with st.container(key="piggy_side"):
-        piggy_bank(coins, ss.prev_coins)
-        st.progress(min(ss.step, UNLOCK_STEP) / UNLOCK_STEP,
-                    text=f"Card {min(ss.step + 1, UNLOCK_STEP + 1)} of {UNLOCK_STEP + 1}")
-ss.prev_coins = coins
+# The two profile-setup cards are shown alone in the centre. From the first risk question on, the
+# page splits in two equal halves: questions on the left, the piggy bank centred on the right
+# (it stays in view while you scroll: CSS "sticky", see utils/ui.py).
+if step < PROFILE_STEPS:
+    _, middle, _ = st.columns([1, 3, 1])
+else:
+    middle, side = st.columns([1, 1], gap="large")
+    with side:
+        with st.container(key="piggy_side"):
+            piggy_bank(coins, ss.prev_coins)
+            answered_q = min(step - PROFILE_STEPS, len(QUESTIONS))
+            st.progress(answered_q / len(QUESTIONS),
+                        text=f"Question {min(answered_q + 1, len(QUESTIONS))} of {len(QUESTIONS)}"
+                        if step < UNLOCK_STEP else "All questions answered")
+    ss.prev_coins = coins
 
 with middle:
     if ss.get("profile_error"):

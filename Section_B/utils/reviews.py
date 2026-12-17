@@ -1,17 +1,37 @@
 """
-Peer reviews (saved in data/reviews.json) and the developers' update log.
+Peer reviews and the developers' update log.
 
-Reviews are the only thing the website saves to disk, and only what the reviewer
-types in (a nickname is optional). They are never sent to the AI.
+Storage (v1.6): every review is saved as ONE small JSON file in the `reviews/` folder, named
+<date-time>_<nickname>.json. The folder is part of the GitHub repository, so testers can share reviews:
+    1. `git pull` to get everyone else's reviews,
+    2. run the site and leave a review,
+    3. `git add reviews && git commit -m "Review from <name>" && git push`.
+One file per review means two people pushing at the same time never edit the same file, so there are
+no merge conflicts. Reviews from before v1.6 (data/reviews.json) are still read.
+Reviews contain only what the reviewer types and are never sent to the AI.
 """
 
 import json
+import re
 from datetime import datetime
 
-from utils.config import REVIEWS_FILE
+from utils.config import BASE_DIR, REVIEWS_FILE
+
+REVIEWS_DIR = BASE_DIR / "reviews"
 
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
+    {
+        "date": "17 Dec 2026", "version": "1.6",
+        "title": "Dark mode, a pointing tour, shared reviews",
+        "notes": [
+            "🌙 Dark mode: switch with the button in the top bar; every page, chart and card follows.",
+            "The guided tour now points at each part of the page instead of showing cards.",
+            "Piggy bank appears from the first question, centred on the right.",
+            "Shorter \"Why this mix?\" with a details section.",
+            "Reviews are saved one file each in the reviews/ folder, so testers can share them through GitHub.",
+        ],
+    },
     {
         "date": "17 Dec 2026", "version": "1.5",
         "title": "9 sector groups, profile editor, easier reading",
@@ -83,27 +103,43 @@ UPDATES = [
 
 
 def load_reviews() -> list[dict]:
-    if not REVIEWS_FILE.exists():
-        return []
-    try:
-        return json.loads(REVIEWS_FILE.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return []  # a damaged file shouldn't crash the page
+    """All reviews, oldest first: one file each in reviews/, plus any older ones in data/reviews.json."""
+    reviews = []
+    if REVIEWS_FILE.exists():                      # reviews saved before v1.6
+        try:
+            reviews += json.loads(REVIEWS_FILE.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            pass
+    if REVIEWS_DIR.exists():
+        for path in sorted(REVIEWS_DIR.glob("*.json")):
+            try:
+                item = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(item, dict) and "stars" in item:
+                    reviews.append(item)
+            except (json.JSONDecodeError, OSError):
+                continue                           # one damaged file shouldn't hide the others
+    return sorted(reviews, key=lambda r: r.get("saved_at", r.get("time", "")))
 
 
 def save_review(nickname: str, role: str, page: str, stars: int, liked: str, improve: str) -> bool:
-    """Append a review. Returns False (instead of crashing) if the file can't be written."""
-    reviews = load_reviews()
-    reviews.append({
-        "time": datetime.now().strftime("%d %b %Y %H:%M"),
-        "nickname": (nickname or "Anonymous").strip()[:40],
-        "role": role, "page": page, "stars": int(stars),
+    """Save one review as its own file in reviews/. Returns False (instead of crashing) if it can't be written."""
+    now = datetime.now()
+    name = (nickname or "Anonymous").strip()[:40] or "Anonymous"
+    review = {
+        "saved_at": now.isoformat(timespec="seconds"),
+        "time": now.strftime("%d %b %Y %H:%M"),
+        "nickname": name, "role": role, "page": page, "stars": int(stars),
         "liked": liked.strip()[:600], "improve": improve.strip()[:600],
-    })
+    }
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower() or "anonymous"
     try:
-        tmp = REVIEWS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(reviews, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(REVIEWS_FILE)  # write-then-rename, so a crash can't half-write the file
+        REVIEWS_DIR.mkdir(exist_ok=True)
+        path = REVIEWS_DIR / f"{now:%Y%m%d-%H%M%S}_{slug}.json"
+        n = 1
+        while path.exists():                       # two reviews in the same second: add a number
+            n += 1
+            path = REVIEWS_DIR / f"{now:%Y%m%d-%H%M%S}_{slug}-{n}.json"
+        path.write_text(json.dumps(review, indent=2, ensure_ascii=False), encoding="utf-8")
     except OSError:
         return False
     return True

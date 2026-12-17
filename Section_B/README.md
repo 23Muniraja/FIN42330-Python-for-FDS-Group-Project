@@ -57,6 +57,18 @@ FINNHUB_API_KEY=your-finnhub-key
 The site still runs if a key is missing or an API call fails: it shows a message, uses a simple
 built-in explanation or word-count sentiment instead, and falls back to saved data in `data/`.
 
+## Sharing reviews through GitHub
+
+Reviews from the **Reviews & updates** page are saved one file each in `reviews/` (no merge conflicts).
+After leaving a review: `git pull`, then `git add reviews && git commit -m "Review from <name>" && git push`.
+Anyone who runs `git pull` then sees every tester's review on the page. See `reviews/README.md`.
+
+## Light and dark mode
+
+Use **🌙 Dark mode / ☀️ Light mode** in the top bar (or Streamlit's ⋮ menu → System / Light / Dark).
+Both colour sets are in `.streamlit/config.toml`; custom parts use CSS `light-dark()` and charts redraw
+in the matching palette, so nothing clashes after a switch.
+
 ## Automated tests (optional)
 
 ```bash
@@ -99,7 +111,10 @@ utils/               logic, kept separate from the pages
   explain.py         rule-based "Why this mix?" reasons
   manager.py         portfolio files (JSON/CSV), drift and rebalancing maths
   reviews.py         saving/loading reviews + the developer update log
-  tour.py            guided tour pop-up cards (first visit, or "Take the tour" in the sidebar)
+  tour.py            guided tour: spotlight on each part of the page (first visit, or "Take the tour")
+assets/logo.svg, logo_dark.svg   the logo in light and dark colours
+  profile_options.py choices for the profile fields (shared by the cards and the 👤 editor)
+reviews/             one JSON file per review (tracked by git, so testers can share them)
   llm.py             Gemini calls and system messages
   news.py            Finnhub requests and Pandas sentiment summary
   education.py       hand-written Learn content with sources
@@ -114,5 +129,5 @@ data/                saved data (created automatically)
 There is no sign-up. Everything the user enters is kept only in the browser session
 (`st.session_state`) and is deleted when the tab is closed. The user's name and gender are never
 sent to the AI or used in any calculation. The only thing saved to disk is a review, if someone
-chooses to leave one (`data/reviews.json`), and the scores of public news headlines for the 5-day
+chooses to leave one (one file each in `reviews/`, shared through GitHub), and the scores of public news headlines for the 5-day
 mood trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.
