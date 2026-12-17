@@ -80,7 +80,7 @@ def inject_css():
 /* Floating "scroll down" button (v1.5) */
 #damm-scroll-btn {{
   position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: 52px; height: 52px;
-  border-radius: 50%; border: none; background: {ld('brand')}; color: {surface}; font-size: 24px;
+  border-radius: 50%; border: none; background: {ld('brand')}; color: {ld('on_brand')}; font-size: 24px;
   cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: opacity .25s, transform .25s;
 }}
 #damm-scroll-btn:hover {{ filter: brightness(1.1); }}
@@ -102,8 +102,11 @@ def inject_css():
 #damm-tour-tip .row {{ display: flex; gap: 8px; justify-content: space-between; align-items: center; }}
 #damm-tour-tip button {{ font: inherit; font-size: 14px; border-radius: 10px; padding: 7px 14px; cursor: pointer;
   border: 1px solid {ld('axis')}; background: transparent; color: {ld('text')}; }}
-#damm-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {surface}; font-weight: 700; }}
+#damm-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {ld('on_brand')}; font-weight: 700; }}
 #damm-tour-tip button:disabled {{ opacity: .4; cursor: default; }}
+
+/* Visible keyboard focus: 3px Harbour Teal ring (3:1 against the page) */
+button:focus-visible, [role="button"]:focus-visible, a:focus-visible {{ outline: 3px solid {ld('brand')}; outline-offset: 2px; }}
 
 /* Headings in deep teal (light) / near-white (dark) */
 h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
@@ -115,9 +118,9 @@ h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
 .st-key-cta_start button, .st-key-cta_browse button {{
     height: 72px; font-size: 1.15rem; font-weight: 800; border-radius: 14px;
 }}
-.st-key-cta_start button {{ background: {ld('brand')}; color: {surface}; border: none;
+.st-key-cta_start button {{ background: {ld('brand')}; color: {ld('on_brand')}; border: none;
                             box-shadow: 0 6px 18px rgba(0,0,0,.2); }}
-.st-key-cta_start button:hover {{ filter: brightness(1.1); color: {surface}; }}
+.st-key-cta_start button:hover {{ filter: brightness(1.1); color: {ld('on_brand')}; }}
 .st-key-cta_browse button {{ background: {surface}; color: {ld('brand')}; border: 2px solid {ld('brand')}; }}
 .st-key-cta_browse button:hover {{ background: {ld('brand_tint')}; color: {ld('brand_dark')}; }}
 
@@ -456,8 +459,8 @@ def sidebar():
 
         st.divider()
         st.caption("Service status")
-        st.caption(("🟢" if get_gemini_key() else "🔴") + " Gemini AI key")
-        st.caption(("🟢" if get_finnhub_key() else "🟠") + " Finnhub news key")
+        st.caption(("✔ Gemini AI key found" if get_gemini_key() else "✖ Gemini AI key missing"))
+        st.caption(("✔ Finnhub news key found" if get_finnhub_key() else "✖ Finnhub news key missing"))
 
 
 # ----------------------------------------------------------------------------

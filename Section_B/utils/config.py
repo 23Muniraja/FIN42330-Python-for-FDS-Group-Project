@@ -100,35 +100,41 @@ RISK_LEVELS = {
 MAX_SECTOR_WEIGHT = 0.25  # no single sector gets more than 25% of the equity part
 MIN_SECTOR_WEIGHT = 0.02  # every sector keeps at least 2% of the equity part (real diversification)
 
-# --- Chart colours (validated colour-blind-safe palette) -----------------------
+# --- Colours: "Calm Clarity" water tones (see DESIGN.md) --------------------------
+# Chart roles use the colour-blind-safe Okabe-Ito hues and are always paired with a label.
+# Gains / losses are blue vs vermilion with an up / down triangle, never red vs green.
+# Text is at least 4.5:1 on its background; chart marks, borders and focus rings at least 3:1.
 COLOURS = {
-    "Defensive": "#257de0",   # blue
-    "Cyclical": "#f47230",    # orange
-    "Cash": "#00b894",        # aqua
-    "positive": "#257de0",    # diverging pair for sentiment: blue = positive
-    "negative": "#ec4647",    #                               red  = negative
-    "neutral": "#c2c2c2",
-    "brand": "#245b70",       # DAMM Hub teal (design option C, "Calm Clarity")
-    "brand_dark": "#12313a",  # headings
-    "brand_tint": "#d5e9ec",  # soft teal panels
-    "check": "#3f9a6e",       # green tick circles
-    "band": "#9cc5f2",        # light blue for ranges in charts
-    "text": "#191919",
-    "text_secondary": "#666666",
-    "grid": "#e7e7e7",
-    "axis": "#c2c2c2",
+    "Defensive": "#0072B2",   # Deep Water Blue
+    "Cyclical": "#D55E00",    # Buoy Vermilion
+    "Cash": "#009E73",        # Tide Pool
+    "positive": "#0072B2",    # sentiment / gains: Deep Water Blue (with ▲)
+    "negative": "#D55E00",    #                    losses: Buoy Vermilion (with ▼)
+    "neutral": "#6f8a92",     # Reef Line
+    "brand": "#245b70",       # Harbour Teal: buttons, links, focus ring
+    "on_brand": "#ffffff",    # text on a Harbour Teal button
+    "brand_dark": "#12313a",  # Deep Fjord: headings
+    "brand_tint": "#d5e9ec",  # Sea-Glass Tint: soft teal panels, selected-answer fill
+    "check": "#245b70",       # tick circles (Harbour Teal: one brand colour)
+    "band": "#b3d4e8",        # light blue for ranges in charts
+    "warning": "#9c3d1a",     # Rust Buoy: warning / error text
+    "text": "#12313a",        # Deep Fjord: body text
+    "text_secondary": "#4f6b74",  # Driftwood: muted text
+    "grid": "#dbe6e8",
+    "axis": "#6f8a92",        # Reef Line: borders and axis lines (3:1)
 }
 
-# Dark-mode versions (v1.6). Custom CSS uses the CSS light-dark() function with COLOURS / DARK_COLOURS,
+# Dark-mode versions. Custom CSS uses the CSS light-dark() function with COLOURS / DARK_COLOURS,
 # so it switches instantly; charts pick their palette from the current theme (utils/charts.py).
 DARK_COLOURS = {
     **COLOURS,
-    "Defensive": "#4d96ec", "Cyclical": "#f58a4e", "Cash": "#1fc9a5",
-    "positive": "#4d96ec", "negative": "#f06566", "neutral": "#7d8b90",
-    "brand": "#5fb3c9", "brand_dark": "#e6f0f2", "brand_tint": "#14262b", "check": "#3fb07c",
-    "band": "#2f5578", "text": "#e6f0f2", "text_secondary": "#a9c0c6", "grid": "#26363b", "axis": "#4a5d63",
+    "Defensive": "#56B4E9", "Cyclical": "#E69F00", "Cash": "#009E73",   # Sky Water, Lantern Orange, Tide Pool
+    "positive": "#56B4E9", "negative": "#E69F00", "neutral": "#5f7f88",
+    "brand": "#5fb3c9", "on_brand": "#0f1a1d", "brand_dark": "#e6f0f2", "brand_tint": "#1f3d45",
+    "check": "#5fb3c9", "band": "#1f4a66", "warning": "#f0a37a",
+    "text": "#e6f0f2", "text_secondary": "#9fb6bc", "grid": "#26363b", "axis": "#5f7f88",
 }
-SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds
+SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds (Foam / Deep Channel)
 
 DISCLAIMER = (
     "**Educational purposes only.** This website explains investing ideas using an "

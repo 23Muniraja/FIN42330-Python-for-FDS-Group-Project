@@ -22,9 +22,9 @@ st.html(f"""
 </style>
 """)
 
-# Green tick circle (plain HTML: st.html removes inline <svg> pictures)
+# Teal tick circle (plain HTML: st.html removes inline <svg> pictures)
 CHECK = (f'<span aria-hidden="true" style="flex:none;width:30px;height:30px;border-radius:50%;'
-         f'background:{ld("check")};color:#fff;font-weight:800;font-size:17px;display:flex;'
+         f'background:{ld("check")};color:{ld("on_brand")};font-weight:800;font-size:17px;display:flex;'
          f'align-items:center;justify-content:center">✓</span>')
 STEPS = [
     ("Tell us about you", "Quick cards and 10 questions. Fill the piggy bank to unlock your portfolio."),

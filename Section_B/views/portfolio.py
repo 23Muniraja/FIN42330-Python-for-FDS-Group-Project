@@ -287,6 +287,6 @@ if question:
     ss.portfolio_chat.append({"role": "assistant", "content": answer})
 
 if not gemini_available():
-    st.caption("🔴 No Gemini key found: only the built-in explanation is available.")
+    st.caption("✖ No Gemini key found: only the built-in explanation is available.")
 
 disclaimer()

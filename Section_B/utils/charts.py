@@ -112,6 +112,14 @@ def style_scale():
     return alt.Scale(domain=STYLE_ORDER, range=[C()[s] for s in STYLE_ORDER])
 
 
+def label_colour():
+    """Text colour inside each style's bar segment, chosen so the label keeps 4.5:1 contrast
+    (white on Deep Water Blue, near-black on the lighter orange/aqua; near-black on all dark-mode hues)."""
+    light = {"Defensive": "#ffffff", "Cyclical": "#0f1a1d", "Cash": "#0f1a1d"}
+    colours = ["#0f1a1d"] * len(STYLE_ORDER) if is_dark() else [light[s] for s in STYLE_ORDER]
+    return alt.Color("Style:N", scale=alt.Scale(domain=STYLE_ORDER, range=colours), legend=None)
+
+
 def alt_style_split(portfolio: pd.DataFrame):
     """One stacked bar: defensive / cyclical / cash share of the whole portfolio."""
     totals = (portfolio.groupby("Style")["Weight"].sum().reindex(STYLE_ORDER).dropna()
@@ -123,8 +131,8 @@ def alt_style_split(portfolio: pd.DataFrame):
         order="order:Q",
         tooltip=[alt.Tooltip("Style:N"), alt.Tooltip("Weight:Q", title="Share", format=".0%")],
     )
-    text = alt.Chart(totals[totals["Weight"] >= 0.08]).mark_text(color="#0f1a1d" if is_dark() else "white", fontWeight="bold").encode(
-        x=alt.X("mid:Q"), text="label:N"
+    text = alt.Chart(totals[totals["Weight"] >= 0.08]).mark_text(fontWeight="bold").encode(
+        x=alt.X("mid:Q"), text="label:N", color=label_colour()
     ).transform_window(cum="sum(Weight)", sort=[alt.SortField("order")]
     ).transform_calculate(mid="datum.cum - datum.Weight / 2",
                           label="datum.Style + ' ' + format(datum.Weight, '.0%')")
@@ -226,11 +234,13 @@ def alt_projection(fan: pd.DataFrame, target: float):
 
 
 def alt_sentiment(by_sector: pd.DataFrame, highlight: set[str] | None = None):
-    """Average news mood per sector: blue = positive, red = negative, grey = neutral."""
+    """Average news mood per sector: blue ▲ = positive, orange ▼ = negative, grey – = neutral."""
     df = by_sector.copy()
     df["Mood"] = np.where(df["avg_sentiment"] > 0.05, "Positive",
                           np.where(df["avg_sentiment"] < -0.05, "Negative", "Neutral"))
-    df["Label"] = [f"{s} ★" if highlight and s in highlight else s for s in df["sector"]]
+    glyph = {"Positive": "▲", "Neutral": "–", "Negative": "▼"}  # never colour alone
+    df["Label"] = [f"{glyph[m]} {s} ★" if highlight and s in highlight else f"{glyph[m]} {s}"
+                   for m, s in zip(df["Mood"], df["sector"])]
     mood_scale = alt.Scale(domain=["Positive", "Neutral", "Negative"],
                            range=[C()["positive"], C()["neutral"], C()["negative"]])
     base = alt.Chart(df).encode(
@@ -271,8 +281,8 @@ def alt_compare_levels(levels: list[dict]):
         color=alt.Color("Style:N", scale=style_scale(), title=None),
         tooltip=[alt.Tooltip("Level:N"), alt.Tooltip("Style:N"), alt.Tooltip("Share:Q", format=".0%")],
     )
-    labels = base.transform_filter("datum.Share >= 0.08").mark_text(color="#0f1a1d" if is_dark() else "white", fontWeight="bold").encode(
-        x="mid:Q", text=alt.Text("Share:Q", format=".0%"))
+    labels = base.transform_filter("datum.Share >= 0.08").mark_text(fontWeight="bold").encode(
+        x="mid:Q", text=alt.Text("Share:Q", format=".0%"), color=label_colour())
     return _alt_style((bars + labels).properties(height=52 * len(levels) + 20,
                                                  title="How the mix changes with the risk level"))
 
