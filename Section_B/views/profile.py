@@ -10,7 +10,7 @@ import streamlit as st
 
 from utils.config import RISK_LEVELS
 from utils.questionnaire import EXPLANATIONS, INTRO_TEXT, PART_TITLES, QUESTIONS, score_answers
-from utils.ui import disclaimer, goal_inputs, piggy_bank, read_goal_inputs
+from utils.ui import disclaimer, goal_inputs, piggy_bank, read_goal_inputs, reset_editor_widgets
 
 ss = st.session_state
 PROFILE_STEPS = 2
@@ -45,6 +45,7 @@ def save_about():
     ss.profile_error = None
     ss.profile = {**(ss.profile or {}), "name": name, "age": int(ss.p_age),
                   "gender": ss.p_gender, "occupation": ss.p_occupation}
+    reset_editor_widgets()
     ss.step = 1
 
 
@@ -55,6 +56,7 @@ def save_goal():
         return
     ss.profile_error = None
     ss.profile = merge_goal(ss.profile, fields)
+    reset_editor_widgets()
     ss.step = PROFILE_STEPS
 
 

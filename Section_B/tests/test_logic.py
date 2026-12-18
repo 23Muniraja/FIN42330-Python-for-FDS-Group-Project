@@ -638,3 +638,10 @@ def test_planner_is_skipped_with_a_note_when_there_is_no_target():
     at.session_state["profile"] = {**at.session_state["profile"], **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
     at.run()
     assert not at.exception and [n for n in at.number_input if n.key == "plan_target"]   # a target goal runs the planner
+
+def test_my_profile_editor_shows_the_profile_after_the_profile_card_saves():
+    at = _profile_app_at_goal_step("Retirement")                                   # editor was drawn earlier with another goal
+    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    assert at.session_state.profile["goal"] == "Retirement"
+    assert at.selectbox(key="pe_goal").value == "Retirement"                       # not the stale first value
+    assert at.number_input(key="pe_target").value == 10000

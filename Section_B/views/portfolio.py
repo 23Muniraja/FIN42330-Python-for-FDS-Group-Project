@@ -19,7 +19,7 @@ from utils.portfolio import (DataUnavailable, backtest, build_portfolio, compare
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
 from utils.profile_options import current_goal, monthly_equivalent, profile_has_target, sip_settings
-from utils.ui import AVATARS, cached_prices, cached_quotes, cached_returns, disclaimer
+from utils.ui import AVATARS, reset_editor_widgets, cached_prices, cached_quotes, cached_returns, disclaimer
 
 ss = st.session_state
 st.title(":material/bar_chart: My example portfolio")
@@ -154,6 +154,7 @@ else:
             ss[key] = int(initial)
 
     def _sync_plan_to_profile():
+        reset_editor_widgets()
         ss.profile.update(target_amount=float(ss.plan_target), start_amount=float(ss.plan_start))
         if sip["sip"]:
             ss.profile.update(sip="Yes", sip_frequency=sip["frequency"], sip_amount=float(ss.plan_sipamt))

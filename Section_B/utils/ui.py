@@ -439,6 +439,14 @@ PROFILE_WIDGET_KEYS = ("p_name", "p_age", "p_gender", "p_occupation", "p_goal", 
                        "plan_target", "plan_start", "plan_sipamt")
 
 
+def reset_editor_widgets() -> None:
+    """Forget the "My profile" pop-up's widget values so it reads the profile again (call after the profile
+    changes anywhere else: the profile cards or the target planner)."""
+    for key in PROFILE_WIDGET_KEYS:
+        if key.startswith("pe_"):
+            st.session_state.pop(key, None)
+
+
 def goal_inputs(prefix: str, saved: dict) -> None:
     """
     The goal questions, the same for the profile card ("p_") and the My profile pop-up ("pe_"):
