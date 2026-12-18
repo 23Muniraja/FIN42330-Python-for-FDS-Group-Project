@@ -1,12 +1,12 @@
-# FIN42330 Group Project: Return Forecasting and DAMM Hub
+# FIN42330 Group Project: Return Forecasting and Pennywise
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Jupyter](https://img.shields.io/badge/Section_A-Jupyter_Notebook-F37626?logo=jupyter&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Section_B-Streamlit_%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-NumPy_%7C_SciPy-150458?logo=pandas&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-32_tests-0A9EDC?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/pytest-126_tests-0A9EDC?logo=pytest&logoColor=white)
 
-Group project for **UCD FIN42330 Python for Financial Data Science**. **Section A** forecasts stock and bond excess returns and builds mean-variance portfolios in a Jupyter notebook. **Section B** is **DAMM Hub**, an educational Streamlit website that turns a risk questionnaire into an example sector portfolio and explains it with the Gemini AI. DAMM Hub is not financial advice.
+Group project for **UCD FIN42330 Python for Financial Data Science**. **Section A** forecasts stock and bond excess returns and builds mean-variance portfolios in a Jupyter notebook. **Section B** is **Pennywise**, an educational Streamlit website that turns a risk questionnaire into an example sector portfolio and explains it with the Gemini AI. Pennywise is not financial advice.
 
 ---
 
@@ -19,15 +19,15 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 - A4: rolling variance-covariance matrix forecasts.
 - A5: optimal mean-variance portfolios (risk aversion 3) for the benchmark and the six models.
 
-**Section B: DAMM Hub, Investing and Learning** (`Section_B/`)
-- Seven pages: Home, Build my profile, My portfolio, Portfolio manager, Market mood, Learn & Ask AI, Reviews & updates.
+**Section B: Pennywise, Investing and Learning** (`Section_B/`)
+- Nine pages: Home, Build my profile, My portfolio, Markets, Portfolio manager, Market Sentiment, Learn & Ask AI, Reviews & updates, About us.
 - A 10-question risk questionnaire scored in Python (risk level 1 to 5, with a time-horizon cap).
 - An example portfolio: a cash share plus 9 sector groups built from 11 US sector ETFs, chosen by mean-variance optimisation (SciPy).
 - A target planner (bootstrap simulation), a rule-based "Why this mix?", and comparison with the levels either side.
 - Portfolio manager: save and load a portfolio as JSON/CSV, drift and rebalancing examples.
 - Gemini explains numbers it is given (portfolio chat, Ask AI, headline sentiment). Finnhub supplies news and quotes; Yahoo Finance (`yfinance`) supplies monthly sector prices. Saved copies in `Section_B/data/` are used if a live call fails.
 - Light and dark mode, a guided tour, and peer reviews saved one file each in `Section_B/reviews/`.
-- 116 automated tests (`Section_B/tests/test_logic.py`).
+- 126 automated tests (`Section_B/tests/test_logic.py`).
 
 **Directory tree**
 
@@ -45,7 +45,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 ├── FIN42330 Group Project.pdf        the project brief
 ├── LICENSE                           MIT License
 ├── Claude Docs/                      three Markdown notes on the project and the Section A merge
-├── Section_B/                        DAMM Hub (Streamlit)
+├── Section_B/                        Pennywise (Streamlit)
 │   ├── app.py                        entry point: page style, top navigation, tour
 │   ├── views/                        one file per page (home, profile, portfolio, manager,
 │   │                                 sentiment, learn, reviews)
@@ -54,7 +54,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 │   │                                 profile_options
 │   ├── tests/test_logic.py           automated tests
 │   ├── assets/                       logo.svg, logo_dark.svg, images/ (Home card photos)
-│   ├── data/                         saved prices, news, quotes and mood history (CSV), legacy reviews.json
+│   ├── data/                         saved prices, news, quotes and sentiment history (CSV), legacy reviews.json
 │   ├── reviews/                      one JSON file per review (+ README.md)
 │   ├── .streamlit/config.toml        light and dark theme
 │   ├── refresh_data.py               saves backup data into data/
@@ -229,7 +229,7 @@ Run from `Section_B/`, in this order:
 | Variable | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | For AI features | Portfolio chat, Ask AI, headline sentiment. |
-| `FINNHUB_API_KEY` | For live news and quotes | Market mood page and `refresh_data.py`. |
+| `FINNHUB_API_KEY` | For live news and quotes | Market Sentiment page and `refresh_data.py`. |
 | `GEMINI_MODEL` | No | Overrides the default model, `gemini-3.5-flash-lite`. |
 
 **Other settings:** the theme (colours, font, corner radius) is in `Section_B/.streamlit/config.toml`; risk levels, sector groups and chart colours are in `Section_B/utils/config.py`.
@@ -238,11 +238,11 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` in `Section_B/` | `116 passed` |
+| `python -m pytest tests -q` in `Section_B/` | `126 passed` |
 | `python refresh_data.py` | A line like `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
-| `streamlit run app.py` | Browser opens at http://localhost:8501 showing the DAMM Hub home page |
+| `streamlit run app.py` | Browser opens at http://localhost:8501 showing the Pennywise home page |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` when both keys are set |
-| Market mood page | "Source: Finnhub, live" and today's sector moves |
+| Market Sentiment page | "Source: Finnhub, live" and today's sector moves |
 | Section A notebook | Runs to the last cell with no errors and shows its three figures |
 
 More detail (user journey, manual test checklist, design decisions) is in `Section_B/README.md` and `Section_B/section-b-decisions.md`.
