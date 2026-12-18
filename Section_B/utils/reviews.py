@@ -22,6 +22,14 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "1.12",
+        "title": "Steadier AI and a shorter update list",
+        "notes": [
+            "When Google's AI is busy, DAMM Hub now tries again a couple of times before giving up.",
+            "This list shows the 5 latest updates; older ones are in \"Show all updates\".",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "1.11",
         "title": "Shorter lists",
         "notes": [
@@ -165,7 +173,14 @@ def load_reviews() -> list[dict]:
     return sorted(reviews, key=lambda r: r.get("saved_at", r.get("time", "")))
 
 
+RECENT_UPDATES = 5   # developer updates shown by default; older ones go in an expander
 RECENT_REVIEWS = 5   # reviews shown by default on the Reviews page; the rest go in an expander
+
+
+def split_updates(updates: list[dict] = None, n: int = RECENT_UPDATES) -> tuple[list[dict], list[dict]]:
+    """(the n latest updates, all the older ones). UPDATES is kept newest first, so this is a slice."""
+    updates = UPDATES if updates is None else updates
+    return updates[:n], updates[n:]
 
 
 def review_time(review: dict) -> datetime:

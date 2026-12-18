@@ -1,5 +1,16 @@
 # DAMM Hub – changelog
 
+## v1.12 – 18 Dec 2026
+- **Steadier AI.** Checked on 18 Dec: the "ServerError" on Market mood was Google answering
+  "503 UNAVAILABLE: this model is currently experiencing high demand". It comes and goes (in a test about half of
+  the scoring calls failed, with plain and JSON answers alike), and it is not a wrong key or model name. `ask_gemini`
+  now tries up to 3 times (waiting 2 s, then 5 s; `RETRY_WAITS` in `utils/llm.py`) for 500, 502, 503 and 504 busy
+  answers only. Key errors, quota errors and wrong model names are not retried. If it still fails the message now says
+  "Gemini is busy right now" instead of "couldn't be reached (ServerError)".
+- **Reviews & updates: latest 5 updates.** "Updates from the developers" shows the 5 latest; the rest are in a closed
+  expander "Show all updates (N)" (`split_updates` in `utils/reviews.py`).
+- 3 new tests (52 in total).
+
 ## v1.11 – 18 Dec 2026
 Two shorter lists. The maths, the AI and the saved data are unchanged.
 - **Market mood lists 10 headlines, not all of them.** All headlines (up to 40) are still fetched, scored by the AI

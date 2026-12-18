@@ -2,7 +2,8 @@
 
 import streamlit as st
 
-from utils.reviews import RECENT_REVIEWS, UPDATES, load_reviews, save_review, split_recent
+from utils.reviews import (RECENT_REVIEWS, RECENT_UPDATES, UPDATES, load_reviews, save_review, split_recent,
+                           split_updates)
 from utils.ui import disclaimer
 
 ss = st.session_state
@@ -80,9 +81,18 @@ with reviews_col:
 # ----------------------------------------------------------------------------
 with updates_col:
     st.subheader("Updates from the developers")
-    for u in UPDATES:
+    def show_update(u):
         with st.container(border=True):
             st.markdown(f"**v{u['version']} · {u['title']}**  \n*{u['date']}*")
             st.markdown("\n".join(f"- {n}" for n in u["notes"]))
+
+    latest, earlier = split_updates()               # newest first; only the latest few are shown by default
+    for u in latest:
+        show_update(u)
+    if earlier:
+        with st.expander(f"Show all updates ({len(UPDATES)})"):
+            st.caption(f"The latest {RECENT_UPDATES} are above. Here are the {len(earlier)} earlier ones, newest first.")
+            for u in earlier:
+                show_update(u)
 
 disclaimer()

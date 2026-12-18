@@ -415,3 +415,46 @@ def test_reviews_page_shows_five_and_the_rest_in_a_closed_expander():
     outside = " ".join(m.value for m in at.markdown)
     assert all(f"Person{i}" in inside for i in (0, 1, 2)) and not any(f"Person{i}" in inside for i in (3, 4, 5, 6, 7))
     assert all(f"Person{i}" in outside for i in (3, 4, 5, 6, 7))
+
+
+def test_gemini_busy_errors_are_retried_but_key_errors_are_not(monkeypatch):
+    """Google's 503 'high demand' passes within seconds, so we retry; a bad key must fail at once."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(llm, "RETRY_WAITS", (0, 0))
+    calls = []
+    def make(errors):
+        class FakeModels:
+            def generate_content(self, model, contents, config):
+                calls.append(1)
+                if errors and len(calls) <= errors[0]:
+                    raise RuntimeError(errors[1])
+                return mock.Mock(text="fine")
+        return mock.Mock(models=FakeModels())
+    busy = "503 UNAVAILABLE. This model is currently experiencing high demand."
+    with mock.patch("google.genai.Client", return_value=make((2, busy))):
+        assert llm.ask_gemini("s", "hi") == ("fine", None) and len(calls) == 3        # two busy answers, then success
+    calls.clear()
+    with mock.patch("google.genai.Client", return_value=make((9, busy))):
+        text, err = llm.ask_gemini("s", "hi")
+    assert text is None and "busy" in err and len(calls) == 3                          # gives up after 3 tries, friendly message
+    calls.clear()
+    with mock.patch("google.genai.Client", return_value=make((9, "403 PERMISSION_DENIED API key not valid"))):
+        text, err = llm.ask_gemini("s", "hi")
+    assert text is None and "rejected the API key" in err and len(calls) == 1          # no retry for a bad key
+
+def test_developer_updates_latest_five_and_the_rest():
+    from utils.reviews import UPDATES, split_updates
+    latest, earlier = split_updates()
+    assert latest == UPDATES[:5] and earlier == UPDATES[5:] and len(latest) + len(earlier) == len(UPDATES)
+    assert split_updates(UPDATES[:3]) == (UPDATES[:3], [])                                     # 3 updates: no expander
+
+def test_updates_page_shows_five_and_the_rest_in_a_closed_expander():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "views" / "reviews.py"), default_timeout=30).run()
+    assert not at.exception
+    from utils.reviews import UPDATES
+    box = next(e for e in at.expander if e.label.startswith("Show all updates"))
+    assert box.label == f"Show all updates ({len(UPDATES)})" and not box.proto.expanded
+    inside = " ".join(m.value for m in box.markdown); outside = " ".join(m.value for m in at.markdown)
+    assert f"v{UPDATES[-1]['version']} " in inside and f"v{UPDATES[0]['version']} " in outside
+    assert f"v{UPDATES[0]['version']} " not in inside

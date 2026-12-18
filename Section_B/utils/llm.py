@@ -12,6 +12,7 @@ failed call it returns an error message, so the website keeps working.
 """
 
 import json
+import time
 
 from utils.config import GEMINI_MODEL, SECTOR_NAMES, get_gemini_key
 
@@ -73,6 +74,17 @@ def gemini_available() -> bool:
     return bool(get_gemini_key())
 
 
+# Google sometimes answers "503 UNAVAILABLE: this model is currently experiencing high demand". That is
+# Google being busy, not a wrong key or model name, and it usually passes within seconds, so we try again.
+RETRY_WAITS = (2, 5)   # seconds to wait before the 2nd and 3rd try
+
+
+def _is_busy(message: str) -> bool:
+    """True for Google's temporary 'busy' errors (worth retrying), not for key, quota or model-name errors."""
+    text = message.lower()
+    return any(w in text for w in ("503", "502", "504", "500", "unavailable", "high demand", "overloaded"))
+
+
 def ask_gemini(system: str, contents, temperature: float = 0.3,
                json_mode: bool = False) -> tuple[str | None, str | None]:
     """
@@ -99,8 +111,15 @@ def ask_gemini(system: str, contents, temperature: float = 0.3,
             temperature=temperature,
             response_mime_type="application/json" if json_mode else "text/plain",
         )
-        response = client.models.generate_content(model=GEMINI_MODEL, contents=contents,
-                                                  config=config)
+        for attempt in range(len(RETRY_WAITS) + 1):
+            try:
+                response = client.models.generate_content(model=GEMINI_MODEL, contents=contents,
+                                                          config=config)
+                break
+            except Exception as busy:
+                if attempt == len(RETRY_WAITS) or not _is_busy(str(busy)):
+                    raise
+                time.sleep(RETRY_WAITS[attempt])
         text = (response.text or "").strip()
         if not text:
             return None, "Gemini returned an empty answer. Please try again."
@@ -111,6 +130,9 @@ def ask_gemini(system: str, contents, temperature: float = 0.3,
             return None, "Gemini rejected the API key. Check GEMINI_API_KEY in the .env file."
         if "429" in message or "quota" in message.lower():
             return None, "Gemini's usage limit was reached. Please wait a minute and try again."
+        if _is_busy(message):
+            return None, ("Gemini is busy right now (Google reports high demand). "
+                          "Please try again in a minute.")
         if "404" in message:
             return None, (f"Gemini model '{GEMINI_MODEL}' was not found. "
                           f"Set GEMINI_MODEL in .env to a current model name.")
