@@ -266,3 +266,9 @@ Status: **Home built in v1.8; the palette applied to the whole site in v1.10 (18
 - Goal card: five goals; target value and year shown only for House or rent deposit, Further education and Retirement; start amount; SIP Yes/No (radio), and for Yes a Monthly/Annual radio and an amount.
 - The same widgets (`goal_inputs` in `utils/ui.py`) are used by the profile card (keys `p_*`) and the My profile pop-up (keys start with `editor_prefix()`, which changes when the profile changes). The pop-up is not a form.
 - The planner section on My portfolio shows an info note instead of the planner when the goal has no target.
+
+# Part F: v2.0 stock pages
+
+- New top-bar button "Markets" (row 1, after My portfolio). Row 2 now holds four buttons.
+- My portfolio: tabs for the three portfolios; inside each: charts, sector table, stock table (score, news, weight), warning box, news expander, "Change a weight" box, ranked-screen expander, "Why this mix?" and "Why these stocks?".
+- Markets: top 10 (by score / by return), then three list tabs, then the source line with the licence link.

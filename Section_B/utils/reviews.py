@@ -22,6 +22,17 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "2.0",
+        "title": "Version 2: stocks, three portfolios and a Markets page",
+        "notes": [
+            "Example portfolios now hold individual stocks: the top 5 of each sector group by our score, and you can change any weight or replace a stock.",
+            "My portfolio shows three portfolios: the risk-level mix, the highest Sharpe ratio and the highest Treynor ratio.",
+            "The risk questions now change with your answers (2 to 7 questions).",
+            "New Markets page: top 10 stocks per sector and the lists of the S&P 500, S&P SmallCap 600 and sector indices.",
+            "Company news can be loaded for the stocks in your mix. All of this uses past data and is not advice.",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "1.14",
         "title": "A simpler goal step",
         "notes": [

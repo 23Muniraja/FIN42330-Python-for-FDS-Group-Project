@@ -15,9 +15,10 @@ This is Section B of the group project. Section A (the Jupyter notebook) and the
 ## 1. Features and project structure
 
 **What the website does**
-- **Build my profile:** step-by-step cards (about you, your goal, 10 questions) with a piggy bank that fills as you answer.
-- **Market covered:** the **US stock market** (11 US sector ETFs in 9 groups, prices in US dollars). The news feed is global, and Market mood keeps only headlines that matter for US stocks. The UK and other markets are not covered.
-- **My portfolio:** risk level and why; a cash share plus 9 sector groups (built from 11 US sector ETFs) chosen by mean-variance optimisation (SciPy); "Why this mix?"; comparison with the levels either side; a target planner (bootstrap simulation); a past back-test; JSON/CSV download; a chat about the portfolio.
+- **Build my profile:** step-by-step cards (about you, your goal, then 2 to 7 risk questions that change with your answers) with a piggy bank that fills as you answer.
+- **Market covered:** the **US stock market** (S&P 500 stocks and 11 US sector ETFs in 9 groups, prices in US dollars). The news feed is global, and Market mood keeps only headlines that matter for US stocks. The UK and other markets are not covered.
+- **My portfolio:** risk level and why; **three** example portfolios (risk-level mix, highest Sharpe ratio, highest Treynor ratio; SOFR as the risk-free rate), each a cash share plus 9 sector groups (SciPy optimiser) with the top 5 stocks of each group by our stock score; change a weight or replace a stock; "Why this mix?" and "Why these stocks?"; company news on demand; comparison with the levels either side; a target planner (bootstrap simulation) for goals with a target; a past back-test with Sharpe and Treynor; JSON/CSV download; a chat about the portfolio.
+- **Markets:** top 10 stocks of each sector group (by score and by return) and the lists of the S&P 500, the S&P SmallCap 600 and the sector indices (Wikipedia, CC BY-SA 4.0; saved in `reference_data/`).
 - **Portfolio manager:** load a saved portfolio file (or a demo) and see value now, drift from target weights, and rebalancing examples.
 - **Market mood:** today's sector moves (Finnhub quotes), AI-rated headline sentiment by sector, and a 5-day mood trend.
 - **Learn & Ask AI:** 11 hand-written topics with sources, two infographics, and a beginner Q&A chat.
@@ -32,15 +33,22 @@ Section_B/
 ├── app.py                    entry point: page style, top navigation, guided tour
 ├── views/                    one file per page (only draws the screen)
 │   ├── home.py
-│   ├── profile.py            profile cards, 10 questions, piggy bank
+│   ├── profile.py            profile cards, dynamic risk questions, piggy bank
 │   ├── portfolio.py          portfolio, planner, back-test, chat
+│   ├── markets.py            Markets: top 10 per sector, index lists
 │   ├── manager.py            portfolio files, drift, rebalancing
 │   ├── sentiment.py          Market mood
 │   ├── learn.py              Learn: photo-card topics, examples, quizzes + Ask AI
 │   └── reviews.py            reviews + update log
 ├── utils/                    all the logic (testable without the website)
 │   ├── config.py             settings, API keys, sectors, risk levels, colours, APP_VERSION
-│   ├── questionnaire.py      the questions and scoring
+│   ├── questionnaire.py      the dynamic questions and scoring
+│   ├── stockdata.py          stock prices, SOFR, beta, P/E (with saved copies)
+│   ├── universe.py           S&P 500 / S&P 600 lists (Wikipedia, CC BY-SA)
+│   ├── stockscore.py         stock score, ranked screen, top picks
+│   ├── stockportfolio.py     stock-level portfolios, weight edits, replacing stocks
+│   ├── stocknews.py          Finnhub company news, scoring, saved per stock
+│   ├── markets.py            top 10 lists and index tables (maths)
 │   ├── portfolio.py          prices, returns, optimiser, back-test
 │   ├── projection.py         target planner simulation
 │   ├── explain.py            rule-based "Why this mix?"
@@ -56,9 +64,11 @@ Section_B/
 │   ├── tour.py               guided tour steps
 │   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
 │   └── profile_options.py    choices for the profile fields
-├── tests/test_logic.py       66 automated tests
+├── reference_data/           saved S&P 500 / S&P 600 lists with source, licence and date
+├── future_work.md            ideas not built (for example the SPDR holdings option)
+├── tests/test_logic.py       116 automated tests
 ├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos)
-├── data/                     saved copies: prices, news, quotes, mood history (CSV), legacy reviews.json
+├── data/                     saved copies: prices, news, quotes, mood history (CSV), stock prices, SOFR, fundamentals, stock news (v2 files are not committed), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
 ├── .streamlit/config.toml    light and dark theme
 ├── refresh_data.py           saves backup data into data/
@@ -192,7 +202,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `66 passed` |
+| `python -m pytest tests -q` | `116 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |
@@ -211,6 +221,8 @@ The full manual test checklist is in `section-b-decisions.md` (§12).
 | `'python' is not recognized` (Windows) | Use `py -m venv .venv`. If the Microsoft Store opens, turn off the "python.exe" app alias in Settings → Apps → Advanced app settings → App execution aliases. |
 | PowerShell: "running scripts is disabled" | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`, then activate again; or use Command Prompt with `.venv\Scripts\activate.bat`. |
 | `pip` installs into the wrong Python (for example conda) | Activate `.venv` first and use `python -m pip install ...`. |
+| My portfolio or Markets says stock data isn't available | The first visit downloads about 500 stocks' prices (about half a minute); later visits use the saved copies in `data/`. With no internet and no saved copy, run `python refresh_data.py` once while online. The stock lists come from `reference_data/` (saved in the repository). |
+| Company news says "no Finnhub key" | Put `FINNHUB_API_KEY` in `.env`. The free plan allows 60 requests a minute, so loading the news of 45 stocks takes about a minute. |
 | `streamlit: command not found` | The environment is not active or packages are not installed: activate `.venv` and run `pip install -r requirements.txt`. |
 | `"theme.light.base" is not a valid config option`, or a wrong-looking theme | Streamlit is older than 1.68: `pip install -U "streamlit>=1.68,<2"`. |
 | `KeyError: 'brand_tint'` or other odd errors after updating files | Stop the server (`Ctrl + C`) and start it again. |

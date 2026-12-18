@@ -253,6 +253,7 @@ Status: **built in v1.8 (Home) and applied to the whole site in v1.10 (18 Dec 20
 - Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketmood.png` (Market mood; replaced the example-portfolio card on 18 Dec), `card_ask.png` (Learn & Ask AI). `card_portfolio.png` is kept in the folder but not used.
 - Learn photos (v1.13) are in `assets/images/learn/<topic-slug>.png`, plus `learn-header.png` (wide banner) and `check-yourself.png`; the Learn grid uses the same card as Home (`photo_card_css` / `photo_card_html`), with the title, text and source line reserving a fixed number of lines so cards in a row end at the same height.
 - Photos are committed to git with the rest of the assets, not in `data/`.
+- v2 tables (stocks, ranked screen, Markets) are plain Streamlit dataframes in the same palette. News sentiment and gains or losses always carry a glyph and a word (▲ positive, ▼ negative, ■ neutral), never colour alone. A missing number reads "not available". The three stock warnings sit in one warning box.
 - The goal card (v1.14) keeps the same card style: goal, then target value and year (three goals only), then start amount, SIP yes/no and, for yes, how often and how much. Questions that do not apply are not shown; a one-line note says why.
 - Keep image files under about 2 MB each, or compress them before committing.
 

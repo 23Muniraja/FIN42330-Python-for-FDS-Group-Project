@@ -27,7 +27,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 - Portfolio manager: save and load a portfolio as JSON/CSV, drift and rebalancing examples.
 - Gemini explains numbers it is given (portfolio chat, Ask AI, headline sentiment). Finnhub supplies news and quotes; Yahoo Finance (`yfinance`) supplies monthly sector prices. Saved copies in `Section_B/data/` are used if a live call fails.
 - Light and dark mode, a guided tour, and peer reviews saved one file each in `Section_B/reviews/`.
-- 66 automated tests (`Section_B/tests/test_logic.py`).
+- 116 automated tests (`Section_B/tests/test_logic.py`).
 
 **Directory tree**
 
@@ -238,7 +238,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` in `Section_B/` | `66 passed` |
+| `python -m pytest tests -q` in `Section_B/` | `116 passed` |
 | `python refresh_data.py` | A line like `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens at http://localhost:8501 showing the DAMM Hub home page |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` when both keys are set |

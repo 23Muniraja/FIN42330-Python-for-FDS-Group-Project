@@ -1,5 +1,42 @@
 # DAMM Hub – changelog
 
+## v2.0 – 18 Dec 2026
+Version 2 builds example portfolios from individual stocks, not only sector ETFs. It is one release with
+v1.13 (Learn page) and v1.14 (goal page). Everything is still an educational example, not advice.
+- **Dynamic risk questions.** The 10 fixed questions are replaced by a flow where each answer decides the next
+  question (2 to 7 questions). The time horizon comes from the target year for house, education and retirement goals
+  and is asked for the other two. Only a long horizon (3+ years) asks about experience, comfort with ups and downs, the
+  example portfolios and the return goal; a nervous loss answer adds an income-and-savings question. Level = the
+  lower of capacity and willingness, then the time-horizon cap. Skipped or stale answers never count.
+- **Stock data (`utils/stockdata.py`).** Monthly prices from Jul 2018 (stocks, S&P 500, sector ETFs) from Yahoo
+  Finance, SOFR from the NY Fed as the risk-free rate, beta worked out here from 60 monthly returns (at least 36),
+  P/E, debt-to-equity and return on equity. A missing number reads "not available". Retries with waiting, and every
+  download has a saved copy in `data/` (not committed).
+- **Three portfolios on My portfolio.** The risk-level mix (as before), the mix with the highest Sharpe ratio and
+  the mix with the highest Treynor ratio, all with the same cash share, 25% cap and 2% floor; both ratios use SOFR.
+  Inside each sector the top 5 stocks by our score share the weight. Each portfolio has its own "Why this mix?"
+  and "Why these stocks?" text from computed numbers.
+- **Stock score and ranked screen.** Equal-weight average of 0-100 ranks inside a sector group on Treynor ratio,
+  beta, P/E, 1-year and 3-year return against the sector, and return on equity (debt-to-equity if missing). The
+  screen shows every number with its rank and says which numbers are missing.
+- **Change weights and replace stocks.** Pick a stock and type a new weight (the others move in proportion so the
+  total stays 100%), or replace a stock from its sector's ranked list. Weights are re-checked after each change and the
+  explanation says which stocks you chose. A regular (SIP) amount is split by the weights.
+- **Markets page.** Top 10 stocks of each sector group by score and by return (1 or 3 years, period shown), and the
+  lists of the S&P 500 (large cap), the S&P SmallCap 600 (small cap) and the 11 sector indices. The lists come from
+  Wikipedia (CC BY-SA 4.0) and are saved in `reference_data/` with the source and date. The sector ETF holdings
+  option is written down in `future_work.md`.
+- **Per-stock news.** On demand, for the stocks in your mix: Finnhub company news (the free plan allows it), scored by
+  the AI 40 headlines at a time, saved per stock apart from the sector history. Shown next to the score, not inside it.
+- **Stronger warnings** on My portfolio and Markets: the back-test is in-sample, past outperformance does not predict,
+  and stock choices use past data and are not recommendations.
+- **Portfolio manager and files.** Files now list stocks and cash (and which of the three portfolios); old ETF
+  files still load. The planner, the AI facts and the explanations use the stock portfolio.
+- Fixes found while building: the ticker `CASH` (a real company in the S&P 600) is reserved for cash; a missing P/E
+  never shows as "None".
+- 50 new tests since v1.14 (116 in total), including a scan that no new text says buy, sell, recommend or should (only
+  denials such as "not recommendations" are allowed).
+
 ## v1.14 – 18 Dec 2026
 The "Your goal" step is simpler and only asks for a target where one makes sense.
 - **Five goals.** Building general savings, House or rent deposit, Further education, Retirement, Not sure yet.
