@@ -24,7 +24,7 @@ TOUR_STEPS = [
      "text": "These buttons take you to every part of the site. The highlighted one shows where you are."},
     {"title": "Build my profile", "target": [".st-key-nav_profile", ".st-key-home_card_profile"],
      "text": "Start here, from the top bar or the Home card (both open the same page): a few quick cards about "
-             "you, then 10 friendly questions. Each answer drops a coin in the piggy bank; fill it to unlock "
+             "you, then a few friendly questions (2 to 7, depending on your answers). Each answer drops a coin in the piggy bank; fill it to unlock "
              "your portfolio."},
     {"title": "My portfolio", "target": ".st-key-nav_portfolio",
      "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "

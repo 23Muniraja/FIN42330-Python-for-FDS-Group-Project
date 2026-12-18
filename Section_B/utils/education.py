@@ -442,7 +442,7 @@ def format_sources(keys: list[str]) -> str:
 # Photos are scenes only (no faces). Files are in assets/images/. The alt text describes the picture.
 HOME_CARDS = [
     {"key": "profile", "image": "card_profile.png", "page": "views/profile.py", "title": "Build my profile",
-     "text": "Ten questions, no jargon. Your answers stay in this browser.",
+     "text": "A few questions, no jargon. Your answers stay in this browser.",
      "alt": "An open blank notebook, a pencil and a cup of tea on a wooden table"},
     {"key": "mood", "image": "card_marketmood.png", "page": "views/sentiment.py", "title": "Market mood",
      "text": "How today's news headlines feel, with a five-day trend.",

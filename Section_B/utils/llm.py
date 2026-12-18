@@ -161,11 +161,11 @@ def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name
         "regular_plan": (f"€{sip['amount']:,.0f} {sip['frequency'].lower()}" if (sip := sip_settings(profile))["sip"]
                          else "none"),
         "key_answers": {
-            "needs the money in": answers.get("q1"),
-            "emergency savings cover": answers.get("q2"),
-            "reaction to a 20% drop": answers.get("q6"),
-            "investing experience": answers.get("q9"),
-            "return goal": answers.get("q10"),
+            "needs the money": result.get("horizon_text"),
+            "income and savings": answers.get("income_savings") if "income_savings" in result.get("path", []) else "not asked",
+            "reaction to a 20% drop": answers.get("loss"),
+            "investing experience": answers.get("experience") if "experience" in result.get("path", []) else "not asked",
+            "return goal": answers.get("return_goal") if "return_goal" in result.get("path", []) else "not asked",
         },
         "risk_level": f"{result['level']} of 5 ({level_name})",
         "capacity_score_1_to_5": result["capacity"],

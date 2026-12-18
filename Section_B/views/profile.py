@@ -1,20 +1,20 @@
 """
 Build my profile: step-by-step cards instead of one long form.
 
-Steps:  0 = About you,  1 = Your goal, target (some goals only), start amount and SIP,  2-11 = the 10 questions (one per card),
-        12 = piggy bank full -> unlock the portfolio.
-The piggy bank at the top gains a coin for every question answered.
+Steps:  0 = About you,  1 = Your goal, target (some goals only), start amount and SIP,  2 onwards = the risk questions (one per card; which ones and how many depends on the answers, see
+        utils/questionnaire.py), then the last card unlocks the portfolio.
+The piggy bank gains a coin for every question answered.
 """
 
 import streamlit as st
 
 from utils.config import RISK_LEVELS
-from utils.questionnaire import EXPLANATIONS, INTRO_TEXT, PART_TITLES, QUESTIONS, score_answers
+from utils.questionnaire import (EXPLANATIONS, INTRO_TEXT, PART_TITLES, answered_path, expected_total,
+                                 is_answered, score_answers)
 from utils.ui import disclaimer, goal_inputs, piggy_bank, read_goal_inputs, reset_editor_widgets
 
 ss = st.session_state
 PROFILE_STEPS = 2
-UNLOCK_STEP = PROFILE_STEPS + len(QUESTIONS)
 
 from utils.profile_options import GENDERS, OCCUPATIONS, merge_goal  # noqa: E402  (shared with "My profile")
 
@@ -71,9 +71,16 @@ st.title(":material/savings: Build my profile")
 if ss.step > 0 and not ss.profile:  # e.g. after "Clear my data"
     ss.step = 0
 
-coins = sum(ss.answers.get(q["id"]) is not None for q in QUESTIONS)
 saved = ss.profile or {}
+# The questions that apply to these answers (v2): each question can change which ones come next
+path, complete = answered_path(ss.profile, ss.answers) if ss.profile else ([], False)
+total = expected_total(ss.profile, ss.answers) if ss.profile else 0
+coins = sum(is_answered(q, ss.answers) for q in path)
 step = ss.step
+if step >= PROFILE_STEPS:        # an earlier answer may have changed the path: keep the step on a real card
+    last = PROFILE_STEPS + len(path)
+    step = min(step, last) if complete else min(step, last - 1)
+    ss.step = step
 
 # The two profile-setup cards are shown alone in the centre. From the first risk question on, the
 # page splits in two equal halves: questions on the left, the piggy bank centred on the right
@@ -84,11 +91,10 @@ else:
     middle, side = st.columns([1, 1], gap="large")
     with side:
         with st.container(key="piggy_side"):
-            piggy_bank(coins, ss.prev_coins)
-            answered_q = min(step - PROFILE_STEPS, len(QUESTIONS))
-            st.progress(answered_q / len(QUESTIONS),
-                        text=f"Question {min(answered_q + 1, len(QUESTIONS))} of {len(QUESTIONS)}"
-                        if step < UNLOCK_STEP else "All questions answered")
+            piggy_bank(coins, ss.prev_coins, total=max(total, 1))
+            on_card = step - PROFILE_STEPS
+            st.progress(min(on_card / max(total, 1), 1.0),
+                        text=f"Question {on_card + 1} of {total}" if on_card < len(path) else "All questions answered")
     ss.prev_coins = coins
 
 with middle:
@@ -115,24 +121,24 @@ with middle:
             goal_inputs("p_", saved)
             b1, b2 = st.columns(2)
             b1.button("← Back", on_click=go_to, args=(0,), width="stretch")
-            b2.button("Next: the 10 questions →", type="primary", on_click=save_goal, width="stretch")
+            b2.button("Next: the questions →", type="primary", on_click=save_goal, width="stretch")
 
-        # ---------------- Cards 3-12: one question each ----------------
-        elif step < UNLOCK_STEP:
-            q = QUESTIONS[step - PROFILE_STEPS]
+        # ---------------- One card per question on the path ----------------
+        elif step - PROFILE_STEPS < len(path):
+            q = path[step - PROFILE_STEPS]
             number = step - PROFILE_STEPS + 1
             info = EXPLANATIONS[q["id"]]
-            part = next(title for qid, title in reversed(list(PART_TITLES.items()))
-                        if int(qid[1:]) <= number)
             if number == 1:
                 st.info(INTRO_TEXT)
-            st.caption(f"{part} · Question {number} of {len(QUESTIONS)}")
+            st.caption(f"{PART_TITLES[q['part']]} · Question {number} of {total}")
             head, tip = st.columns([6, 1])
             head.markdown(f"### {q['text']}")
+            shown = {label for label, _ in q["options"]}
             with tip.popover(":material/info:", help="What do these options mean?"):
                 st.markdown(f"**Why we ask:** {info['why']}")
                 for option, meaning in info["options"].items():
-                    st.markdown(f"- **{option}**: {meaning}")
+                    if q["type"] == "slider" or option in shown:
+                        st.markdown(f"- **{option}**: {meaning}")
             if q.get("help") and q["type"] != "slider":
                 st.caption(q["help"])
 
@@ -144,33 +150,24 @@ with middle:
             else:
                 current = ss.answers.get(q["id"])
                 for i, (label, _) in enumerate(q["options"]):
-                    st.button((":material/check_circle:  " if label == current else "") + label, key=f"opt_{q['id']}_{i}",
-                              type="primary" if label == current else "secondary",
+                    st.button((":material/check_circle:  " if label == current else "") + label,
+                              key=f"opt_{q['id']}_{i}", type="primary" if label == current else "secondary",
                               on_click=choose, args=(q["id"], label), width="stretch")
             st.button("← Back", on_click=go_to, args=(step - 1,))
 
         # ---------------- Final card: unlock ----------------
         else:
-            missing = [q for q in QUESTIONS if ss.answers.get(q["id"]) is None]
-            if missing:
-                st.subheader("Almost there!")
-                st.write("A few questions still need an answer:")
-                for q in missing:
-                    idx = QUESTIONS.index(q)
-                    st.button(f"Answer question {idx + 1}: {q['text']}", key=f"jump_{q['id']}",
-                              on_click=go_to, args=(PROFILE_STEPS + idx,))
-            else:
-                st.subheader("Your piggy bank is full!")
-                st.write("Check your answers below, then unlock your example portfolio.")
-                if st.button(":material/lock_open:  Unlock my example portfolio", type="primary", width="stretch"):
-                    ss.result = score_answers(ss.answers)
-                    ss.portfolio_chat = []  # old chat no longer matches the new result
-                    st.switch_page("views/portfolio.py")
-                with st.expander("Review or change my answers"):
-                    for i, q in enumerate(QUESTIONS):
-                        c1, c2 = st.columns([5, 1])
-                        c1.markdown(f"**{i + 1}. {q['text']}**  \n{ss.answers[q['id']]}")
-                        c2.button("Edit", key=f"edit_{q['id']}", on_click=go_to, args=(PROFILE_STEPS + i,))
+            st.subheader("Your piggy bank is full!")
+            st.write("Check your answers below, then unlock your example portfolio.")
+            if st.button(":material/lock_open:  Unlock my example portfolio", type="primary", width="stretch"):
+                ss.result = score_answers(ss.answers, ss.profile)
+                ss.portfolio_chat = []  # old chat no longer matches the new result
+                st.switch_page("views/portfolio.py")
+            with st.expander("Review or change my answers"):
+                for i, q in enumerate(path):
+                    c1, c2 = st.columns([5, 1])
+                    c1.markdown(f"**{i + 1}. {q['text']}**  \n{ss.answers[q['id']]}")
+                    c2.button("Edit", key=f"edit_{q['id']}", on_click=go_to, args=(PROFILE_STEPS + i,))
             st.button("← Back", on_click=go_to, args=(step - 1,))
 
 if ss.result:

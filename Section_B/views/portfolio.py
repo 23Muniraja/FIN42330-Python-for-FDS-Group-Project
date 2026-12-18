@@ -26,7 +26,7 @@ st.title(":material/bar_chart: My example portfolio")
 
 result, profile = ss.result, ss.profile
 if not result or not profile or "goal" not in profile:
-    st.info("Fill your piggy bank first: build your profile and answer the 10 questions.")
+    st.info("Fill your piggy bank first: build your profile and answer the questions.")
     if st.button(":material/savings: Build my profile →", type="primary"):
         st.switch_page("views/profile.py")
     st.stop()

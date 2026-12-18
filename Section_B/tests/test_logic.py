@@ -14,7 +14,8 @@ from unittest import mock
 import numpy as np, pandas as pd, pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the app folder
 from utils.config import GROUPS, RISK_LEVELS, SECTORS, MIN_SECTOR_WEIGHT, MAX_SECTOR_WEIGHT, to_group_name
-from utils.questionnaire import QUESTIONS, score_answers
+from utils.questionnaire import (ALL_QUESTIONS, answered_path, expected_total, horizon_from_target_year, is_answered,
+                                 question_path, score_answers)
 from utils.portfolio import group_returns, monthly_returns, build_portfolio, backtest, performance_stats, estimate_inputs, optimise_weights
 from utils import llm, manager, news, projection
 from utils.explain import why_this_mix
@@ -23,10 +24,21 @@ PRICES = pd.read_csv(Path(__file__).resolve().parent.parent / "data" / "sector_p
 ETF_R = monthly_returns(PRICES)
 R = group_returns(ETF_R)            # the 9 sector groups the portfolio is built on
 
-def answers(pick):  # pick(question) -> answer
-    return {q["id"]: pick(q) for q in QUESTIONS}
-LOWEST = answers(lambda q: 1 if q["type"] == "slider" else q["options"][0][0])
-HIGHEST = answers(lambda q: 5 if q["type"] == "slider" else q["options"][-1][0])
+def fill(profile, pick):
+    """Answer the questions on the path one at a time, the way the page does, until the path is complete."""
+    a = {}
+    while True:
+        path, done = answered_path(profile, a, this_year=2026)
+        if done:
+            return a
+        q = path[-1]
+        a[q["id"]] = pick(q)
+LOW = lambda q: 1 if q["type"] == "slider" else q["options"][0][0]
+HIGH = lambda q: 5 if q["type"] == "slider" else q["options"][-1][0]
+LOWEST = fill(None, LOW)             # general-savings style goal: the horizon is asked
+HIGHEST = fill(None, HIGH)
+def target_profile(year):            # a goal with a target year: the horizon comes from the year, it is not asked
+    return {"goal": "Retirement", "target_amount": 10000.0, "target_year": year, "start_amount": 1000.0}
 
 # ---------------- Data collection ----------------
 def test_price_data_complete():
@@ -40,19 +52,104 @@ def test_groups_cover_every_etf_once():
     assert to_group_name("Materials") == "Industrials & Materials" and to_group_name("General") == "General"
     tech = R["TECH"]; assert abs(tech - ETF_R[["XLK", "XLC"]].mean(axis=1)).max() < 1e-12
 
-# ---------------- Questionnaire scoring ----------------
-def test_extremes():
-    assert score_answers(LOWEST)["level"] == 1 and score_answers(HIGHEST)["level"] == 5
-def test_horizon_cap():
-    a = dict(HIGHEST); a["q1"] = "1–3 years"
-    r = score_answers(a); assert r["level"] == 2 and any("soon" in x for x in r["reasons"])
-def test_lower_of_two_scores():
-    a = dict(HIGHEST); a.update({"q2": "I have no savings set aside", "q3": "I don't have a regular income right now",
-                                 "q4": "Almost all of it (75%+)", "q5": "Very likely"})
-    r = score_answers(a); assert r["willingness"] > r["capacity"] and r["level"] <= round(r["capacity"] + 0.5)
-def test_missing_answer_rejected():
-    a = dict(HIGHEST); a.pop("q4")
-    with pytest.raises(ValueError): score_answers(a)
+# ---------------- Questionnaire flow and scoring (v2) ----------------
+def ids(profile, a): return [q["id"] for q in question_path(profile, a, this_year=2026)]
+
+def test_extremes_give_levels_1_and_5():
+    assert score_answers(LOWEST, this_year=2026)["level"] == 1 and score_answers(HIGHEST, this_year=2026)["level"] == 5
+    for year in (2027, 2029, 2040):                                    # goals with a target year
+        assert score_answers(fill(target_profile(year), LOW), target_profile(year), 2026)["level"] == 1
+    assert score_answers(fill(target_profile(2040), HIGH), target_profile(2040), 2026)["level"] == 5
+
+def test_every_path_gives_a_level():
+    """Walk every combination of answers (the three long-path rating questions use only their lowest and highest)."""
+    def walk(profile, a):
+        path, done = answered_path(profile, a, this_year=2026)
+        if done:
+            r = score_answers(a, profile, 2026)
+            assert 1 <= r["level"] <= 5 and 1 <= r["capacity"] <= 5 and 1 <= r["willingness"] <= 5
+            return 1
+        q = path[-1]
+        if q["id"] in ("comfort", "portfolios", "return_goal"):
+            choices = [1, 5] if q["type"] == "slider" else [q["options"][0][0], q["options"][-1][0]]
+        else:
+            choices = [1, 3, 5] if q["type"] == "slider" else [lab for lab, _ in q["options"]]
+        return sum(walk(profile, {**a, q["id"]: c}) for c in choices)
+    counts = [walk(None, {})] + [walk(target_profile(y), {}) for y in (2027, 2028, 2030, 2040)]
+    assert all(c > 0 for c in counts) and counts[0] > counts[1]
+
+def test_branching_follows_the_brief():
+    g = None                                                              # horizon is asked
+    assert ids(g, {}) == ["horizon"]
+    short = {"horizon": "Within 1 year"}                                  # under 1 year: no experience question, short loss question
+    assert ids(g, short) == ["horizon", "loss"] and question_path(g, short)[-1]["variant"] == "short"
+    medium = {"horizon": "1–3 years"}                                     # 1-3 years: only the loss question (plain wording)
+    assert question_path(g, medium)[-1]["variant"] == "plain" and ids(g, medium) == ["horizon", "loss"]
+    long_ = {"horizon": "5–10 years"}                                     # 3+ years: experience comes next
+    assert ids(g, long_) == ["horizon", "experience"]
+    novice = {**long_, "experience": "None. I'm new to investing"}
+    assert question_path(g, novice)[-1]["variant"] == "plain"             # no experience: plain wording with examples
+    some = {**long_, "experience": "A little, for example an app or a fund"}
+    assert question_path(g, some)[-1]["variant"] == "detailed"            # some / experienced: detailed wording
+    calm = {**some, "loss": "Leave it as it is and keep to my plan"}      # not low tolerance: no income question
+    assert ids(g, calm) == ["horizon", "experience", "loss", "comfort"]
+    nervous = {**some, "loss": "Move everything to cash"}                 # low tolerance: income and savings is asked
+    assert ids(g, nervous) == ["horizon", "experience", "loss", "income_savings"]
+    low_short = {**short, "loss": "Take some of it out"}
+    assert ids(g, low_short) == ["horizon", "loss", "income_savings"]
+    assert "comfort" not in ids(g, {**medium, "loss": "Leave it and wait for prices to recover"})   # long path only
+
+def test_goal_with_a_target_year_does_not_ask_the_horizon():
+    assert ids(target_profile(2040), {})[0] == "experience" and ids(target_profile(2027), {})[0] == "loss"
+    assert ids({"goal": "Not sure yet"}, {})[0] == "horizon" and ids({"goal": "Building general savings"}, {})[0] == "horizon"
+    assert horizon_from_target_year(2027, 2026)[0] == "short" and horizon_from_target_year(2028, 2026)[0] == "medium"
+    assert horizon_from_target_year(2029, 2026)[0] == "medium" and horizon_from_target_year(2030, 2026)[0] == "long"
+
+def test_horizon_cap_applies():
+    a = fill(None, lambda q: "1–3 years" if q["id"] == "horizon" else HIGH(q))   # boldest answers, but only 1-3 years
+    r = score_answers(a, None, 2026)
+    assert r["level"] == 2 and r["horizon_cap"] == 2 and r["willingness"] == 5 and r["capacity"] == 2
+    assert any("comfortable with risk" in x for x in r["reasons"])                # the caution is explained
+    # a case where the cap itself lowers the level: 3-5 years, a strong income and savings answer
+    b = {"horizon": "3–5 years", "experience": "A little, for example an app or a fund",
+         "loss": "Move part of it to cash to lower the risk",
+         "income_savings": "My income is steady, and I have saved more than 6 months of living costs",
+         "comfort": 5, "portfolios": "D: best year +25%, worst year −32%",
+         "return_goal": "As much growth as possible, and big losses along the way are OK"}
+    r = score_answers(b, None, 2026)
+    assert r["uncapped_level"] == 4 and r["horizon_cap"] == 3 and r["level"] == 3 and any("soon" in x for x in r["reasons"])
+    p = target_profile(2027)                                                       # a target next year: cap 1 even with the boldest answers
+    r = score_answers(fill(p, HIGH), p, 2026); assert r["level"] == 1 and r["horizon_cap"] == 1
+
+def test_level_is_the_lower_of_capacity_and_willingness():
+    a = {"horizon": "More than 10 years", "experience": "A little, for example an app or a fund",
+         "loss": "Move everything to cash",
+         "income_savings": "My income is steady, and I have saved more than 6 months of living costs",
+         "comfort": 5, "portfolios": "D: best year +25%, worst year −32%",
+         "return_goal": "As much growth as possible, and big losses along the way are OK"}
+    r = score_answers(a, None, 2026)
+    assert r["capacity"] == 5 and r["willingness"] == 4 and r["level"] == 4          # willingness (1+5+5+5)/4 is the lower one
+    assert r["capacity"] > r["willingness"]
+
+def test_skipped_questions_do_not_count_and_stale_answers_are_ignored():
+    base = dict(HIGHEST)
+    r1 = score_answers(base, None, 2026)
+    extra = {**base, "income_savings": "I have no regular income and little or no savings set aside"}   # not asked on this path
+    assert score_answers(extra, None, 2026) == r1 and "income_savings" not in r1["path"]
+    short = {**base, "horizon": "Within 1 year"}                             # now short: experience/comfort/etc. are skipped
+    assert "experience" not in score_answers(fill(None, lambda q: short.get(q["id"]) if is_answered(q, short) else HIGH(q)), None, 2026)["path"]
+    stale = {**base, "experience": "None. I'm new to investing"}             # wording changed to plain: the old "detailed" answer no longer fits
+    path, done = answered_path(None, stale, this_year=2026)
+    assert not done and path[-1]["id"] == "loss" and path[-1]["variant"] == "plain"
+
+def test_missing_answer_rejected_and_piggy_total():
+    a = dict(HIGHEST); a.pop("comfort")
+    with pytest.raises(ValueError): score_answers(a, None, 2026)
+    with pytest.raises(ValueError): score_answers({}, None, 2026)
+    assert expected_total(None, {}, 2026) == 7                               # the longest path while nothing is known
+    assert expected_total(None, HIGHEST, 2026) == len(question_path(None, HIGHEST, this_year=2026)) == 6
+    assert expected_total(None, LOWEST, 2026) == 3                           # horizon, loss, income and savings
+    assert all(q["id"] for q in ALL_QUESTIONS)
 
 # ---------------- Portfolio processing ----------------
 @pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
@@ -609,16 +706,16 @@ def test_profile_card_questions_for_every_goal():
 def test_profile_card_saves_sip_and_rejects_low_target_only_where_a_target_exists():
     at = _profile_app_at_goal_step("Retirement")
     at.number_input(key="p_target").set_value(500); at.number_input(key="p_start").set_value(1000).run()
-    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    next(b for b in at.button if b.label.startswith("Next: the questions")).click().run()
     assert at.session_state.step == 1 and "bigger" in at.error[0].value                # blocked: target <= start
     at.number_input(key="p_target").set_value(8000); at.radio(key="p_freq").set_value("Annual")
     at.number_input(key="p_sipamt").set_value(1200).run()
-    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    next(b for b in at.button if b.label.startswith("Next: the questions")).click().run()
     p = at.session_state.profile
     assert at.session_state.step == 2 and p["sip_frequency"] == "Annual" and p["sip_amount"] == 1200.0 and p["target_amount"] == 8000.0
     at = _profile_app_at_goal_step("Not sure yet")
     at.number_input(key="p_start").set_value(5000).run()                               # high start, but no target: allowed
-    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    next(b for b in at.button if b.label.startswith("Next: the questions")).click().run()
     p = at.session_state.profile
     assert at.session_state.step == 2 and "target_amount" not in p and p["goal"] == "Not sure yet"
 
@@ -638,7 +735,7 @@ def test_planner_is_skipped_with_a_note_when_there_is_no_target():
 
 def test_my_profile_editor_shows_the_profile_after_the_profile_card_saves():
     at = _profile_app_at_goal_step("Retirement")                                   # editor was drawn earlier with another goal
-    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    next(b for b in at.button if b.label.startswith("Next: the questions")).click().run()
     assert at.session_state.profile["goal"] == "Retirement"
     assert at.selectbox(key=f"pe{at.session_state.profile_rev}_goal").value == "Retirement"                       # not the stale first value
     assert at.number_input(key=f"pe{at.session_state.profile_rev}_target").value == 10000
@@ -743,3 +840,45 @@ def test_fundamentals_and_prices_use_the_saved_copy_offline(tmp_path):
         sd.load_stock_prices(["ZZZ"], cache=pc, downloader=no_net, sleep=lambda s: None)       # nothing saved for this stock
     with pytest.raises(DataUnavailable):
         sd.load_stock_prices(["AAA"], cache=tmp_path / "none.csv", downloader=no_net, sleep=lambda s: None)
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M2: banned words and the dynamic flow on the page
+# ---------------------------------------------------------------------------------------------
+import re
+BANNED_WORDS = re.compile(r"\b(buy|buys|buying|sell|sells|selling|recommend\w*|should|guarantee\w*)\b", re.I)
+
+def banned_hits(texts):
+    """Every banned word found in the strings (educational framing: no buy, sell, recommend, should wording)."""
+    return [(t[:60], m.group(0)) for t in texts for m in BANNED_WORDS.finditer(t)]
+
+def test_banned_word_scan_finds_words_and_the_questions_are_clean():
+    assert banned_hits(["You should buy this", "We recommend it", "Sell now"])        # the scan itself works
+    assert not banned_hits(["Leave it and wait", "Keep to my plan"])
+    from utils.questionnaire import EXPLANATIONS, INTRO_TEXT
+    texts = [INTRO_TEXT]
+    for q in ALL_QUESTIONS:
+        texts += [q["text"], q.get("help", ""), *[label for label, _ in q["options"]]]
+    for e in EXPLANATIONS.values():
+        texts += [e["why"], *e["options"].keys(), *e["options"].values()]
+    for path_answers in (LOWEST, HIGHEST):
+        texts += score_answers(path_answers, None, 2026)["reasons"]
+    r = score_answers(fill(None, lambda q: "1–3 years" if q["id"] == "horizon" else HIGH(q)), None, 2026)
+    texts += r["reasons"]
+    assert banned_hits(texts) == []
+
+def test_profile_page_shows_only_the_questions_on_the_path():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=90).run()
+    at.switch_page("views/profile.py").run()
+    at.text_input(key="p_name").set_value("Sam"); next(b for b in at.button if b.label == "Next →").click().run()
+    next(b for b in at.button if b.label.startswith("Next: the questions")).click().run()          # a goal with no target: the horizon is asked
+    assert at.session_state.step == 2 and any(b.key == "opt_horizon_0" for b in at.button)
+    next(b for b in at.button if b.key == "opt_horizon_0").click().run()                            # "Within 1 year"
+    assert any(b.key and b.key.startswith("opt_loss_") for b in at.button) and not any((b.key or "").startswith("opt_experience") for b in at.button)
+    next(b for b in at.button if b.key == "opt_loss_0").click().run()                               # would take it all out: income and savings next
+    assert any((b.key or "").startswith("opt_income_savings_") for b in at.button)
+    next(b for b in at.button if b.key == "opt_income_savings_0").click().run()
+    assert any("Unlock my example portfolio" in b.label for b in at.button) and not at.exception
+    next(b for b in at.button if "Unlock my example portfolio" in b.label).click().run()
+    assert at.session_state.result["level"] == 1 and at.session_state.result["path"] == ["horizon", "loss", "income_savings"]
