@@ -24,6 +24,7 @@ pages = [
     st.Page("views/home.py", title="Home", icon=":material/home:", default=True),
     st.Page("views/profile.py", title="Build my profile", icon=":material/savings:"),
     st.Page("views/portfolio.py", title="My portfolio", icon=":material/bar_chart:"),
+    st.Page("views/markets.py", title="Markets", icon=":material/monitoring:"),
     st.Page("views/manager.py", title="Portfolio manager", icon=":material/tune:"),
     st.Page("views/sentiment.py", title="Market mood", icon=":material/newspaper:"),
     st.Page("views/learn.py", title="Learn & Ask AI", icon=":material/menu_book:"),

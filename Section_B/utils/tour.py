@@ -29,6 +29,9 @@ TOUR_STEPS = [
     {"title": "My portfolio", "target": ".st-key-nav_portfolio",
      "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "
              "long a target might take (for goals that have one), and a chat with the AI about it."},
+    {"title": "Markets", "target": ".st-key-nav_markets",
+     "text": "The top 10 stocks of each sector group by our score and by return, and the lists of companies in the "
+             "S&P 500, the S&P SmallCap 600 and the sector indices. Ranked screens of past data, not advice."},
     {"title": "Portfolio manager", "target": ".st-key-nav_manager",
      "text": "Download your example portfolio as a file, load it later and see how it has drifted, with "
              "examples of how to get back on track."},

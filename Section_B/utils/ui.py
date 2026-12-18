@@ -261,7 +261,7 @@ def top_nav(pages: list, current) -> None:
             with st.container(key="nav_me"):
                 profile_editor()  # My profile: view and edit from any page
         second = st.columns(widths, vertical_alignment="center")
-        for col, page in zip(second[1:4], pages[4:]):
+        for col, page in zip(second[1:5], pages[4:]):
             nav_button(col, page)
         with second[5]:
             with st.container(key="nav_theme"):

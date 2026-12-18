@@ -1075,7 +1075,8 @@ def test_no_buy_sell_recommend_or_should_wording_in_the_new_stock_text():
     port = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
     texts += list(explain.stock_reasons(port, FAKE["scored"])["Why"])
     base = Path(__file__).resolve().parent.parent
-    for f in ("views/portfolio.py", "utils/stockportfolio.py", "utils/stockscore.py", "utils/universe.py", "utils/stockdata.py", "utils/explain.py"):
+    for f in ("views/portfolio.py", "utils/stockportfolio.py", "utils/stockscore.py", "utils/universe.py", "utils/stockdata.py",
+              "utils/explain.py", "views/markets.py", "utils/markets.py"):
         texts += _strings_of(base / f)
     hits = banned_hits(texts)
     assert hits == [], hits
@@ -1141,3 +1142,74 @@ def test_changing_a_stock_weight_on_the_portfolio_page():
     assert any(b.key == "reset_risk" for b in at.button)                                         # a way back to the calculated weights
     next(b for b in at.button if b.key == "reset_risk").click().run()
     assert at.session_state["stock_edits"]["risk"] == {}
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M4: Markets page (top 10 per sector, constituent lists)
+# ---------------------------------------------------------------------------------------------
+from utils import markets as mk, universe as uni
+BIG = fake_bundle(per_group=12, seed=3)
+
+def test_top_10_by_score_is_sorted_and_has_10_rows():
+    for gid in GROUPS:
+        top = mk.top_by_score(BIG["scored"], gid)
+        assert len(top) == 10 and list(top["Rank"]) == list(range(1, 11))
+        assert top["Score"].is_monotonic_decreasing and set(BIG["scored"].loc[top["Ticker"], "group_id"]) == {gid}
+    first = mk.top_by_score(BIG["scored"], "HLTH").iloc[0]
+    assert first["Ticker"] == BIG["scored"][BIG["scored"]["group_id"] == "HLTH"]["score"].idxmax()
+    assert len(mk.top_by_score(FAKE["scored"], "HLTH")) == 7                      # fewer than 10 in the list: it shows what exists
+
+def test_top_10_by_return_is_sorted_and_the_period_is_shown():
+    prices = BIG["prices"]
+    for gid in ("TECH", "UTIL"):
+        for months in (12, 36):
+            top = mk.top_by_return(BIG["scored"], prices, gid, months)
+            assert len(top) == 10 and top["Return"].is_monotonic_decreasing
+            t = top.iloc[0]["Ticker"]
+            assert abs(top.iloc[0]["Return"] - (prices[t].iloc[-1] / prices[t].iloc[-1 - months] - 1)) < 1e-12
+    assert mk.period_label(prices, 12) == f"{prices.index[-13]:%b %Y} – {prices.index[-1]:%b %Y}"
+    assert mk.period_label(prices, 36).startswith(f"{prices.index[-37]:%b %Y}")
+    short = prices.tail(10)
+    assert mk.period_returns(short, 12).isna().all()                              # not enough months: no return is made up
+
+def test_constituent_lists_have_the_expected_size_and_a_dated_source():
+    companies, sources = uni.load_constituents()
+    sizes = companies.groupby("index").size().to_dict()
+    assert 500 <= sizes["S&P 500"] <= 510 and 595 <= sizes["S&P 600"] <= 610       # the S&P 500 and the S&P SmallCap 600
+    assert set(companies["index"]) == {"S&P 500", "S&P 600"}                        # no Russell 2000
+    for _, row in sources.iterrows():
+        assert row["companies"] == sizes[row["index"]] and row["licence"] == "CC BY-SA 4.0" and "wikipedia.org" in row["url"]
+        date.fromisoformat(row["retrieved"])                                       # a real date
+        assert row["retrieved"] in uni.source_note(sources) and "Wikipedia" in uni.source_note(sources)
+    assert companies.duplicated(["index", "ticker"]).sum() == 0 and companies["ticker"].is_unique       # no company twice, none in both lists
+    sc = mk.sector_counts(companies, "S&P 500")
+    assert len(sc) == 11 and sc["Companies"].sum() == sizes["S&P 500"]             # the 11 sector indices add up to the S&P 500
+    assert len(mk.constituent_table(companies, "S&P 500", "Utilities")) == int(sc.set_index("Sector").loc["Utilities", "Companies"])
+    groups = uni.group_universe(companies)
+    assert set(groups) == set(GROUPS) and all(len(v) >= 20 for v in groups.values())
+
+def test_wikipedia_table_is_parsed_and_a_changed_layout_is_reported():
+    rows = "".join(f"<tr><td>T{i}</td><td>Company {i}</td><td>{'Utilities' if i % 2 else 'Energy'}</td><td>Sub</td></tr>" for i in range(150))
+    html = f"<table><tr><th>Symbol</th><th>Security</th><th>GICS Sector</th><th>GICS Sub-Industry</th></tr>{rows}</table>"
+    df = uni.parse_wikipedia_list(html, "S&P 500")
+    assert len(df) == 150 and set(df["group_id"]) == {"UTIL", "ENRG"} and uni.yahoo_ticker("BRK.B") == "BRK-B"
+    with pytest.raises(ValueError): uni.parse_wikipedia_list("<table><tr><th>A</th></tr><tr><td>1</td></tr></table>", "S&P 500")
+
+def test_markets_page_shows_the_lists_with_source_licence_and_date():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    at.switch_page("views/markets.py").run()
+    assert not at.exception
+    page = " ".join(c.value for c in at.caption) + " ".join(m.value for m in at.markdown)
+    companies, sources = uni.load_constituents()
+    assert sources.iloc[0]["retrieved"] in page and "CC BY-SA 4.0" in page and "Wikipedia" in page
+    assert [t.label for t in at.tabs][-3:] == ["S&P 500 (large cap)", "S&P SmallCap 600 (small cap)", "Sector indices"]
+    assert [t.label for t in at.tabs][:2] == ["By stock score", "By return"]
+
+def test_a_missing_number_on_the_markets_screen_reads_not_available():
+    top = mk.top_by_score(BIG["scored"], "TECH")
+    top.loc[0, "P/E"] = np.nan; top.loc[1, "Treynor ratio"] = np.nan
+    shown = mk.screen_text(top)
+    assert shown.loc[0, "P/E"] == "not available" and shown.loc[1, "Treynor ratio"] == "not available"
+    assert shown.loc[2, "P/E"] != "not available" and shown.loc[2, "Score"] == f"{top.loc[2, 'Score']:.0f}"
+    assert "None" not in shown.astype(str).to_numpy()
