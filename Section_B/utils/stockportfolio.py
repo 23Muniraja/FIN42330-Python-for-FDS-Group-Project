@@ -148,6 +148,26 @@ def backtest_value(port_ret: pd.Series, start_value: float = 1000.0) -> pd.Serie
     return pd.concat([first, value])
 
 
+BACKTEST_HORIZONS = {"1 year": 12, "3 years": 36, "5 years": 60, "10 years": 120}   # button label -> months looked back
+
+
+def lookback(port_ret: pd.Series, months: int, market: pd.Series | None = None, rf: pd.Series | None = None) -> dict:
+    """
+    How the portfolio behaved over the LAST `months` months of the back-test (past data, not a forecast).
+    If less history is saved than asked for, all of it is used and "short" is True (so the page can say so).
+    Returns the value of 1,000 over the window, the summary numbers (with "Total return" added) and, when the market
+    and risk-free series are given, the Sharpe and Treynor ratios and beta over the same months.
+    """
+    from utils.portfolio import performance_stats, ratio_stats
+    window = port_ret.dropna().tail(months)
+    value = backtest_value(window)
+    stats = performance_stats(value)
+    stats["Total return"] = float(value.iloc[-1] / value.iloc[0] - 1)
+    ratios = ratio_stats(window, market, rf) if market is not None and rf is not None else {}
+    return {"months": len(window), "short": len(port_ret.dropna()) < months, "value": value, "stats": stats,
+            "ratios": ratios, "first": window.index[0], "last": window.index[-1]}
+
+
 def style_totals(portfolio: pd.DataFrame) -> dict[str, float]:
     return portfolio.groupby("Style")["Weight"].sum().to_dict()
 

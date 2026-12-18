@@ -22,7 +22,7 @@ ss = st.session_state
 st.title(":material/tune: Portfolio manager")
 st.markdown("Load a portfolio file you downloaded from **My portfolio** to see how it has changed since you "
             "saved it, and what keeping it on track (rebalancing) would involve. Your file stays with you: "
-            "DAMM Hub doesn't store it. The file lists the **example stocks** (and cash) of the portfolio you chose: they "
+            "Pennywise doesn't store it. The file lists the **example stocks** (and cash) of the portfolio you chose: they "
             "are examples worked out from past data, not advice. Files from earlier versions, with sector ETFs, still work.")
 
 # ----------------------------------------------------------------------------
@@ -30,7 +30,7 @@ st.markdown("Load a portfolio file you downloaded from **My portfolio** to see h
 # ----------------------------------------------------------------------------
 up_col, demo_col = st.columns([3, 2])
 with up_col:
-    uploaded = st.file_uploader("Upload your DAMM Hub portfolio file (.json or .csv)", type=["json", "csv"])
+    uploaded = st.file_uploader("Upload your Pennywise portfolio file (.json or .csv)", type=["json", "csv"])
     # Read a file only when a NEW one is uploaded; otherwise every click would reload it and undo a demo
     if uploaded is not None and ss.get("upload_id") != uploaded.file_id:
         ss.upload_id = uploaded.file_id
@@ -184,9 +184,9 @@ st.caption("Your file's targets and units, unchanged, plus today's date in the f
            "again later.")
 stamp = date.today().isoformat()
 c1, c2, _ = st.columns([1, 1, 2])
-c1.download_button(":material/download: JSON", record_to_json(record), file_name=f"damm_hub_portfolio_{stamp}.json",
+c1.download_button(":material/download: JSON", record_to_json(record), file_name=f"pennywise_portfolio_{stamp}.json",
                    mime="application/json", width="stretch")
-c2.download_button(":material/download: CSV", record_to_csv(record), file_name=f"damm_hub_portfolio_{stamp}.csv",
+c2.download_button(":material/download: CSV", record_to_csv(record), file_name=f"pennywise_portfolio_{stamp}.csv",
                    mime="text/csv", width="stretch")
 
 disclaimer()

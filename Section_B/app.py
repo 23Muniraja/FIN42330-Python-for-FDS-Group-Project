@@ -1,5 +1,5 @@
 """
-DAMM Hub – Investing and Learning. An AI-powered educational investing website.
+Pennywise – Investing and Learning. An AI-powered educational investing website.
 
 Start it with:   streamlit run app.py
 
@@ -14,7 +14,8 @@ from utils.config import APP_NAME, get_finnhub_key
 from utils.tour import init_tour_state, maybe_show_tour
 from utils.ui import init_state, inject_css, sidebar, site_script, top_nav
 
-st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon=":material/explore:", layout="wide")
+st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon=":material/explore:", layout="wide",
+                   initial_sidebar_state="collapsed")
 init_state()
 init_tour_state()
 inject_css()
@@ -26,16 +27,17 @@ pages = [
     st.Page("views/portfolio.py", title="My portfolio", icon=":material/bar_chart:"),
     st.Page("views/markets.py", title="Markets", icon=":material/monitoring:"),
     st.Page("views/manager.py", title="Portfolio manager", icon=":material/tune:"),
-    st.Page("views/sentiment.py", title="Market mood", icon=":material/newspaper:"),
+    st.Page("views/sentiment.py", title="Market Sentiment", icon=":material/newspaper:"),
     st.Page("views/learn.py", title="Learn & Ask AI", icon=":material/menu_book:"),
     st.Page("views/reviews.py", title="Reviews & updates", icon=":material/star:"),
+    st.Page("views/about.py", title="About us", icon=":material/groups:"),
 ]
 
 # Streamlit's own menu is hidden; top_nav draws a two-row bar so every section is always visible
 current = st.navigation(pages, position="hidden")
 top_nav(pages, current)
 sidebar()
-if not st.session_state.get("preload_started"):   # first load of this visit: fetch Market mood data in the background
+if not st.session_state.get("preload_started"):   # first load of this visit: fetch Market Sentiment data in the background
     st.session_state.preload_started = True
     preload.warm(get_finnhub_key())
 maybe_show_tour(current)  # guided tour (spotlight): first visit to Home, or the sidebar button

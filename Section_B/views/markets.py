@@ -1,11 +1,11 @@
 """
-Markets (v2): the top 10 stocks of each sector group, by score and by return, and the lists of companies in the
+Markets (v2): the top performing stocks of each sector group, by score and by return, and the lists of companies in the
 S&P 500, the S&P SmallCap 600 and the sector indices. Everything here is a ranked screen of past data, not advice.
 """
 
 import streamlit as st
 
-from utils.config import GROUPS, STOCK_WARNINGS
+from utils.config import GROUPS, SAMPLE_PER_GROUP, SAMPLE_SIZE, STOCK_WARNINGS
 from utils.markets import (RETURN_PERIODS, constituent_table, period_label, screen_text, sector_counts, top_by_return,
                            top_by_score)
 from utils.stockscore import METRIC_LABELS
@@ -18,27 +18,29 @@ st.markdown("Which stocks of each sector group did best on past data, and who is
             "they are not advice.")
 
 # ----------------------------------------------------------------------------
-# a) Top 10 per sector group
+# a) Top performing stocks by sector
 # ----------------------------------------------------------------------------
-st.header(":material/leaderboard: Top 10 in each sector group")
+st.header(":material/leaderboard: Top performing stocks by sector")
 try:
     bundle = cached_stock_bundle()
 except Exception as err:
     bundle = None
-    st.warning(f"Stock data isn't available right now ({err}), so the top 10 lists can't be shown. "
+    st.warning(f"Stock data isn't available right now ({err}), so the top lists can't be shown. "
                "The lists of companies below still work.", icon=":material/cloud_off:")
 
 st.warning("\n".join(f"- {w}" for w in STOCK_WARNINGS), icon=":material/warning:")
 if bundle:
     names = {gid: g["sector"] for gid, g in GROUPS.items()}
-    group_id = st.selectbox("Sector group", list(names), format_func=names.get, key="markets_group")
+    group_id = st.selectbox("Sector", list(names), format_func=names.get, key="markets_group")
     scored, prices = bundle["scored"], bundle["prices"]
     by_score, by_return = st.tabs(["By stock score", "By return"])
     with by_score:
         table = top_by_score(scored, group_id)
-        st.caption(f"The 10 best-scoring S&P 500 stocks in {names[group_id]}. The score (0-100) is the average rank "
-                   "in this sector group on " + ", ".join(METRIC_LABELS.values()) +
-                   f". Prices up to {prices.index[-1]:%b %Y}. A number that is missing is skipped and named in the last column.")
+        st.caption(f"The best-scoring stocks in {names[group_id]}, from the sample of {SAMPLE_SIZE} S&P 500 stocks "
+                   f"({SAMPLE_PER_GROUP} per sector group). The score (0-100) is the average rank in this sector group on "
+                   + ", ".join(METRIC_LABELS.values()) +
+                   f". Prices up to {prices.index[-1]:%b %Y}. A number that is missing is skipped in the score and "
+                   "shown as \"not available\".")
         st.dataframe(screen_text(table), hide_index=True, width="stretch", column_config={
             "Score": st.column_config.TextColumn("Score (0-100)"),
             "Treynor ratio": st.column_config.TextColumn(help="Extra return over SOFR per unit of beta, last 60 months."),
@@ -49,9 +51,9 @@ if bundle:
         months = RETURN_PERIODS[label]
         table = top_by_return(scored, prices, group_id, months)
         st.caption(f"Total return over the period **{period_label(prices, months)}** (month-end prices, dividends "
-                   f"included), for S&P 500 stocks in {names[group_id]}. Past returns do not predict future returns.")
+                   f"included), for the sample stocks in {names[group_id]}. Past returns do not predict future returns.")
         st.dataframe(table, hide_index=True, width="stretch", column_config={
-            "Return": st.column_config.NumberColumn(f"Return, {label}", format="percent"),
+            "Return": st.column_config.NumberColumn("Return", format="percent"),
             "Score": st.column_config.NumberColumn("Score (0-100)", format="%.0f")})
     st.caption("Stocks that did well in the past do not necessarily do well in the future. Scores and returns use past "
                "data and are not recommendations.")

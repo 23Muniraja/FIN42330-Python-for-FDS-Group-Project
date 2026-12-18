@@ -1,7 +1,8 @@
 """
-Markets page (v2 M4): top 10 stocks per sector group and the constituent lists. Plain Python, no Streamlit.
+Markets page (v2 M4): the top performing stocks of each sector group and the constituent lists. Plain Python, no Streamlit.
 
-The top 10 lists come from the S&P 500 stocks that have a stock score (utils/stockscore.py). They are RANKED
+The top lists come from the stocks that have a stock score (utils/stockscore.py): the 18-stock sample, 2 for each
+sector group (config.SAMPLE_STOCKS), so a list has at most 2 rows (TOP_N is the most a list could ever show). They are RANKED
 SCREENS of past numbers, not advice. The lists of companies (S&P 500, S&P SmallCap 600 and the sector indices) are
 the saved Wikipedia lists described in utils/universe.py.
 """
@@ -37,8 +38,7 @@ def top_by_score(scored: pd.DataFrame, group_id: str, n: int = TOP_N) -> pd.Data
                         "Score": top["score"].to_numpy(), "Treynor ratio": top["treynor"].to_numpy(),
                         "Beta": top["beta"].to_numpy(), "P/E": top["pe"].to_numpy(),
                         "1-year return vs sector": top["return_1y"].to_numpy(),
-                        "3-year return vs sector": top["return_3y"].to_numpy(),
-                        "Not available (left out of the score)": top["missing"].to_numpy()})
+                        "3-year return vs sector": top["return_3y"].to_numpy()})
     return out.reset_index(drop=True)
 
 
@@ -72,8 +72,8 @@ def constituent_table(companies: pd.DataFrame, index_name: str, gics_sector: str
         part = part[part["gics_sector"] == gics_sector]
     out = part.rename(columns={"ticker": "Ticker", "name": "Company", "gics_sector": "Sector",
                                "gics_sub_industry": "Sub-industry"}).copy()
-    out["DAMM Hub group"] = out["group_id"].map(lambda g: GROUPS[g]["sector"] if g in GROUPS else g)
-    return out[["Ticker", "Company", "Sector", "Sub-industry", "DAMM Hub group"]].sort_values("Ticker").reset_index(drop=True)
+    out["Pennywise group"] = out["group_id"].map(lambda g: GROUPS[g]["sector"] if g in GROUPS else g)
+    return out[["Ticker", "Company", "Sector", "Sub-industry", "Pennywise group"]].sort_values("Ticker").reset_index(drop=True)
 
 
 def sector_counts(companies: pd.DataFrame, index_name: str) -> pd.DataFrame:

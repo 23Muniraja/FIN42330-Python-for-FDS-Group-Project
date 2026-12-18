@@ -75,6 +75,24 @@ def photo_card_css(card_prefix: str, link_prefix: str) -> str:
 """
 
 
+def metric_box_css(key: str) -> str:
+    """CSS that turns the st.metric tiles inside the container with this key into a highlighted box: a soft blue panel
+    holding white tiles with an action-blue edge (light and dark mode). Colour is decoration only; every tile has a label."""
+    return f"""
+.st-key-{key} {{
+    background: {ld('brand_tint')}; border: 0.5px solid {ld('card_border')}; border-radius: 16px; padding: 22px 22px 14px;
+}}
+.st-key-{key} [data-testid="stMetric"] {{
+    background: light-dark(#ffffff, #18272b); border: 0.5px solid {ld('card_border')}; border-left: 5px solid {ld('action')};
+    border-radius: 12px; padding: 16px 18px 14px; height: 100%; min-height: 118px;
+}}
+.st-key-{key} [data-testid="stMetricLabel"] {{ color: {ld('muted')}; font-size: 14px; font-weight: 500; }}
+.st-key-{key} [data-testid="stMetricValue"] {{ color: {ld('ink')}; font-size: 30px; font-weight: 600; line-height: 1.2; }}
+.st-key-{key} [data-testid="stMetricDelta"] {{ color: {ld('muted')}; font-size: 13px; }}
+.st-key-{key} [data-testid="stHorizontalBlock"] {{ margin-bottom: 8px; }}
+"""
+
+
 def photo_card_html(image: str, alt: str, title: str, text: str, note: str = "", height: int = 190,
                     lines: tuple[int, int, int] = (0, 0, 0)) -> str:
     """The picture and words of one photo card. If the photo is missing, a flat block with the title shows.
@@ -121,11 +139,11 @@ def inject_css():
 .st-key-topnav hr {{ margin: .3rem 0; }}
 
 /* Theme switch in the top bar (v1.6) */
-#damm-theme-btn {{
+#pennywise-theme-btn {{
   width: 100%; min-height: 42px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 600;
   background: transparent; color: {ld('brand_dark')}; border: 1px solid {ld('axis')};
 }}
-#damm-theme-btn:hover {{ border-color: {ld('brand')}; color: {ld('brand')}; }}
+#pennywise-theme-btn:hover {{ border-color: {ld('brand')}; color: {ld('brand')}; }}
 .st-key-theme_sync {{ display: none; }}  /* hidden button the script clicks to redraw charts after a switch */
 
 /* Build my profile: the piggy bank sits centred in the right half and stays in view (v1.6) */
@@ -133,32 +151,32 @@ def inject_css():
 .st-key-piggy_side {{ position: sticky; top: 22vh; }}
 
 /* Floating "scroll down" button (v1.5) */
-#damm-scroll-btn {{
+#pennywise-scroll-btn {{
   position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: 52px; height: 52px;
   border-radius: 50%; border: none; background: {ld('brand')}; color: {ld('on_brand')}; font-size: 24px;
   cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: opacity .25s, transform .25s;
 }}
-#damm-scroll-btn:hover {{ filter: brightness(1.1); }}
-#damm-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
+#pennywise-scroll-btn:hover {{ filter: brightness(1.1); }}
+#pennywise-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
 
 /* Guided tour (v1.6): spotlight around the section being explained, with a speech bubble */
-#damm-tour-dim {{ position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10001;
+#pennywise-tour-dim {{ position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10001;
   background: rgba(0,0,0,.55); pointer-events: none; }}          /* dims the page; holes are cut with clip-path */
-.damm-tour-ring {{ position: fixed; z-index: 10001; border-radius: 14px; pointer-events: none;
+.pennywise-tour-ring {{ position: fixed; z-index: 10001; border-radius: 14px; pointer-events: none;
   box-shadow: 0 0 0 4px {ld('brand')}; transition: all .3s ease; }}
-#damm-tour-tip {{
+#pennywise-tour-tip {{
   position: fixed; z-index: 10002; width: min(360px, 90vw); padding: 18px 20px 14px; border-radius: 16px;
   background: {surface}; color: {ld('text')}; box-shadow: 0 12px 40px rgba(0,0,0,.35); font-family: inherit;
   transition: top .3s ease, left .3s ease;
 }}
-#damm-tour-tip .count {{ font-size: 12px; color: {ld('text_secondary')}; margin-bottom: 4px; }}
-#damm-tour-tip h4 {{ margin: 0 0 6px; font-size: 18px; color: {ld('brand_dark')}; }}
-#damm-tour-tip p {{ margin: 0 0 14px; font-size: 15px; line-height: 1.45; }}
-#damm-tour-tip .row {{ display: flex; gap: 8px; justify-content: space-between; align-items: center; }}
-#damm-tour-tip button {{ font: inherit; font-size: 14px; border-radius: 10px; padding: 7px 14px; cursor: pointer;
+#pennywise-tour-tip .count {{ font-size: 12px; color: {ld('text_secondary')}; margin-bottom: 4px; }}
+#pennywise-tour-tip h4 {{ margin: 0 0 6px; font-size: 18px; color: {ld('brand_dark')}; }}
+#pennywise-tour-tip p {{ margin: 0 0 14px; font-size: 15px; line-height: 1.45; }}
+#pennywise-tour-tip .row {{ display: flex; gap: 8px; justify-content: space-between; align-items: center; }}
+#pennywise-tour-tip button {{ font: inherit; font-size: 14px; border-radius: 10px; padding: 7px 14px; cursor: pointer;
   border: 1px solid {ld('axis')}; background: transparent; color: {ld('text')}; }}
-#damm-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {ld('on_brand')}; font-weight: 700; }}
-#damm-tour-tip button:disabled {{ opacity: .4; cursor: default; }}
+#pennywise-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {ld('on_brand')}; font-weight: 700; }}
+#pennywise-tour-tip button:disabled {{ opacity: .4; cursor: default; }}
 
 /* Visible keyboard focus: 3px action-blue ring (3:1 against the page) */
 button:focus-visible, [role="button"]:focus-visible, a:focus-visible {{ outline: 3px solid {ld('brand')}; outline-offset: 2px; }}
@@ -171,14 +189,14 @@ h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
 
 /* Profile wizard cards: slide in each time the step changes.
    Two identical animations with different names, so the browser replays it every step. */
-@keyframes dammSlideA {{ from {{ opacity: 0; transform: translateX(40px); }}
+@keyframes pennywiseSlideA {{ from {{ opacity: 0; transform: translateX(40px); }}
                          to   {{ opacity: 1; transform: none; }} }}
-@keyframes dammSlideB {{ from {{ opacity: 0; transform: translateX(40px); }}
+@keyframes pennywiseSlideB {{ from {{ opacity: 0; transform: translateX(40px); }}
                          to   {{ opacity: 1; transform: none; }} }}
-[class*="st-key-card_0_"] {{ animation: dammSlideA .45s ease-out; }}
-[class*="st-key-card_1_"] {{ animation: dammSlideB .45s ease-out; }}
+[class*="st-key-card_0_"] {{ animation: pennywiseSlideA .45s ease-out; }}
+[class*="st-key-card_1_"] {{ animation: pennywiseSlideB .45s ease-out; }}
 [class*="st-key-card_"] {{ border-radius: 12px; padding: 8px 6px; box-shadow: 0 6px 18px rgba(20,33,61,.1); }}
-@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"], .damm-tour-ring, #damm-tour-tip {{ animation: none; transition: none; }} }}
+@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"], .pennywise-tour-ring, #pennywise-tour-tip {{ animation: none; transition: none; }} }}
 
 /* Answer options inside the question cards look like tappable cards */
 [class*="st-key-opt_"] button {{ justify-content: flex-start; text-align: left; min-height: 52px;
@@ -253,19 +271,20 @@ def top_nav(pages: list, current) -> None:
             st.switch_page(page)
 
     with st.container(key="topnav"):
-        widths = [1.5, 0.9, 1.15, 1.05, 1.25, 1.15]
-        first = st.columns(widths, vertical_alignment="center")
+        # Row 1: logo, five pages, My profile. Row 2: the other pages (About us last) and the theme button, which
+        # sits under My profile (the widths of each row add up to the same, so the last column lines up).
+        first = st.columns([1.3, 0.95, 1.2, 1.1, 0.95, 1.4, 1.35], vertical_alignment="center")
         logo = "logo_dark.svg" if st.context.theme.type == "dark" else "logo.svg"  # matching colours per theme
         first[0].image(str(BASE_DIR / "assets" / logo), width=210)
-        for col, page in zip(first[1:5], pages[:4]):
+        for col, page in zip(first[1:6], pages[:5]):
             nav_button(col, page)
-        with first[5]:
+        with first[6]:
             with st.container(key="nav_me"):
                 profile_editor()  # My profile: view and edit from any page
-        second = st.columns(widths, vertical_alignment="center")
-        for col, page in zip(second[1:5], pages[4:]):
+        second = st.columns([1.2, 1.45, 1.2, 1.45, 1.3, 0.15, 1.2], vertical_alignment="center")
+        for col, page in zip(second[1:5], pages[5:]):
             nav_button(col, page)
-        with second[5]:
+        with second[6]:
             with st.container(key="nav_theme"):
                 theme_controls()
     st.divider()
@@ -290,8 +309,8 @@ def site_script():
     st.html("""
 <script>
 (function () {
-  if (window.__dammSite) return;
-  window.__dammSite = true;
+  if (window.__pennywiseSite) return;
+  window.__pennywiseSite = true;
   const doc = window.document;
   const app = () => doc.querySelector('.stApp');
   const isDark = () => app() && getComputedStyle(app()).colorScheme === 'dark';
@@ -303,7 +322,7 @@ def site_script():
 
   // 1. scroll button
   const btn = doc.createElement('button');
-  btn.id = 'damm-scroll-btn'; btn.className = 'hidden'; btn.type = 'button';
+  btn.id = 'pennywise-scroll-btn'; btn.className = 'hidden'; btn.type = 'button';
   btn.setAttribute('aria-label', 'Scroll to the bottom of the page'); btn.title = 'Scroll down';
   btn.textContent = '↓';
   btn.addEventListener('click', () => { const s = scroller(); s.scrollTo({top: s.scrollHeight, behavior: 'smooth'}); });
@@ -312,11 +331,11 @@ def site_script():
   // 2 + 3. theme button and redraw after a switch
   let lastScheme = null;
   function themeLabel() {
-    const t = doc.getElementById('damm-theme-btn');
+    const t = doc.getElementById('pennywise-theme-btn');
     if (t) t.textContent = isDark() ? 'Light mode' : 'Dark mode';
   }
   doc.addEventListener('click', (e) => {
-    if (!e.target.closest('#damm-theme-btn')) return;
+    if (!e.target.closest('#pennywise-theme-btn')) return;
     const want = isDark() ? 'light_mode' : 'dark_mode';      // icon names in Streamlit's menu
     const menuBtn = doc.querySelector('[data-testid="stMainMenu"] button');
     if (!menuBtn) return;
@@ -379,7 +398,7 @@ def site_script():
       return {x: r.left - pad, y: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad}; });
     tour.rings.forEach(r => r.remove()); tour.rings = [];
     holes.forEach(h => {
-      const ring = doc.createElement('div'); ring.className = 'damm-tour-ring';
+      const ring = doc.createElement('div'); ring.className = 'pennywise-tour-ring';
       Object.assign(ring.style, {left: h.x + 'px', top: h.y + 'px', width: h.w + 'px', height: h.h + 'px'});
       doc.body.insertBefore(ring, tour.tip); tour.rings.push(ring);
     });
@@ -401,8 +420,8 @@ def site_script():
   function start(steps) {
     endTour();
     tour.steps = steps; tour.i = 0;
-    tour.dim = doc.createElement('div'); tour.dim.id = 'damm-tour-dim';
-    tour.tip = doc.createElement('div'); tour.tip.id = 'damm-tour-tip';
+    tour.dim = doc.createElement('div'); tour.dim.id = 'pennywise-tour-dim';
+    tour.tip = doc.createElement('div'); tour.tip.id = 'pennywise-tour-tip';
     tour.tip.setAttribute('role', 'dialog'); tour.tip.setAttribute('aria-label', 'Guided tour');
     tour.tip.innerHTML = '\\x3cdiv class="count">\\x3c/div>\\x3ch4>\\x3c/h4>\\x3cp>\\x3c/p>\\x3cdiv class="row">' +
       '\\x3cbutton data-a="skip" type="button">Skip tour\\x3c/button>\\x3cspan style="display:flex;gap:8px">' +
@@ -425,7 +444,7 @@ def site_script():
     place();
   }
   window.addEventListener('resize', () => tour.tip && place());
-  window.dammTour = {start: start, end: endTour};
+  window.pennywiseTour = {start: start, end: endTour};
 })();
 </script>
 """, unsafe_allow_javascript=True)
@@ -433,7 +452,7 @@ def site_script():
 
 def theme_controls():
     """The visible light/dark button (its click is handled by site_script) and the hidden redraw button."""
-    st.html('<button id="damm-theme-btn" type="button" aria-label="Switch between light and dark mode">'
+    st.html('<button id="pennywise-theme-btn" type="button" aria-label="Switch between light and dark mode">'
             'Dark mode</button>')
     st.button("sync theme", key="theme_sync")  # hidden by CSS; clicked by the script after a switch
 
@@ -588,7 +607,7 @@ def sidebar():
             st.caption("You're exploring as a guest.")
 
         st.button(":material/explore: Take the tour", width="stretch", on_click=restart_tour,
-                  help="A 30-second walk through every part of DAMM Hub.")
+                  help="A 30-second walk through every part of Pennywise.")
         st.caption(":material/lock: Your details stay in this browser tab only and are deleted when you close it.")
         if st.button("Clear my data", width="stretch"):
             clear_my_data()

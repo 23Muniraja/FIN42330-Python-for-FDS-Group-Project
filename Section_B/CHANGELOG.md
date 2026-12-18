@@ -1,4 +1,32 @@
-# DAMM Hub – changelog
+# Pennywise – changelog
+
+## v2.1 – 18 Dec 2026
+- **18-stock sample.** The stock screens and the example portfolios now use a fixed sample of 18 S&P 500 stocks
+  (2 for each of the 9 sector groups, listed in `SAMPLE_STOCKS` in `utils/config.py`) instead of all the S&P 500
+  companies. Only these 18 are downloaded, scored and ranked, so the first load is much quicker. The lists on the
+  Markets page ("Who is in each index") still show every company.
+- **How this mix behaved in the past.** Buttons for 1, 3, 5 or 10 years (1 year is the default). The chart and every
+  number follow the choice: total return (and what €1,000 became), average yearly return, volatility, worst month,
+  biggest fall, Sharpe, Treynor and beta. The numbers sit in a highlighted box. Only about 8 years of prices are
+  saved (from Jul 2018), so "10 years" shows everything saved and says so. The chart's money axis now starts near the
+  data and the dates read "Dec 2025".
+- **Markets.** "Top 10 in each sector group" is now "Top performing stocks by sector"; the dropdown is "Sector"; the
+  by-return column is just "Return"; the "Not available (left out of the score)" column is gone (a missing number
+  still reads "not available" in its own cell).
+- **Market mood is now Market Sentiment**, everywhere ("mood" is now "sentiment"). The page starts with "What's the
+  sentiment in the market today?" followed by "Today's move by sector" (the ticker column is "ETF ticker"). The
+  intro text and the "Market: United States" note are removed. Functions and files were renamed with it
+  (`daily_sentiment`, `alt_sentiment_trend`, `card_marketsentiment.png`, widget key `home_card_sentiment`).
+- **About us page** (new, last in the top bar): the four creators in photo-card style with a link to each LinkedIn
+  profile, what Pennywise is, what every page does, and how the site keeps things honest. The guided tour has a step for it.
+- **The sidebar starts closed.** It is still there (arrow at the top left) for "Take the tour", "Clear my data" and
+  the key status. "Take the tour" is also on the About page.
+- The top bar now holds nine pages: five in the first row, four in the second.
+- **The site is now called Pennywise.** The name changed in the page title, both logos (the word's width in the SVG is
+  kept), the About page, the AI prompt, the portfolio file names (`pennywise_portfolio...`), the code names that carried
+  it (`pennywise-tour-tip`, `pennywiseTour`, `__pennywiseSite` and the other page ids), the web User-Agent, both
+  READMEs, the design and decision records, and the project skill folder. Portfolio files saved earlier still load.
+- 10 new tests (126 in total), one of them checking that the earlier site name is gone from the code and docs.
 
 ## v2.0 – 18 Dec 2026
 Version 2 builds example portfolios from individual stocks, not only sector ETFs. It is one release with
@@ -240,7 +268,7 @@ timing and position, review saved as a file, no JavaScript errors), and light/da
   answers. Saving resets every widget holding an old copy, so no stale values show anywhere. The
   target planner's three inputs now also update the profile.
 - Comparison chart: fixed overlapping labels. Streamlit's own chart theme squashed the rows into one;
-  all charts now use DAMM Hub's styling only (`theme=None`).
+  all charts now use Pennywise's styling only (`theme=None`).
 - Past back-test chart: the final value is written at the end of the line.
 - "Why this mix?": ⓘ help on the reasons column (double-click a cell to read it) and a
   "Read every reason in full" section.
@@ -260,7 +288,7 @@ timing and position, review saved as a file, no JavaScript errors), and light/da
 - Level 5 (Adventurous): risk aversion λ lowered from 2 to 1 (`RISK_LEVELS` in `utils/config.py`).
   With real data its whole portfolio is now about 73% cyclical (was 53%), with shares-part volatility
   about 16% (was 14.5%), so it differs clearly from level 4.
-- Logo: fixed spacing so "DAMM Hub" no longer touches the BETA badge.
+- Logo: fixed spacing so "Pennywise" no longer touches the BETA badge.
 - Navigation: a custom two-row bar (`top_nav` in `utils/ui.py`) so every section is always visible;
   Streamlit's own top bar hid three tabs behind "3 more". The current page is highlighted.
 - Home: less empty space above the "Investing and Learning" heading; Streamlit's header is now see-through.
@@ -279,7 +307,7 @@ timing and position, review saved as a file, no JavaScript errors), and light/da
 ## v1.2 – 17 Dec 2026
 **Design**
 - New look, design option C ("Calm Clarity"): light background, deep-teal text, teal buttons,
-  Plus Jakarta Sans font (`.streamlit/config.toml`), DAMM Hub logo in the top bar (`assets/logo.svg`).
+  Plus Jakarta Sans font (`.streamlit/config.toml`), Pennywise logo in the top bar (`assets/logo.svg`).
 - Home page: centred headline, white checklist card with the three steps, two equal teal buttons.
 
 **Portfolio maths**
@@ -305,7 +333,7 @@ timing and position, review saved as a file, no JavaScript errors), and light/da
 - Friendlier messages for unreadable portfolio files.
 
 ## v1.1 – 17 Dec 2026
-- Name: DAMM Hub – Investing and Learning; navigation tabs along the top.
+- Name: Pennywise – Investing and Learning; navigation tabs along the top.
 - Profile as step-by-step animated cards with a piggy bank that fills as questions are answered;
   ℹ️ explanations for every option; exact € amounts plus target amount and year.
 - Interactive Altair charts (hover for values); target planner (bootstrap simulation).

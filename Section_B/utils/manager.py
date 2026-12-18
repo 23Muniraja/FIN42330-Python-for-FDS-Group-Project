@@ -64,7 +64,7 @@ def make_record(portfolio: pd.DataFrame, level: int, invested: float, prices: di
         "created": (created or date.today()).isoformat(),
         "risk_level": int(level), "risk_level_name": RISK_LEVELS[level]["name"], "portfolio_kind": kind,
         "invested": float(invested), "holdings": holdings,
-        "note": "Educational example portfolio from DAMM Hub, not financial advice. Prices in US$.",
+        "note": "Educational example portfolio from Pennywise, not financial advice. Prices in US$.",
     }
 
 
@@ -82,13 +82,13 @@ def record_to_csv(record: dict) -> str:
 # Loading a file back (checked carefully, because users can edit files)
 # ----------------------------------------------------------------------------
 def parse_upload(filename: str, data: bytes) -> dict:
-    """Read a JSON or CSV file made by DAMM Hub. Raises ValueError with a friendly message."""
+    """Read a JSON or CSV file made by Pennywise. Raises ValueError with a friendly message."""
     try:
         if filename.lower().endswith(".json"):
             try:
                 record = json.loads(data.decode("utf-8"))
             except (json.JSONDecodeError, UnicodeDecodeError) as err:
-                raise ValueError("This JSON file couldn't be read. Is it the file DAMM Hub gave you?") from err
+                raise ValueError("This JSON file couldn't be read. Is it the file Pennywise gave you?") from err
         elif filename.lower().endswith(".csv"):
             df = pd.read_csv(io.BytesIO(data))
             missing = [c for c in REQUIRED_CSV_COLUMNS if c not in df.columns]
@@ -101,11 +101,11 @@ def parse_upload(filename: str, data: bytes) -> dict:
                       "holdings": df[[c for c in ["ticker", "sector", "style", "company", "target_weight",
                                                   "price_at_start", "units"] if c in df.columns]].to_dict("records")}
         else:
-            raise ValueError("Please upload the .json or .csv file you downloaded from DAMM Hub.")
+            raise ValueError("Please upload the .json or .csv file you downloaded from Pennywise.")
     except ValueError:
         raise
     except Exception as err:
-        raise ValueError(f"This file couldn't be read ({type(err).__name__}). Is it a DAMM Hub file?") from err
+        raise ValueError(f"This file couldn't be read ({type(err).__name__}). Is it a Pennywise file?") from err
     return validate_record(record)
 
 
@@ -124,13 +124,13 @@ def known_stocks() -> dict[str, tuple[str, str]]:
 def validate_record(record: dict, stocks: dict | None = None) -> dict:
     """`stocks` = ticker -> (sector, style) of the stocks that are allowed (default: the saved index lists)."""
     if not isinstance(record, dict) or not record.get("holdings"):
-        raise ValueError("No holdings found in this file. Is it a DAMM Hub portfolio file?")
+        raise ValueError("No holdings found in this file. Is it a Pennywise portfolio file?")
     stocks = known_stocks() if stocks is None else stocks
     clean = []
     for h in record["holdings"]:
         ticker = str(h.get("ticker", "")).upper()
         if ticker != "CASH" and ticker not in SECTORS and ticker not in stocks:
-            raise ValueError(f"Unknown holding '{ticker}'. Only stocks from DAMM Hub's S&P 500 and S&P SmallCap 600 "
+            raise ValueError(f"Unknown holding '{ticker}'. Only stocks from Pennywise's S&P 500 and S&P SmallCap 600 "
                              "lists, its 11 sector ETFs and CASH are supported.")
         try:
             weight, price, units = float(h["target_weight"]), float(h["price_at_start"]), float(h["units"])

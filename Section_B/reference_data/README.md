@@ -4,7 +4,7 @@ Saved lists used by the Markets page and by the stock picks in the example portf
 
 | File | What it is |
 |---|---|
-| `constituents.csv` | Companies in the S&P 500 (large cap) and the S&P SmallCap 600 (small cap), each with its GICS sector and the DAMM Hub sector group (`group_id`). |
+| `constituents.csv` | Companies in the S&P 500 (large cap) and the S&P SmallCap 600 (small cap), each with its GICS sector and the Pennywise sector group (`group_id`). |
 | `constituents_sources.csv` | Where each list came from, its licence and the date it was retrieved. |
 
 **Source and licence.** The lists are taken from the English Wikipedia pages

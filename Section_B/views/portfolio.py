@@ -20,14 +20,14 @@ from utils import stocknews
 from utils.portfolio import (PORTFOLIO_KINDS, DataUnavailable, compare_levels, group_betas, performance_stats,
                              ratio_stats)
 from utils.stockscore import ranked_screen, screen_table
-from utils.stockportfolio import (apply_weight_edits, backtest_value, build_mixes, contribution_split,
-                                  portfolio_returns)
+from utils.stockportfolio import (BACKTEST_HORIZONS, apply_weight_edits, backtest_value, build_mixes, contribution_split,
+                                  lookback, portfolio_returns)
 from utils.llm import score_headlines
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
 from utils.profile_options import current_goal, monthly_equivalent, profile_has_target, sip_settings
 from utils.ui import (AVATARS, cached_prices, cached_quotes, cached_returns, cached_stock_bundle, disclaimer,
-                      reset_editor_widgets)
+                      metric_box_css, reset_editor_widgets)
 
 ss = st.session_state
 st.title(":material/bar_chart: My example portfolio")
@@ -372,21 +372,40 @@ if sip["sip"] and sip["amount"] > 0:
 # ----------------------------------------------------------------------------
 st.divider()
 st.header("How this mix behaved in the past")
-st.altair_chart(charts.alt_backtest(value), width="stretch", theme=None)
-s1, s2, s3, s4 = st.columns(4)
-s1.metric("Average yearly return", f"{stats['Average yearly return']:.1%}")
-s2.metric("Yearly ups and downs (volatility)", f"{stats['Yearly volatility']:.1%}")
-s3.metric("Worst single month", f"{stats['Worst month']:.1%}")
-s4.metric("Biggest fall from a peak", f"{stats['Biggest fall from a peak']:.1%}")
-if ratios:
-    r1, r2, r3 = st.columns(3)
-    r1.metric("Sharpe ratio (SOFR)", f"{ratios['Sharpe ratio']:.2f}" if ratios["Sharpe ratio"] is not None else "not available",
-              help="Extra return over SOFR (the risk-free rate) per unit of yearly volatility, over the same months.")
-    r2.metric("Treynor ratio (SOFR)", f"{ratios['Treynor ratio']:.2f}" if ratios["Treynor ratio"] is not None else "not available",
-              help="Extra return over SOFR per unit of beta (how much the portfolio moves with the S&P 500).")
-    r3.metric("Beta vs the S&P 500", f"{ratios['Beta']:.2f}" if ratios["Beta"] is not None else "not available")
+st.html(f"<style>{metric_box_css('backtest_box')}</style>")
+horizon = st.segmented_control("Look back over", list(BACKTEST_HORIZONS), default="1 year", key="backtest_horizon",
+                               help="How far back to look. The chart and every number below cover only this period.") or "1 year"
+past = lookback(port_ret, BACKTEST_HORIZONS[horizon], bundle["market"] if bundle else None,
+                sd.align_rf(port_ret.index, bundle["rf_monthly"]) if bundle else None)
+years_saved = past["months"] / 12
+period_text = f"the last {horizon}" if not past["short"] else f"all {years_saved:.1f} years saved"
+if past["short"]:
+    st.info(f"Only about {years_saved:.1f} years of prices are saved for this mix ({past['first']:%b %Y} to "
+            f"{past['last']:%b %Y}), so **{horizon}** shows all of it.", icon=":material/info:")
+st.altair_chart(charts.alt_backtest(past["value"], f"over {period_text}"), width="stretch", theme=None)
+
+p_stats, p_ratios = past["stats"], past["ratios"]
+gain = p_stats["Total return"]
+with st.container(key="backtest_box"):
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric(f"Total return, {period_text.replace('the last ', 'last ')}", f"{'▲' if gain >= 0 else '▼'} {gain:+.1%}",
+              f"€1,000 became €{p_stats['Final value']:,.0f}", delta_color="off", delta_arrow="off")
+    s2.metric("Average yearly return", f"{p_stats['Average yearly return']:.1%}")
+    s3.metric("Yearly ups and downs (volatility)", f"{p_stats['Yearly volatility']:.1%}")
+    s4.metric("Worst single month", f"{p_stats['Worst month']:.1%}")
+    r1, r2, r3, r4 = st.columns(4)
+    r1.metric("Biggest fall from a peak", f"{p_stats['Biggest fall from a peak']:.1%}")
+    if p_ratios:
+        r2.metric("Sharpe ratio (SOFR)", f"{p_ratios['Sharpe ratio']:.2f}" if p_ratios["Sharpe ratio"] is not None else "not available",
+                  help="Extra return over SOFR (the risk-free rate) per unit of yearly volatility, over the same months.")
+        r3.metric("Treynor ratio (SOFR)", f"{p_ratios['Treynor ratio']:.2f}" if p_ratios["Treynor ratio"] is not None else "not available",
+                  help="Extra return over SOFR per unit of beta (how much the portfolio moves with the S&P 500).")
+        r4.metric("Beta vs the S&P 500", f"{p_ratios['Beta']:.2f}" if p_ratios["Beta"] is not None else "not available")
+if past["months"] < 36:
+    st.caption("A short period is only a few monthly numbers, so the averages and ratios can swing a lot. "
+               "Compare it with the longer periods.")
 st.caption(
-    f"Monthly data from {value.index[1]:%b %Y} to {value.index[-1]:%b %Y}"
+    f"Monthly data from {past['value'].index[1]:%b %Y} to {past['value'].index[-1]:%b %Y}"
     + (" (the months when every stock in the mix has a price)" if bundle else "") + f"; source: {source}. "
     "Rebalanced monthly, cash assumed to earn 0%, no fees or taxes. "
     + (f"Risk-free rate: {bundle['sources']['sofr']}. " if bundle else "")
@@ -402,7 +421,7 @@ st.caption(
 st.divider()
 st.header(":material/save: Keep this portfolio")
 st.caption("Download your example portfolio and load it on the **Portfolio manager** page later to see how it "
-           "has drifted. The file stays with you; DAMM Hub doesn't store it. It lists the **example stocks** and the "
+           "has drifted. The file stays with you; Pennywise doesn't store it. It lists the **example stocks** and the "
            "cash share of the portfolio you chose above, with the weights you see now. The stocks are examples "
            "worked out from past data: they are not advice.")
 if bundle:
@@ -421,9 +440,9 @@ else:
 invest_amount = max(float(profile.get("start_amount") or 0), 1.0)
 record = make_record(portfolio, level, invest_amount, start_prices, kind=chosen)
 e1, e2, e3 = st.columns([1, 1, 2])
-e1.download_button(":material/download: Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
+e1.download_button(":material/download: Download (JSON)", record_to_json(record), file_name="pennywise_portfolio.json",
                    mime="application/json", width="stretch")
-e2.download_button(":material/download: Download (CSV)", record_to_csv(record), file_name="damm_hub_portfolio.csv",
+e2.download_button(":material/download: Download (CSV)", record_to_csv(record), file_name="pennywise_portfolio.csv",
                    mime="text/csv", width="stretch")
 e3.caption(f"Records €{invest_amount:,.0f} (your starting amount) split by the weights above, at {price_note}. "
            "No name or personal details are in the file.")

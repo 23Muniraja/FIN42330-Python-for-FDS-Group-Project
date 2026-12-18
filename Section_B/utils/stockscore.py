@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from utils import stockdata as sd
-from utils.config import GROUPS
+from utils.config import GROUPS, SAMPLE_PER_GROUP, SAMPLE_STOCKS
 
 METRICS = ["treynor", "beta", "pe", "return_1y", "return_3y", "quality"]
 METRIC_LABELS = {"treynor": "Treynor ratio", "beta": "Beta", "pe": "P/E", "return_1y": "1-year return vs sector",
@@ -28,7 +28,7 @@ METRIC_LABELS = {"treynor": "Treynor ratio", "beta": "Beta", "pe": "P/E", "retur
 WEIGHTS = {m: 1.0 for m in METRICS}        # DEFAULT: equal weights
 MIN_BETA_FOR_TREYNOR = 0.1                 # Treynor divides by beta, so a beta near zero gives no usable ratio
 MIN_METRICS = 3                            # a stock needs at least this many numbers to be ranked
-PICKS_PER_GROUP = 5                        # DEFAULT: top 5 stocks per sector group
+PICKS_PER_GROUP = SAMPLE_PER_GROUP         # DEFAULT: the whole sample (2 stocks per sector group, see config.SAMPLE_STOCKS)
 NEWS_LABEL = "News sentiment"                # a separate column on the screen (see utils/stocknews.py)
 
 
@@ -165,11 +165,22 @@ def build_bundle(companies: pd.DataFrame, prices: pd.DataFrame, rf_monthly: pd.S
                         "list": "list given"}}
 
 
+def sample_companies(companies: pd.DataFrame, sample: dict[str, list[str]] | None = None) -> pd.DataFrame:
+    """Keep only the sample stocks (config.SAMPLE_STOCKS: 2 per sector group, 18 in all) from a list of companies.
+    A sample ticker that is not in the list (for example it left the index) is simply skipped."""
+    sample = SAMPLE_STOCKS if sample is None else sample
+    wanted = {t: g for g, tickers in sample.items() for t in tickers}
+    part = companies[companies["ticker"].isin(wanted)].copy()
+    part["group_id"] = part["ticker"].map(wanted)       # the sample says which group each stock is shown in
+    return part.reset_index(drop=True)
+
+
 def load_bundle(group_index_returns: pd.DataFrame, index_name: str = "S&P 500") -> dict:
-    """The real thing: saved constituent list + prices + SOFR + fundamentals (each with its own saved copy)."""
+    """The real thing: saved constituent list + prices + SOFR + fundamentals (each with its own saved copy).
+    Only the 18-stock sample (config.SAMPLE_STOCKS) is downloaded, scored and ranked."""
     from utils import universe
     companies, sources = universe.load_constituents()
-    companies = companies[companies["index"] == index_name]
+    companies = sample_companies(companies[companies["index"] == index_name])
     tickers = list(companies["ticker"])
     prices, price_source = sd.load_stock_prices(tickers)
     sofr, sofr_source = sd.load_sofr()

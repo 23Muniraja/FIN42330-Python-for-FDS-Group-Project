@@ -1,6 +1,6 @@
 """
 Home page, photo-led cards (v1.8, DESIGN.md "photo-led cards"): a headline and three photo cards
-(profile, market mood, Learn & Ask AI); the profile card is the way in, so there is no separate start
+(profile, market sentiment, Learn & Ask AI); the profile card is the way in, so there is no separate start
 button. Views only draw the screen; card text and alt text are in utils/education.py (HOME_CARDS); the card
 look is shared with the Learn page (photo_card_css / photo_card_html in utils/ui.py).
 """
@@ -24,7 +24,7 @@ st.html(f"""
   <h1 class="home-h1" style="margin:0 0 12px;font-size:40px;font-weight:500;line-height:1.15;max-width:640px;
              color:{ld('ink')}">Learn to invest, one friendly step at a time.</h1>
   <p style="margin:0;font-size:18px;line-height:1.5;color:{ld('muted')};max-width:600px">
-    Plain-English investing for beginners. Start with your profile, then check the market mood or ask the AI.</p>
+    Plain-English investing for beginners. Start with your profile, then check the market sentiment or ask the AI.</p>
 </div>
 """)
 
@@ -42,13 +42,13 @@ with st.expander(":material/lock: What happens to my details?"):
         "- When you chat with the AI, we send your **answers and the example portfolio** to Google's "
         "Gemini AI. We **never send your name or gender**.\n"
         "- Saved on this computer: reviews (only if you leave one) and the scores of public news "
-        "headlines for the mood trend. Your portfolio file stays with you."
+        "headlines for the sentiment trend. Your portfolio file stays with you."
     )
 with st.expander(":material/public: Which market does this cover?"):
     st.markdown(MARKET_NOTE)
 with st.expander(":material/help: Is this financial advice?"):
     st.markdown(
-        "No. DAMM Hub is an **educational tool**. The example portfolio shows *how* a mix could be built "
+        "No. Pennywise is an **educational tool**. The example portfolio shows *how* a mix could be built "
         "for a profile like yours, so you can learn the ideas. It doesn't recommend buying or selling "
         "anything. For decisions about your own money, speak to a financial adviser authorised by the "
         "Central Bank of Ireland."

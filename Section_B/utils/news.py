@@ -150,7 +150,7 @@ def keep_us_relevant(scored: pd.DataFrame, minimum: int = 5) -> tuple[pd.DataFra
 def select_display_headlines(scored: pd.DataFrame, n: int = HEADLINES_SHOWN,
                              major_sources: list[str] = MAJOR_SOURCES) -> pd.DataFrame:
     """
-    The headlines to LIST on the page (the mood and the trend still use all of them):
+    The headlines to LIST on the page (the sentiment and the trend still use all of them):
     headlines from major sources first (newest first), then the most recent others, no duplicates, at most n.
     A source counts as major if its name contains one of `major_sources` (ignoring capitals), so
     "Bloomberg News" matches "Bloomberg". If fewer than n headlines exist, all are returned.
@@ -180,10 +180,10 @@ def sentiment_by_sector(scored: pd.DataFrame) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------
-# 5-day mood trend (v1.2)
+# 5-day sentiment trend (v1.2)
 # Every scored headline is kept in data/sentiment_history.csv (headline text and score only,
 # nothing about users). Daily averages are built from it with Pandas. The trend only grows as
-# the site is used on different days: it describes recent mood, it does not forecast it.
+# the site is used on different days: it describes recent sentiment, it does not forecast it.
 # ----------------------------------------------------------------------------
 HISTORY_COLUMNS = ["datetime", "headline", "sector", "sentiment", "method"]
 
@@ -219,15 +219,15 @@ def save_to_history(scored: pd.DataFrame, method: str) -> int:
     return len(new)
 
 
-def daily_mood(history: pd.DataFrame, days: int = 5, sectors: set[str] | None = None) -> pd.DataFrame:
-    """Average mood per day (by headline publish date, UTC) for the last `days` days that have news."""
+def daily_sentiment(history: pd.DataFrame, days: int = 5, sectors: set[str] | None = None) -> pd.DataFrame:
+    """Average sentiment per day (by headline publish date, UTC) for the last `days` days that have news."""
     if history.empty:
-        return pd.DataFrame(columns=["date", "mood", "headlines", "rolling"])
+        return pd.DataFrame(columns=["date", "sentiment", "headlines", "rolling"])
     df = history if not sectors else history[history["sector"].isin(sectors)]
     daily = (df.assign(date=df["datetime"].dt.tz_convert("UTC").dt.date)
-               .groupby("date").agg(mood=("sentiment", "mean"), headlines=("sentiment", "size"))
+               .groupby("date").agg(sentiment=("sentiment", "mean"), headlines=("sentiment", "size"))
                .reset_index().sort_values("date").tail(days))
-    daily["rolling"] = daily["mood"].rolling(3, min_periods=1).mean()  # 3-day rolling average
+    daily["rolling"] = daily["sentiment"].rolling(3, min_periods=1).mean()  # 3-day rolling average
     daily["date"] = pd.to_datetime(daily["date"])
     return daily.reset_index(drop=True)
 
@@ -237,15 +237,15 @@ def trend_message(daily: pd.DataFrame, threshold: float = 0.1) -> tuple[str, str
     if len(daily) < 2:
         return ("Not enough days yet",
                 "Only one day of headlines saved so far. Come back tomorrow and refresh to start the trend.")
-    latest, earlier = daily["mood"].iloc[-1], daily["mood"].iloc[:-1].mean()
+    latest, earlier = daily["sentiment"].iloc[-1], daily["sentiment"].iloc[:-1].mean()
     change = latest - earlier
     n = len(daily) - 1
     if change > threshold:
-        label = "Mood is improving"
+        label = "Sentiment is improving"
     elif change < -threshold:
-        label = "Mood is worsening"
+        label = "Sentiment is worsening"
     else:
-        label = "Mood is steady"
+        label = "Sentiment is steady"
     detail = (f"Latest day {latest:+.2f} vs {earlier:+.2f} on average over the previous {n} day"
               f"{'s' if n != 1 else ''} (change {change:+.2f}). This describes recent news, it is not a forecast.")
     return label, detail

@@ -1,5 +1,5 @@
 """
-Automated checks of DAMM Hub: data, scoring, portfolio maths, target planner, portfolio files,
+Automated checks of Pennywise: data, scoring, portfolio maths, target planner, portfolio files,
 what is sent to the AI (privacy) and how its answers are checked, and news storage.
 
 Run from the Section_B folder (needs data/sector_prices_monthly.csv, made by refresh_data.py):
@@ -252,8 +252,8 @@ def test_history_dedupe_and_trend(tmp_path, monkeypatch):
     df = pd.DataFrame({"datetime": pd.to_datetime(["2026-12-14 10:00", "2026-12-15 10:00", "2026-12-16 10:00"], utc=True),
                        "headline": ["a", "b", "c"], "sector": "General", "sentiment": [-0.4, 0.0, 0.4]})
     assert news.save_to_history(df, "AI") == 3 and news.save_to_history(df, "AI") == 0
-    d = news.daily_mood(news.load_history()); assert len(d) == 3
-    assert news.trend_message(d)[0] == "Mood is improving"
+    d = news.daily_sentiment(news.load_history()); assert len(d) == 3
+    assert news.trend_message(d)[0] == "Sentiment is improving"
     saved = pd.read_csv(tmp_path / "h.csv"); assert list(saved.columns) == ["datetime", "headline", "sector", "sentiment", "method"]
 
 
@@ -335,7 +335,7 @@ def test_home_cards_have_photos_alt_text_and_pages():
     from utils.education import HOME_CARDS
     from utils.photos import IMAGES_DIR, photo_data_uri
     root = Path(__file__).resolve().parent.parent
-    assert [c["key"] for c in HOME_CARDS] == ["profile", "mood", "ask"]
+    assert [c["key"] for c in HOME_CARDS] == ["profile", "sentiment", "ask"]
     for c in HOME_CARDS:
         assert (IMAGES_DIR / c["image"]).exists(), c["image"]
         assert len(c["alt"]) > 20 and (root / c["page"]).exists()
@@ -426,7 +426,7 @@ def test_preload_does_not_keep_a_failed_ai_answer():
 
 
 # ---------------------------------------------------------------------------------------------
-# v1.11: 10 of 40 headlines on Market mood, 5 newest reviews on the Reviews page
+# v1.11: 10 of 40 headlines on Market Sentiment, 5 newest reviews on the Reviews page
 # ---------------------------------------------------------------------------------------------
 def _headlines(n=40, majors=()):
     import pandas as pd
@@ -953,7 +953,7 @@ def test_a_stock_with_under_three_years_of_prices_is_not_ranked_or_picked():
                                                 "name": "x", "group_id": [c[:-1] if c[:-1] in GROUPS else c[:4] for c in prices.columns if c != "^GSPC"]}),
                                   prices, b["rf_monthly"], pd.DataFrame(columns=["pe", "debt_to_equity", "roe"]), R)
     assert not rebuilt["scored"].loc["HLTH3", "eligible"] and "HLTH3" not in rebuilt["picks"]["HLTH"]
-    assert all(len(v) == 5 for v in FAKE["picks"].values())            # DEFAULT: 5 per sector group
+    assert all(len(v) == 2 for v in FAKE["picks"].values())            # DEFAULT: the 18-stock sample, 2 per sector group
     for gid, picks in FAKE["picks"].items():                          # best score first
         s = FAKE["scored"].loc[picks, "score"].tolist(); assert s == sorted(s, reverse=True)
 
@@ -1103,7 +1103,7 @@ def test_cash_is_a_reserved_ticker():
     scored.loc["CASH"] = scored[scored["group_id"] == "FIN"].iloc[0]          # a company called CASH with the best score
     scored.loc["CASH", ["score", "eligible"]] = [1e6, True]
     assert "CASH" in scored.index and scored.loc["CASH", "score"] == scored["score"].max()
-    assert "CASH" not in sscore.top_picks(scored)["FIN"] and len(sscore.top_picks(scored)["FIN"]) == 5
+    assert "CASH" not in sscore.top_picks(scored)["FIN"] and len(sscore.top_picks(scored)["FIN"]) == 2
     with mock.patch("utils.universe.load_constituents", return_value=(pd.DataFrame({"ticker": ["CASH", "AAA"], "group_id": ["FIN", "FIN"]}), None)):
         assert "CASH" not in manager.known_stocks() and "AAA" in manager.known_stocks()
 
@@ -1393,5 +1393,146 @@ def test_load_news_button_saves_scores_and_reports(tmp_path):
         next(b for b in at.button if b.key == "news_risk").click().run()
     assert not at.exception and fake_refresh.call_count == 1
     tickers = fake_refresh.call_args.args[0]
-    assert "CASH" not in tickers and 20 <= len(tickers) <= 50      # only the stocks in the mix, one request each
+    assert "CASH" not in tickers and len(tickers) == 18             # only the stocks in the mix (the 18-stock sample), one request each
     assert "Scored 15 headlines (Gemini); 12 new. No answer for: XYZ." in " ".join(c.value for c in at.caption)
+
+
+# ---------------------------------------------------------------------------------------------
+# v2.1: 18-stock sample, look-back buttons, Markets and Market Sentiment wording, About us, no sidebar by default
+# ---------------------------------------------------------------------------------------------
+from utils.config import SAMPLE_STOCKS, SAMPLE_SIZE
+from utils.education import CREATORS, ABOUT_FEATURES
+
+def _page_text(at):
+    parts = [e.value for group in (at.title, at.header, at.subheader, at.markdown, at.caption, at.info, at.warning) for e in group]
+    parts += [m.label for m in at.metric] + [s.label for s in at.selectbox]
+    return " ".join(str(p) for p in parts)
+
+def test_the_stock_sample_is_18_stocks_two_per_sector_group():
+    assert SAMPLE_SIZE == 18 and set(SAMPLE_STOCKS) == set(GROUPS) and all(len(v) == 2 for v in SAMPLE_STOCKS.values())
+    tickers = [t for v in SAMPLE_STOCKS.values() for t in v]
+    assert len(tickers) == len(set(tickers)) == 18 and "CASH" not in tickers
+    companies, _ = uni.load_constituents()
+    sample = sscore.sample_companies(companies[companies["index"] == "S&P 500"])
+    assert len(sample) == 18 and sample.groupby("group_id").size().eq(2).all()                  # every group has its two
+    assert all(set(sample.loc[sample["group_id"] == g, "ticker"]) == set(v) for g, v in SAMPLE_STOCKS.items())
+    # the sample stock really is in that sector group in the saved S&P 500 list
+    listed = companies[companies["index"] == "S&P 500"].set_index("ticker")["group_id"]
+    assert all(listed[t] == g for g, v in SAMPLE_STOCKS.items() for t in v)
+    assert sscore.PICKS_PER_GROUP == 2 and len(sscore.sample_companies(companies, {"TECH": ["AAPL", "NOPE"]})) == 1   # a missing ticker is skipped
+
+def test_a_portfolio_built_from_the_sample_holds_at_most_18_stocks():
+    mix = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    assert (mix["Ticker"] != "CASH").sum() <= 18 and abs(mix["Weight"].sum() - 1) < 1e-9
+
+def test_lookback_windows_use_the_last_months_and_say_when_history_is_short():
+    rng = np.random.default_rng(5)
+    idx = pd.date_range("2018-08-01", periods=100, freq="MS")
+    port = pd.Series(rng.normal(0.008, 0.03, 100), index=idx)
+    market = pd.Series(rng.normal(0.007, 0.04, 100), index=idx)
+    rf = pd.Series(0.002, index=idx)
+    assert list(spf.BACKTEST_HORIZONS) == ["1 year", "3 years", "5 years", "10 years"] and list(spf.BACKTEST_HORIZONS.values()) == [12, 36, 60, 120]
+    for label, months in spf.BACKTEST_HORIZONS.items():
+        w = spf.lookback(port, months, market, rf)
+        used = min(months, 100)
+        assert w["months"] == used and w["short"] == (months > 100) and len(w["value"]) == used + 1
+        assert w["value"].iloc[0] == 1000 and abs(w["value"].iloc[-1] - 1000 * (1 + port.tail(used)).prod()) < 1e-6
+        assert abs(w["stats"]["Total return"] - ((1 + port.tail(used)).prod() - 1)) < 1e-12
+        assert w["last"] == idx[-1] and w["first"] == port.tail(used).index[0] and set(w["ratios"]) == {"Sharpe ratio", "Treynor ratio", "Beta"}
+    assert spf.lookback(port, 12)["ratios"] == {}                                                # no market series: no ratios
+
+def _portfolio_at():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    return at
+
+def test_portfolio_page_has_look_back_buttons_and_the_numbers_follow_the_choice():
+    at = _portfolio_at()
+    assert not at.exception
+    ctrl = next(c for c in at.segmented_control if c.key == "backtest_horizon")
+    assert list(ctrl.options) == ["1 year", "3 years", "5 years", "10 years"] and ctrl.value == "1 year"   # 1 year first
+    total = lambda: next(m for m in at.metric if m.label.startswith("Total return"))
+    one_year = total()
+    assert one_year.label == "Total return, last 1 year" and "€1,000 became" in one_year.delta
+    for label in ("Average yearly return", "Yearly ups and downs (volatility)", "Worst single month", "Biggest fall from a peak"):
+        assert any(m.label == label for m in at.metric), label
+    ctrl.set_value("5 years").run()
+    assert not at.exception and total().label == "Total return, last 5 years" and total().value != one_year.value
+    next(c for c in at.segmented_control if c.key == "backtest_horizon").set_value("10 years").run()
+    assert not at.exception
+    assert any("Only about" in i.value and "10 years" in i.value for i in at.info)                  # only ~8 years are saved: it says so
+    assert total().label.startswith("Total return, all ")
+
+def test_markets_page_wording_and_columns():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    at.switch_page("views/markets.py").run()
+    assert not at.exception
+    headers = [h.value for h in at.header]
+    assert any(h.endswith("Top performing stocks by sector") for h in headers) and not any("Top 10" in h for h in headers)
+    assert at.selectbox[0].label == "Sector"                                                      # not "Sector group"
+    top = mk.top_by_score(FAKE["scored"], "TECH")
+    assert "Not available (left out of the score)" not in top.columns and top.columns[-1] == "3-year return vs sector"
+    assert "Return" in mk.top_by_return(FAKE["scored"], FAKE["prices"], "TECH", 12).columns
+
+def test_market_sentiment_page_title_table_and_wording():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    at.switch_page("views/sentiment.py").run()
+    assert not at.exception
+    assert at.title[0].value.endswith("What's the sentiment in the market today?")
+    assert at.header[0].value == "Today's move by sector"                                          # the table comes right after the title
+    text = _page_text(at)
+    for gone in ("We take the latest market headlines", "Market: United States", "snapshot of today"):
+        assert gone not in text
+    assert "mood" not in text.lower()
+    if at.dataframe:
+        assert "ETF ticker" in at.dataframe[0].value.columns and "Ticker" not in at.dataframe[0].value.columns
+
+def test_the_word_mood_is_gone_from_the_site():
+    root = Path(__file__).resolve().parent.parent
+    files = [root / "app.py", *sorted((root / "views").glob("*.py")), *sorted((root / "utils").glob("*.py"))]
+    found = [f"{f.name}:{n}" for f in files for n, line in enumerate(f.read_text().splitlines(), 1) if "mood" in line.lower()]
+    assert not found, found
+    assert (root / "assets" / "images" / "card_marketsentiment.png").exists() and not (root / "assets" / "images" / "card_marketmood.png").exists()
+
+def test_about_page_has_the_four_creators_with_their_linkedin_links_and_the_features():
+    from streamlit.testing.v1 import AppTest
+    assert [c["url"] for c in CREATORS] == ["https://www.linkedin.com/in/23-muniraja-m", "https://www.linkedin.com/in/davidfernandes11",
+                                            "https://www.linkedin.com/in/malavika-p-ranjith", "https://www.linkedin.com/in/anirudh-seshagiri"]
+    assert [c["name"] for c in CREATORS] == ["Muniraja Meenatchi Sundaram", "David Fernandes", "Malavika P Ranjith", "Anirudh Seshagiri"]
+    assert {f["title"] for f in ABOUT_FEATURES} >= {"Build my profile", "My portfolio", "Markets", "Portfolio manager", "Market Sentiment", "Learn & Ask AI", "Reviews & updates"}
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    at.switch_page("views/about.py").run()
+    assert not at.exception
+    text = _page_text(at)
+    assert "Meet the creators" in text and "What you can do here" in text and all(f["title"] in text for f in ABOUT_FEATURES)
+    assert at.header[0].value == "Meet the creators"                                              # the creators are at the top
+
+def test_nav_has_an_about_us_button_and_the_sidebar_starts_closed():
+    from streamlit.testing.v1 import AppTest
+    root = Path(__file__).resolve().parent.parent
+    assert 'initial_sidebar_state="collapsed"' in (root / "app.py").read_text()
+    at = AppTest.from_file(str(root / "app.py"), default_timeout=120).run()
+    keys = {b.key for b in at.button}
+    assert {"nav_home", "nav_profile", "nav_portfolio", "nav_markets", "nav_manager", "nav_sentiment", "nav_learn", "nav_reviews", "nav_about"} <= keys
+
+
+def test_the_old_site_name_is_gone_and_the_new_one_is_used():
+    from utils.config import APP_NAME
+    old = "da" + "mm"                                                    # the earlier name, in pieces so this file stays clean
+    app = Path(__file__).resolve().parent.parent
+    assert APP_NAME == "Pennywise"
+    files = [f for ext in ("*.py", "*.md", "*.svg", "*.html", "*.txt", "*.toml") for f in app.rglob(ext)
+             if "__pycache__" not in f.parts and ".pytest_cache" not in f.parts]
+    files += list((app.parent).glob("*.md"))
+    found = [f.name for f in files if old in f.read_text(errors="ignore").lower()]
+    assert not found, found
+    for logo in ("logo.svg", "logo_dark.svg"):
+        svg = (app / "assets" / logo).read_text()
+        assert ">Pennywise</text>" in svg and 'aria-label="Pennywise beta"' in svg
+    assert "pennywise_portfolio" in (app / "views" / "portfolio.py").read_text()

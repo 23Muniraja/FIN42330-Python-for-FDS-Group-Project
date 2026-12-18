@@ -1,10 +1,10 @@
-# DAMM Hub – Investing and Learning (FIN42330 Section B)
+# Pennywise – Investing and Learning (FIN42330 Section B)
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
 ![Finnhub](https://img.shields.io/badge/News-Finnhub-1DB954)
-![pytest](https://img.shields.io/badge/pytest-32_tests-0A9EDC?logo=pytest&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-126_tests-0A9EDC?logo=pytest&logoColor=white)
 
 An educational Streamlit website for beginner investors (students and young professionals). Users answer a 10-question risk questionnaire; Python turns the answers into a risk level and an **example** sector portfolio, and Google's Gemini explains it in plain English. *Educational tool only. It does not give financial advice.*
 
@@ -16,13 +16,14 @@ This is Section B of the group project. Section A (the Jupyter notebook) and the
 
 **What the website does**
 - **Build my profile:** step-by-step cards (about you, your goal, then 2 to 7 risk questions that change with your answers) with a piggy bank that fills as you answer.
-- **Market covered:** the **US stock market** (S&P 500 stocks and 11 US sector ETFs in 9 groups, prices in US dollars). The news feed is global, and Market mood keeps only headlines that matter for US stocks. The UK and other markets are not covered.
-- **My portfolio:** risk level and why; **three** example portfolios (risk-level mix, highest Sharpe ratio, highest Treynor ratio; SOFR as the risk-free rate), each a cash share plus 9 sector groups (SciPy optimiser) with the top 5 stocks of each group by our stock score; change a weight or replace a stock; "Why this mix?" and "Why these stocks?"; company news on demand; comparison with the levels either side; a target planner (bootstrap simulation) for goals with a target; a past back-test with Sharpe and Treynor; JSON/CSV download; a chat about the portfolio.
-- **Markets:** top 10 stocks of each sector group (by score and by return) and the lists of the S&P 500, the S&P SmallCap 600 and the sector indices (Wikipedia, CC BY-SA 4.0; saved in `reference_data/`).
+- **Market covered:** the **US stock market** (S&P 500 stocks and 11 US sector ETFs in 9 groups, prices in US dollars). The news feed is global, and Market Sentiment keeps only headlines that matter for US stocks. The UK and other markets are not covered.
+- **My portfolio:** risk level and why; **three** example portfolios (risk-level mix, highest Sharpe ratio, highest Treynor ratio; SOFR as the risk-free rate), each a cash share plus 9 sector groups (SciPy optimiser) with the sample stocks of each group (2 per group, 18 in all) ranked by our stock score; change a weight or replace a stock; "Why this mix?" and "Why these stocks?"; company news on demand; comparison with the levels either side; a target planner (bootstrap simulation) for goals with a target; a past back-test with Sharpe and Treynor; JSON/CSV download; a chat about the portfolio.
+- **Markets:** top performing stocks by sector (from the 18-stock sample, by score and by return) and the lists of the S&P 500, the S&P SmallCap 600 and the sector indices (Wikipedia, CC BY-SA 4.0; saved in `reference_data/`).
 - **Portfolio manager:** load a saved portfolio file (or a demo) and see value now, drift from target weights, and rebalancing examples.
-- **Market mood:** today's sector moves (Finnhub quotes), AI-rated headline sentiment by sector, and a 5-day mood trend.
+- **Market Sentiment:** today's sector moves (Finnhub quotes), AI-rated headline sentiment by sector, and a 5-day sentiment trend.
 - **Learn & Ask AI:** 11 hand-written topics with sources, two infographics, and a beginner Q&A chat.
 - **Reviews & updates:** peer reviews saved one file each in `reviews/`, plus the developers' update log.
+- **About us:** the creators (with their LinkedIn profiles), what the site is and what each page does.
 - Light and dark mode, a guided tour, and a "My profile" editor in the top bar.
 - All maths is done in Python; the AI only explains numbers it is given. Name and gender are never sent to the AI.
 
@@ -35,11 +36,12 @@ Section_B/
 │   ├── home.py
 │   ├── profile.py            profile cards, dynamic risk questions, piggy bank
 │   ├── portfolio.py          portfolio, planner, back-test, chat
-│   ├── markets.py            Markets: top 10 per sector, index lists
+│   ├── markets.py            Markets: top performing stocks by sector, index lists
 │   ├── manager.py            portfolio files, drift, rebalancing
-│   ├── sentiment.py          Market mood
+│   ├── sentiment.py          Market Sentiment
 │   ├── learn.py              Learn: photo-card topics, examples, quizzes + Ask AI
-│   └── reviews.py            reviews + update log
+│   ├── reviews.py            reviews + update log
+│   └── about.py              About us: creators, LinkedIn links, features
 ├── utils/                    all the logic (testable without the website)
 │   ├── config.py             settings, API keys, sectors, risk levels, colours, APP_VERSION
 │   ├── questionnaire.py      the dynamic questions and scoring
@@ -48,7 +50,7 @@ Section_B/
 │   ├── stockscore.py         stock score, ranked screen, top picks
 │   ├── stockportfolio.py     stock-level portfolios, weight edits, replacing stocks
 │   ├── stocknews.py          Finnhub company news, scoring, saved per stock
-│   ├── markets.py            top 10 lists and index tables (maths)
+│   ├── markets.py            top lists and index tables (maths)
 │   ├── portfolio.py          prices, returns, optimiser, back-test
 │   ├── projection.py         target planner simulation
 │   ├── explain.py            rule-based "Why this mix?"
@@ -66,9 +68,9 @@ Section_B/
 │   └── profile_options.py    choices for the profile fields
 ├── reference_data/           saved S&P 500 / S&P 600 lists with source, licence and date
 ├── future_work.md            ideas not built (for example the SPDR holdings option)
-├── tests/test_logic.py       116 automated tests
+├── tests/test_logic.py       126 automated tests
 ├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos)
-├── data/                     saved copies: prices, news, quotes, mood history (CSV), stock prices, SOFR, fundamentals, stock news (v2 files are not committed), legacy reviews.json
+├── data/                     saved copies: prices, news, quotes, sentiment history (CSV), stock prices, SOFR, fundamentals, stock news (v2 files are not committed), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
 ├── .streamlit/config.toml    light and dark theme
 ├── refresh_data.py           saves backup data into data/
@@ -189,7 +191,7 @@ Run from `Section_B/`, in this order:
 | Variable | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | For AI features | Portfolio chat, Ask AI, headline sentiment |
-| `FINNHUB_API_KEY` | For live news and quotes | Market mood page and `refresh_data.py` |
+| `FINNHUB_API_KEY` | For live news and quotes | Market Sentiment page and `refresh_data.py` |
 | `GEMINI_MODEL` | No | Overrides the default model, `gemini-3.5-flash-lite` |
 
 **Other settings**
@@ -202,11 +204,11 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `116 passed` |
+| `python -m pytest tests -q` | `126 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
-| `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
+| `streamlit run app.py` | Browser opens the Pennywise home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |
-| Market mood page | "Source: Finnhub, live" and today's sector moves |
+| Market Sentiment page | "Source: Finnhub, live" and today's sector moves |
 | Build my profile → answer all 10 questions → unlock | A portfolio with a risk level, a split chart and a chat box |
 
 The full manual test checklist is in `section-b-decisions.md` (§12).
@@ -221,7 +223,7 @@ The full manual test checklist is in `section-b-decisions.md` (§12).
 | `'python' is not recognized` (Windows) | Use `py -m venv .venv`. If the Microsoft Store opens, turn off the "python.exe" app alias in Settings → Apps → Advanced app settings → App execution aliases. |
 | PowerShell: "running scripts is disabled" | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`, then activate again; or use Command Prompt with `.venv\Scripts\activate.bat`. |
 | `pip` installs into the wrong Python (for example conda) | Activate `.venv` first and use `python -m pip install ...`. |
-| My portfolio or Markets says stock data isn't available | The first visit downloads about 500 stocks' prices (about half a minute); later visits use the saved copies in `data/`. With no internet and no saved copy, run `python refresh_data.py` once while online. The stock lists come from `reference_data/` (saved in the repository). |
+| My portfolio or Markets says stock data isn't available | The first visit downloads the prices of the 18 sample stocks (a few seconds); later visits use the saved copies in `data/`. With no internet and no saved copy, run `python refresh_data.py` once while online. The stock lists come from `reference_data/` (saved in the repository). |
 | Company news says "no Finnhub key" | Put `FINNHUB_API_KEY` in `.env`. The free plan allows 60 requests a minute, so loading the news of 45 stocks takes about a minute. |
 | `streamlit: command not found` | The environment is not active or packages are not installed: activate `.venv` and run `pip install -r requirements.txt`. |
 | `"theme.light.base" is not a valid config option`, or a wrong-looking theme | Streamlit is older than 1.68: `pip install -U "streamlit>=1.68,<2"`. |
@@ -236,7 +238,7 @@ The full manual test checklist is in `section-b-decisions.md` (§12).
 
 ## 6. Privacy
 
-There is no sign-up. Everything a user enters stays in the browser session (`st.session_state`) and is deleted when the tab closes. Name and gender are never sent to the AI or used in a calculation. Saved to disk: reviews (only if someone leaves one) and the scores of public news headlines for the mood trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.
+There is no sign-up. Everything a user enters stays in the browser session (`st.session_state`) and is deleted when the tab closes. Name and gender are never sent to the AI or used in a calculation. Saved to disk: reviews (only if someone leaves one) and the scores of public news headlines for the sentiment trend (`data/sentiment_history.csv`). Portfolio files are downloaded by the user and never stored.
 
 ---
 

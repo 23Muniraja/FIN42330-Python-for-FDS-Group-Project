@@ -85,3 +85,29 @@ datetime,headline,sector,sentiment,method
 2026-12-17 17:44:46+00:00,Micron reports after the closing bell. What Jim Cramer sees happening with the stock,General,0.0,word count
 2026-12-17 14:56:37+00:00,Saudi economy reckons with impact of war as Houthis attack landmark towers - Reuters,General,0.0,word count
 2026-12-17 14:39:28+00:00,US single-family housing starts dive to 6-1/2-year low in November - Reuters,General,0.0,word count
+2026-12-18 19:31:31+00:00,"Another hot IPO is fast-tracked into the Nasdaq 100 — plus, Micron moves up the AI food chain",Technology,0.8,AI
+2026-12-18 18:57:20+00:00,Bank stocks show signs off life after a bruising sell-off. What happened — and what's next,Financials,0.2,AI
+2026-12-18 18:15:23+00:00,"Bank stocks appear to be pricing in a recession, setting up a potentially lucrative trade",Financials,0.6,AI
+2026-12-18 17:34:21+00:00,‘Avengers: Doomsday’ is getting rough reviews. Here’s why it's not hurting opening weekend,Communication Services,0.1,AI
+2026-12-18 17:33:43+00:00,Eight nations call for end to attacks on commercial shipping after talks in Berlin - Reuters,Industrials,0.0,AI
+2026-12-18 17:09:50+00:00,Prediction market odds of Lutnick leaving Commerce fall after Senate hearing,General,0.0,AI
+2026-12-18 16:59:15+00:00,We're buying again in a market still oversold even after Thursday's incredible rally,General,0.7,AI
+2026-12-18 16:02:11+00:00,Google launches Gemini Helium AI model that can cut coding costs,Technology,0.7,AI
+2026-12-18 15:02:49+00:00,The Fed is rethinking how it signals interest rates. What could replace the ‘dot plot’?,Financials,0.0,AI
+2026-12-18 14:38:46+00:00,CNBC Sport: Inside the intensive training NFL players endure — for second careers in broadcasting,Communication Services,0.0,AI
+2026-12-18 14:32:22+00:00,New York Fed President Williams says AI-driven inflation likely will require higher interest rates,Financials,-0.5,AI
+2026-12-18 14:21:08+00:00,Inside Wealth: Family offices butt heads as they try to boost headcount,Financials,0.0,AI
+2026-12-18 14:16:19+00:00,Copper price forecast for 2027: Can the metals market's fading AI trade rally?,Materials,0.2,AI
+2026-12-18 14:13:32+00:00,Oil set for weekly gain on Middle East tanker attacks - Reuters,Energy,0.5,AI
+2026-12-18 14:02:18+00:00,Our top 10 things to watch in the stock market Friday,General,0.0,AI
+2026-12-18 13:34:39+00:00,UAE stocks slide as Iran strikes oil tankers and denies serious US talks - Reuters,Energy,-0.7,AI
+2026-12-18 13:21:41+00:00,"Nvidia is making AI cloud providers police their customers’ customer, documents show",Technology,-0.2,AI
+2026-12-18 12:10:24+00:00,Micron offers year-end reassurance on AI buildout. But skepticism remains,Technology,0.1,AI
+2026-12-18 12:00:01+00:00,Airlines bet on the rich like never before to fuel profits for years to come,Industrials,0.6,AI
+2026-12-18 08:08:14+00:00,"EXCLUSIVE: Chinese, Indian refiners seek to loosen terms in Gulf oil contracts - Reuters",Energy,0.0,AI
+2026-12-18 07:40:04+00:00,US says China inaccurately quoted Trump on Taiwan - Reuters,General,-0.3,AI
+2026-12-18 03:26:48+00:00,US military says strike killed three in Caribbean - Reuters,General,-0.2,AI
+2026-12-17 23:15:50+00:00,Jim Cramer says Wall Street’s worst fears didn’t materialize — and stocks soared,General,0.9,AI
+2026-12-17 22:09:33+00:00,"EXCLUSIVE: Trump envoy Witkoff stalls wrongful detention designations for Americans in Russia, sources say - Reuters",General,-0.3,AI
+2026-12-17 21:38:33+00:00,"US in early talks to send oil to China for refining, energy secretary says - Reuters",Energy,0.4,AI
+2026-12-18 18:11:49+00:00,US issues Iran-related sanctions targeting petroleum and petrochemical products trade - Reuters,Energy,-0.2,AI

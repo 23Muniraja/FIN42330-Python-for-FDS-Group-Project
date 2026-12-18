@@ -1,5 +1,5 @@
 ---
-name: DAMM Hub
+name: Pennywise
 description: Investing and Learning. A calm, plain-English educational investing site (Streamlit) built as "The Patient Tutor".
 colors:
   harbour-teal: "#245b70"
@@ -108,13 +108,13 @@ components:
     textColor: "{colors.deep-fjord}"
 ---
 
-# Design System: DAMM Hub
+# Design System: Pennywise
 
 ## Overview
 
 **Creative North Star: "The Patient Tutor"**
 
-DAMM Hub is "The Patient Tutor": a calm, friendly, trustworthy place where students and young professionals learn how investing works without being rushed, sold to or intimidated. It is educational, not financial advice, and the design says so plainly without shouting. A warm, plain-English tutor sits beside a nervous beginner at a calm, uncluttered desk. Personality lives in the words and in one or two small, optional moments (the piggy bank filling as you answer), never in the chrome. On data pages the tutor steps back: charts and their plain-English explanations lead, decoration recedes.
+Pennywise is "The Patient Tutor": a calm, friendly, trustworthy place where students and young professionals learn how investing works without being rushed, sold to or intimidated. It is educational, not financial advice, and the design says so plainly without shouting. A warm, plain-English tutor sits beside a nervous beginner at a calm, uncluttered desk. Personality lives in the words and in one or two small, optional moments (the piggy bank filling as you answer), never in the chrome. On data pages the tutor steps back: charts and their plain-English explanations lead, decoration recedes.
 
 The look is Calm Clarity: Harbour Teal on Mist, white Foam cards, Plus Jakarta Sans, medium-rounded corners, generous whitespace and one primary action per screen. It blends the Friendly Tutor (voice), the Calm Study Desk (restraint) and the Clear Lens (data pages). Warmth comes from copy and small optional moments, never from rewards for taking risk. Every number shows how it was made and how wrong it could be: data pages carry a "how we worked this out" note and an honest range.
 
@@ -250,11 +250,12 @@ Status: **built in v1.8 (Home) and applied to the whole site in v1.10 (18 Dec 20
 **Photo rules (new).**
 - Photos show scenes, not posed people. No faces, and no stock-photo couples (as in the anti-references above).
 - Each photo has meaningful alt text.
-- Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketmood.png` (Market mood; replaced the example-portfolio card on 18 Dec), `card_ask.png` (Learn & Ask AI). `card_portfolio.png` is kept in the folder but not used.
+- Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketsentiment.png` (Market Sentiment; replaced the example-portfolio card on 18 Dec; renamed from `card_marketmood.png` in v2.1), `card_ask.png` (Learn & Ask AI). `card_portfolio.png` is kept in the folder but not used.
 - Learn photos (v1.13) are in `assets/images/learn/<topic-slug>.png`, plus `learn-header.png` (wide banner) and `check-yourself.png`; the Learn grid uses the same card as Home (`photo_card_css` / `photo_card_html`), with the title, text and source line reserving a fixed number of lines so cards in a row end at the same height.
 - Photos are committed to git with the rest of the assets, not in `data/`.
 - v2 tables (stocks, ranked screen, Markets) are plain Streamlit dataframes in the same palette. News sentiment and gains or losses always carry a glyph and a word (▲ positive, ▼ negative, ■ neutral), never colour alone. A missing number reads "not available". The three stock warnings sit in one warning box.
 - The goal card (v1.14) keeps the same card style: goal, then target value and year (three goals only), then start amount, SIP yes/no and, for yes, how often and how much. Questions that do not apply are not shown; a one-line note says why.
 - Keep image files under about 2 MB each, or compress them before committing.
+- **v2.1 additions, same card rules.** *About us* creator cards use the flat card (12px corners, 0.5px border, no shadow) with a 84px rounded monogram block in `brand_tint` instead of a photo (no faces of people), the name in 19px weight 500 and a text link "LinkedIn profile" with an open-in-new icon (action blue). Feature cards on the same page are the same flat card with a Material icon and title (h5) and a 15px muted line. *Metrics box* (`metric_box_css(key)` in `utils/ui.py`, used for "How this mix behaved in the past"): a 16px-rounded panel in `brand_tint` holding white / `#18272b` tiles with a 5px action-blue left edge, 30px weight-600 value, 14px muted label, at least 118px tall; every tile has a text label and the total return carries a ▲ / ▼. Look-back buttons are a `st.segmented_control` ("1 year", "3 years", "5 years", "10 years"). The top bar has nine pages in two rows (row 1: logo, five pages, My profile; row 2: four pages, theme button). Chart money axes for a window start near the data, not at €0, and dates read "Dec 2025".
 
 **What changes in the app (for when it is built).** Layer 2 (colour tokens, light and dark), layer 1 (`.streamlit/config.toml`), layer 3 (card and button CSS in `inject_css()`), layer 4 (`views/home.py`: hero, three cards, photos), layer 6 (logo colours in both SVGs to match the new ink and blue). The contrast tests in `tests/test_logic.py` must pass in both modes.

@@ -1,4 +1,4 @@
-"""Reviews & updates: peer reviews of DAMM Hub and the developers' update log."""
+"""Reviews & updates: peer reviews of Pennywise and the developers' update log."""
 
 import streamlit as st
 
@@ -10,7 +10,7 @@ ss = st.session_state
 ss.setdefault("review_form_id", 0)  # changing this clears the form after a submit
 
 st.title(":material/star: Reviews & updates")
-st.markdown("Tell us what works and what doesn't. Every review helps us improve DAMM Hub, "
+st.markdown("Tell us what works and what doesn't. Every review helps us improve Pennywise, "
             "and the developers post what they've changed here.")
 
 reviews_col, updates_col = st.columns([1.3, 1])
@@ -36,7 +36,7 @@ with reviews_col:
         nickname = c1.text_input("Your name or nickname (optional)", max_chars=40, key=f"rv_name_{fid}")
         role = c2.selectbox("You are a…", ["Classmate", "Lecturer", "Tester", "Other"], key=f"rv_role_{fid}")
         page = st.selectbox("Which part are you reviewing?",
-                            ["Whole website", "Home", "Build my profile", "My portfolio", "Market mood",
+                            ["Whole website", "Home", "Build my profile", "My portfolio", "Market Sentiment",
                              "Learn & Ask AI"], key=f"rv_page_{fid}")
         st.caption("Your rating")
         stars = st.feedback("stars", key=f"rv_stars_{fid}")

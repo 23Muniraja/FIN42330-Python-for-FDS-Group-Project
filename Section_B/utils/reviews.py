@@ -22,6 +22,18 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "2.1",
+        "title": "A smaller stock sample, look-back buttons and an About page",
+        "notes": [
+            "The stock lists and example portfolios now use a sample of 18 stocks (2 for each sector group), so pages load faster.",
+            "How this mix behaved in the past has buttons for 1, 3, 5 and 10 years, with the numbers in a highlighted box.",
+            "The Market Sentiment page now starts with today's move by sector, and Markets has clearer names.",
+            "New About us page with the creators, their LinkedIn profiles and what each part of the site does.",
+            "The side bar now starts closed.",
+            "The website is now called Pennywise.",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "2.0",
         "title": "Version 2: stocks, three portfolios and a Markets page",
         "notes": [
@@ -53,7 +65,7 @@ UPDATES = [
         "date": "18 Dec 2026", "version": "1.12",
         "title": "Steadier AI and a shorter update list",
         "notes": [
-            "When Google's AI is busy, DAMM Hub now tries again a couple of times before giving up.",
+            "When Google's AI is busy, Pennywise now tries again a couple of times before giving up.",
             "This list shows the 5 latest updates; older ones are in \"Show all updates\".",
         ],
     },
@@ -61,7 +73,7 @@ UPDATES = [
         "date": "18 Dec 2026", "version": "1.11",
         "title": "Shorter lists",
         "notes": [
-            "Market mood now lists 10 headlines (major sources and the most recent); the mood still uses all of them.",
+            "Market Sentiment now lists 10 headlines (major sources and the most recent); the sentiment still uses all of them.",
             "Reviews shows the 5 newest first; older reviews are in a \"Show all reviews\" box.",
         ],
     },
@@ -70,7 +82,7 @@ UPDATES = [
         "title": "One look everywhere, US market, better tour",
         "notes": [
             "The new blue-and-navy look from the Home page now covers every page, in light and dark mode.",
-            "The site says clearly that it follows the US market, and Market mood keeps only headlines that matter for US stocks.",
+            "The site says clearly that it follows the US market, and Market Sentiment keeps only headlines that matter for US stocks.",
             "The tour highlights each top-bar button together with its matching Home card.",
         ],
     },
@@ -79,15 +91,15 @@ UPDATES = [
         "title": "Pages open faster",
         "notes": [
             "The site now gets the market news, sector prices and AI headline scores ready in the background while you look around.",
-            "Market mood, My portfolio, Portfolio manager and Learn open much faster as a result.",
+            "Market Sentiment, My portfolio, Portfolio manager and Learn open much faster as a result.",
         ],
     },
     {
         "date": "18 Dec 2026", "version": "1.8",
         "title": "A friendlier Home page with photos",
         "notes": [
-            "The Home page now has three photo cards: build your profile, check the market mood, ask the AI.",
-            "Cards for your profile, the market mood and the AI chat, in light and dark mode.",
+            "The Home page now has three photo cards: build your profile, check the market sentiment, ask the AI.",
+            "Cards for your profile, the market sentiment and the AI chat, in light and dark mode.",
             "Only the Home page changed; everything else works as before.",
         ],
     },
@@ -96,7 +108,7 @@ UPDATES = [
         "title": "Calmer colours and simpler icons",
         "notes": [
             "New calm colour palette in light and dark mode, with clearer text and borders.",
-            "Charts use colour-blind-safe blue, orange and aqua, and every bar or mood row also has a label or a ▲ / ▼ mark.",
+            "Charts use colour-blind-safe blue, orange and aqua, and every bar or sentiment row also has a label or a ▲ / ▼ mark.",
             "Emoji replaced by simple icons that follow the theme colour.",
             "A clear teal outline shows where you are when you use the keyboard.",
         ],
@@ -128,7 +140,7 @@ UPDATES = [
         "date": "17 Dec 2026", "version": "1.4",
         "title": "Guided tour",
         "notes": [
-            "A 30-second tour of every section when you first open DAMM Hub, with a Skip button.",
+            "A 30-second tour of every section when you first open Pennywise, with a Skip button.",
             "Take it again any time with \"Take the tour\" in the sidebar.",
         ],
     },
@@ -138,7 +150,7 @@ UPDATES = [
         "notes": [
             "Level 5 (Adventurous) now uses risk aversion λ = 1 instead of 2, so it leans clearly more "
             "towards cyclical sectors than level 4.",
-            "More space between the DAMM Hub name and the BETA badge.",
+            "More space between the Pennywise name and the BETA badge.",
             "Navigation in two rows, so every section is always visible.",
             "Fixed: the piggy bank and the home page ticks now show up.",
         ],
@@ -152,14 +164,14 @@ UPDATES = [
             "\"Why this mix?\": a reason for every sector's share, worked out from the optimiser's own numbers.",
             "Compare your portfolio with the levels either side of yours.",
             "Portfolio manager: download your portfolio (JSON or CSV), load it later, see drift and rebalancing.",
-            "Market mood: a 5-day mood trend with a 3-day rolling average.",
+            "Market Sentiment: a 5-day sentiment trend with a 3-day rolling average.",
         ],
     },
     {
         "date": "17 Dec 2026", "version": "1.1",
-        "title": "DAMM Hub redesign (Level 1 changes)",
+        "title": "Pennywise redesign (Level 1 changes)",
         "notes": [
-            "New name: DAMM Hub, for Investing and Learning.",
+            "New name: Pennywise, for Investing and Learning.",
             "Top navigation bar with a tab for every section.",
             "Profile rebuilt as step-by-step cards with a piggy bank that fills as you answer.",
             "\"i\" explanations for every question and its options.",

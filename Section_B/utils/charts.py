@@ -1,5 +1,5 @@
 """
-Charts used across DAMM Hub.
+Charts used across Pennywise.
 
 * Interactive charts (hover to see values) use Altair, which ships with Streamlit:
   portfolio split, risk scores, back-test, target planner and news sentiment.
@@ -173,13 +173,14 @@ def alt_scores(capacity: float, willingness: float):
 
 def _hover_line(df: pd.DataFrame, x: str, series: list[str], colours: list[str], y_title: str,
                 y_format: str, band: tuple[str, str] | None = None, dashed: tuple[str, ...] = (),
-                hline: float | None = None, hline_label: str = ""):
-    """Line chart with a vertical hover rule and a tooltip showing every series at that date."""
+                hline: float | None = None, hline_label: str = "", y_zero: bool = True):
+    """Line chart with a vertical hover rule and a tooltip showing every series at that date.
+    `y_zero=False` lets the money axis start near the data (for a short window the line would be flat from €0)."""
     long = df.melt(id_vars=[x], value_vars=series, var_name="Series", value_name="Value")
     scale = alt.Scale(domain=series, range=colours)
-    base = alt.Chart(long).encode(x=alt.X(f"{x}:T", title=None))
+    base = alt.Chart(long).encode(x=alt.X(f"{x}:T", title=None, axis=alt.Axis(format="%b %Y", tickCount=7, labelOverlap=True)))
     lines = base.mark_line(strokeWidth=2).encode(
-        y=alt.Y("Value:Q", title=y_title,
+        y=alt.Y("Value:Q", title=y_title, scale=alt.Scale(zero=y_zero),
                 axis=alt.Axis(labelExpr="'€' + format(datum.value, ',.0f')")),  # d3 formats can't hold €
         color=alt.Color("Series:N", scale=scale, title=None),
         strokeDash=alt.condition(alt.FieldOneOfPredicate("Series", list(dashed)),
@@ -204,23 +205,25 @@ def _hover_line(df: pd.DataFrame, x: str, series: list[str], colours: list[str],
     return alt.layer(*layers)
 
 
-def alt_backtest(value: pd.Series):
-    """Growth of €1,000 in the example portfolio (past data)."""
+def alt_backtest(value: pd.Series, period: str = ""):
+    """Growth of €1,000 in the example portfolio (past data). `period` (for example "the last 3 years") goes in the title."""
     df = pd.DataFrame({"Date": value.index, "Example portfolio": value.values,
                        "Starting €1,000": value.iloc[0]})
     chart = _hover_line(df, "Date", ["Example portfolio", "Starting €1,000"],
                         [C()["Defensive"], C()["axis"]], None, "€,.0f",
-                        dashed=("Starting €1,000",))
+                        dashed=("Starting €1,000",), y_zero=False)
     # Final value written at the end of the line (v1.5)
     last = pd.DataFrame({"Date": [value.index[-1]], "Value": [value.iloc[-1]],
                          "label": [f"€{value.iloc[-1]:,.0f}"]})
     end_point = alt.Chart(last).mark_point(size=70, filled=True, color=C()["Defensive"]).encode(
-        x="Date:T", y="Value:Q")
+        x="Date:T", y=alt.Y("Value:Q", scale=alt.Scale(zero=False)))
     end_label = alt.Chart(last).mark_text(align="right", dx=-8, dy=-14, fontWeight="bold", fontSize=13,
-                                          color=C()["text"]).encode(x="Date:T", y="Value:Q", text="label:N")
+                                          color=C()["text"]).encode(x="Date:T", y=alt.Y("Value:Q", scale=alt.Scale(zero=False)),
+                                                   text="label:N")
     chart = alt.layer(chart, end_point, end_label)
     return _alt_style(chart.properties(
-        height=300, title="What €1,000 in this mix would have become (past data, not a forecast)"))
+        height=300, title=f"What €1,000 in this mix would have become{' ' + period if period else ''} "
+                          "(past data, not a forecast)"))
 
 
 def alt_projection(fan: pd.DataFrame, target: float):
@@ -234,28 +237,28 @@ def alt_projection(fan: pd.DataFrame, target: float):
 
 
 def alt_sentiment(by_sector: pd.DataFrame, highlight: set[str] | None = None):
-    """Average news mood per sector: blue ▲ = positive, orange ▼ = negative, grey – = neutral."""
+    """Average news sentiment per sector: blue ▲ = positive, orange ▼ = negative, grey – = neutral."""
     df = by_sector.copy()
-    df["Mood"] = np.where(df["avg_sentiment"] > 0.05, "Positive",
+    df["Sentiment"] = np.where(df["avg_sentiment"] > 0.05, "Positive",
                           np.where(df["avg_sentiment"] < -0.05, "Negative", "Neutral"))
     glyph = {"Positive": "▲", "Neutral": "–", "Negative": "▼"}  # never colour alone
     df["Label"] = [f"{glyph[m]} {s} ★" if highlight and s in highlight else f"{glyph[m]} {s}"
-                   for m, s in zip(df["Mood"], df["sector"])]
-    mood_scale = alt.Scale(domain=["Positive", "Neutral", "Negative"],
+                   for m, s in zip(df["Sentiment"], df["sector"])]
+    sentiment_scale = alt.Scale(domain=["Positive", "Neutral", "Negative"],
                            range=[C()["positive"], C()["neutral"], C()["negative"]])
     base = alt.Chart(df).encode(
         y=alt.Y("Label:N", sort=alt.EncodingSortField("avg_sentiment", order="descending"), title=None),
-        x=alt.X("avg_sentiment:Q", title="Average mood (−1 negative … +1 positive)",
+        x=alt.X("avg_sentiment:Q", title="Average sentiment (−1 negative … +1 positive)",
                 scale=alt.Scale(domain=[-1, 1])),
         tooltip=[alt.Tooltip("sector:N", title="Sector"),
-                 alt.Tooltip("avg_sentiment:Q", title="Average mood", format="+.2f"),
+                 alt.Tooltip("avg_sentiment:Q", title="Average sentiment", format="+.2f"),
                  alt.Tooltip("headlines:Q", title="Headlines"),
                  alt.Tooltip("positive:Q", title="Positive"), alt.Tooltip("negative:Q", title="Negative")],
     )
-    bars = base.mark_bar(height=16, cornerRadius=3).encode(color=alt.Color("Mood:N", scale=mood_scale, title=None))
+    bars = base.mark_bar(height=16, cornerRadius=3).encode(color=alt.Color("Sentiment:N", scale=sentiment_scale, title=None))
     zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=C()["axis"]).encode(x="x:Q")
     return _alt_style((bars + zero).properties(height=30 * len(df) + 40,
-                                               title="News mood by sector (★ = in your portfolio)"))
+                                               title="News sentiment by sector (★ = in your portfolio)"))
 
 
 def alt_compare_levels(levels: list[dict]):
@@ -287,19 +290,19 @@ def alt_compare_levels(levels: list[dict]):
                                                  title="How the mix changes with the risk level"))
 
 
-def alt_mood_trend(daily: pd.DataFrame, title: str):
-    """Daily average news mood with its 3-day rolling average (v1.2)."""
+def alt_sentiment_trend(daily: pd.DataFrame, title: str):
+    """Daily average news sentiment with its 3-day rolling average (v1.2)."""
     base = alt.Chart(daily).encode(x=alt.X("date:T", title=None, axis=alt.Axis(format="%a %d %b", tickCount="day")))
     tooltip = [alt.Tooltip("date:T", title="Day", format="%a %d %b"),
-               alt.Tooltip("mood:Q", title="Average mood", format="+.2f"),
+               alt.Tooltip("sentiment:Q", title="Average sentiment", format="+.2f"),
                alt.Tooltip("rolling:Q", title="3-day rolling average", format="+.2f"),
                alt.Tooltip("headlines:Q", title="Headlines")]
     zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=C()["axis"]).encode(y="y:Q")
     rolling = base.mark_line(strokeDash=[5, 4], strokeWidth=2, color=C()["text_secondary"]).encode(
         y=alt.Y("rolling:Q"))
     line = base.mark_line(strokeWidth=2, color=C()["Defensive"]).encode(
-        y=alt.Y("mood:Q", title="Mood (−1 … +1)", scale=alt.Scale(domain=[-1, 1])))
-    points = base.mark_point(size=80, filled=True, color=C()["Defensive"]).encode(y="mood:Q", tooltip=tooltip)
+        y=alt.Y("sentiment:Q", title="Sentiment (−1 … +1)", scale=alt.Scale(domain=[-1, 1])))
+    points = base.mark_point(size=80, filled=True, color=C()["Defensive"]).encode(y="sentiment:Q", tooltip=tooltip)
     return _alt_style((zero + rolling + line + points).properties(height=260, title=title))
 
 

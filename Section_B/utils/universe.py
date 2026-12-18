@@ -26,7 +26,7 @@ SOURCES_CSV = REFERENCE_DIR / "constituents_sources.csv"
 
 LICENCE = "CC BY-SA 4.0"
 LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
-USER_AGENT = "damm-hub-education-project/2.0 (student coursework; python-requests)"
+USER_AGENT = "pennywise-education-project/2.0 (student coursework; python-requests)"
 LISTS = {
     "S&P 500": {"label": "large cap", "url": "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
                 "page": "List of S&P 500 companies"},

@@ -1,5 +1,5 @@
 """
-Shared settings for DAMM Hub: API keys, sector list, risk levels and chart colours.
+Shared settings for Pennywise: API keys, sector list, risk levels and chart colours.
 
 Every other module imports from here, so a change (for example a new risk level
 or a different Gemini model) only has to be made in one place.
@@ -11,9 +11,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # --- Website name ---------------------------------------------------------------
-APP_NAME = "DAMM Hub"
+APP_NAME = "Pennywise"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -148,16 +148,16 @@ for _palette in (COLOURS, DARK_COLOURS):
                     on_action=_palette["on_brand"], muted=_palette["text_secondary"])
 SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds (Foam / Deep Channel)
 
-# --- Market mood: which headlines are listed on the page (v1.11) --------------------------------
+# --- Market Sentiment: which headlines are listed on the page (v1.11) --------------------------------
 # All headlines are still fetched, scored and saved; only the list shown on the page is shortened.
 HEADLINES_SHOWN = 10
 MAJOR_SOURCES = ["Reuters", "CNBC", "Bloomberg", "Financial Times", "Wall Street Journal", "Associated Press"]
 
-# --- Which market? One place for the wording used on Home, Market mood and the READMEs --------------
+# --- Which market? One place for the wording used on Home, Market Sentiment and the READMEs --------------
 MARKET_NOTE = (
-    "DAMM Hub follows the **US stock market**. The example portfolio uses the 11 US sector ETFs, grouped into "
+    "Pennywise follows the **US stock market**. The example portfolio uses the 11 US sector ETFs, grouped into "
     "9 sectors, and their prices are in US dollars. Amounts are shown in euro and currency changes are ignored "
-    "(a simplification), so a real euro investor would also carry currency risk. Market mood reads global "
+    "(a simplification), so a real euro investor would also carry currency risk. Market Sentiment reads global "
     "headlines from Finnhub and keeps only the ones that matter for US sectors. It does not cover the UK, "
     "Ireland or other markets."
 )
@@ -168,6 +168,25 @@ DISCLAIMER = (
     "buy or sell anything. Past performance does not predict future returns, and "
     "you could get back less than you invest."
 )
+
+
+# --- v2.1: the stock sample. Only these 18 stocks (2 for each of the 9 sector groups) are scored, ranked and used in
+# the example portfolios, instead of every S&P 500 company. A small, fixed sample loads in seconds and is easy to
+# check by hand. They are large, well-known S&P 500 companies picked once (Dec 2026); the lists on the Markets page
+# ("Who is in each index") still show every company. To change the sample, edit this table (nothing else).
+SAMPLE_STOCKS = {
+    "TECH": ["AAPL", "MSFT"],
+    "INDM": ["GE", "CAT"],
+    "DISC": ["AMZN", "HD"],
+    "FIN": ["JPM", "V"],
+    "ENRG": ["XOM", "CVX"],
+    "REAL": ["PLD", "AMT"],
+    "HLTH": ["LLY", "JNJ"],
+    "STAP": ["WMT", "PG"],
+    "UTIL": ["NEE", "SO"],
+}
+SAMPLE_SIZE = sum(len(v) for v in SAMPLE_STOCKS.values())     # 18
+SAMPLE_PER_GROUP = max(len(v) for v in SAMPLE_STOCKS.values())  # 2
 
 
 # --- v2: warnings shown wherever stocks are chosen or ranked (Markets and My portfolio) ------------------------

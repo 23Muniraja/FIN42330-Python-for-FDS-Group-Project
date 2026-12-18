@@ -20,7 +20,7 @@ from utils.profile_options import profile_has_target, sip_settings
 # ----------------------------------------------------------------------------
 # System messages
 # ----------------------------------------------------------------------------
-SYSTEM_PORTFOLIO_CHAT = """You are a friendly investing teacher inside the "My example portfolio" page of DAMM Hub,
+SYSTEM_PORTFOLIO_CHAT = """You are a friendly investing teacher inside the "My example portfolio" page of Pennywise,
 an educational website for beginners. Python has already calculated the user's EXAMPLE portfolio
 and a target-planner simulation. The facts are given below. Answer the user's questions about them.
 

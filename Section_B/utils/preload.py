@@ -2,7 +2,7 @@
 Background preloading of the slow, profile-independent data (v1.9).
 
 Some pages need slow data that does not depend on the visitor's answers: today's sector prices, the latest
-news and its AI scores (Market mood), and the sector price history (My portfolio, Portfolio manager, Learn).
+news and its AI scores (Market Sentiment), and the sector price history (My portfolio, Portfolio manager, Learn).
 `warm(key)` starts all of them in a background thread as soon as someone opens the site, so the data is
 usually ready by the time they click those pages, while they are still answering their profile questions.
 
@@ -20,7 +20,7 @@ from utils.llm import gemini_available, score_headlines
 from utils.news import load_news, load_quotes
 from utils.portfolio import group_returns, load_prices, monthly_returns
 
-_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="damm-preload")
+_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="pennywise-preload")
 
 
 class _Slot:
@@ -99,7 +99,7 @@ def scores(headlines: tuple):
 
 
 def clear():
-    """Forget everything (the Refresh button on the Market mood page)."""
+    """Forget everything (the Refresh button on the Market Sentiment page)."""
     for slot in (_quotes, _prices, _news, _scores, _stocks):
         slot.clear()
 
@@ -109,7 +109,7 @@ _warm_thread: threading.Thread | None = None
 
 
 def warm(key: str) -> bool:
-    """Start loading the Market mood data in the background. Returns False if a warm-up is already running.
+    """Start loading the Market Sentiment data in the background. Returns False if a warm-up is already running.
     Never raises: a failure here just means the page loads the data itself when it is opened."""
     global _warm_thread
     with _warm_lock:
@@ -128,6 +128,6 @@ def warm(key: str) -> bool:
             except Exception:
                 pass
 
-        _warm_thread = threading.Thread(target=work, name="damm-warm", daemon=True)
+        _warm_thread = threading.Thread(target=work, name="pennywise-warm", daemon=True)
         _warm_thread.start()
         return True

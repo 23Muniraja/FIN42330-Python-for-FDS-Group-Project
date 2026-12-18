@@ -1,4 +1,4 @@
-# DAMM Hub – Python packages
+# Pennywise – Python packages
 # Install with:  pip install -r requirements.txt
 # Tested with Python 3.11+ and the versions noted on the right.
 

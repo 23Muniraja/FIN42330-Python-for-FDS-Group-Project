@@ -145,13 +145,13 @@ TOPICS = [
         "sources": ["markowitz", "bkm"],
     },
     {
-        "title": "10. Market sentiment: what the news mood can (and can't) tell you",
+        "title": "10. Market sentiment: what the news sentiment can (and can't) tell you",
         "body": (
-            "**Market sentiment** is the overall mood of investors: optimistic or "
+            "**Market sentiment** is the overall attitude of investors: optimistic or "
             "worried. Research by Paul Tetlock (2007) found that very negative "
             "news coverage was followed by short-term pressure on stock prices, which "
             "tended to reverse later.\n\n"
-            "So news mood is a useful *picture of today*, but **not a forecast**. Long-term "
+            "So news sentiment is a useful *picture of today*, but **not a forecast**. Long-term "
             "investors usually shouldn't change their plan because of one day's headlines."
         ),
         "sources": ["tetlock"],
@@ -349,10 +349,10 @@ _TOPIC_EXTRAS = {
         ],
     },
     "market-sentiment": {
-        "hook": "What the news mood can and can't tell you.",
+        "hook": "What the news sentiment can and can't tell you.",
         "alt": "A green and cream striped windsock on a wooden pole in an open field under a soft sky",
         "quiz": [
-            {"q": "News mood is best described as...",
+            {"q": "News sentiment is best described as...",
              "options": ["A picture of today, not a forecast", "A forecast of next week",
                          "A guarantee about prices", "A signal to act"],
              "why": "It is a useful picture of today but not a forecast."},
@@ -444,10 +444,64 @@ HOME_CARDS = [
     {"key": "profile", "image": "card_profile.png", "page": "views/profile.py", "title": "Build my profile",
      "text": "A few questions, no jargon. Your answers stay in this browser.",
      "alt": "An open blank notebook, a pencil and a cup of tea on a wooden table"},
-    {"key": "mood", "image": "card_marketmood.png", "page": "views/sentiment.py", "title": "Market mood",
+    {"key": "sentiment", "image": "card_marketsentiment.png", "page": "views/sentiment.py", "title": "Market Sentiment",
      "text": "How today's news headlines feel, with a five-day trend.",
      "alt": "A brass weathervane with a rooster and compass letters on a weathered wooden post against a soft sky"},
     {"key": "ask", "image": "card_ask.png", "page": "views/learn.py", "title": "Learn & Ask AI",
      "text": "Learn the basics and ask any beginner question in plain English.",
      "alt": "A wooden rowing boat tied at a quiet harbour at sunrise"},
+]
+
+
+# --- About us page (v2.1): who made Pennywise and what each part of the site does --------------------------------
+# Names are the contributors listed in the README. The link is each person's own LinkedIn profile.
+CREATORS = [
+    {"name": "Muniraja Meenatchi Sundaram", "initials": "MM", "url": "https://www.linkedin.com/in/23-muniraja-m"},
+    {"name": "David Fernandes", "initials": "DF", "url": "https://www.linkedin.com/in/davidfernandes11"},
+    {"name": "Malavika P Ranjith", "initials": "MR", "url": "https://www.linkedin.com/in/malavika-p-ranjith"},
+    {"name": "Anirudh Seshagiri", "initials": "AS", "url": "https://www.linkedin.com/in/anirudh-seshagiri"},
+]
+
+ABOUT_INTRO = (
+    "Pennywise is a free, plain-English website that helps beginners learn how an investment portfolio is built. "
+    "You answer a few friendly questions, and the site shows an **example portfolio** worked out from past data, "
+    "explains why it looks that way, and lets you explore the market, today's news sentiment and the basics of "
+    "investing. We built it for the UCD course FIN42330 Python for Financial Data Science."
+)
+
+# icon (Streamlit Material name), title, one plain-English line, page it describes
+ABOUT_FEATURES = [
+    {"icon": "savings", "title": "Build my profile",
+     "text": "A few quick cards about you and a 10-question risk quiz. Each answer drops a coin in the piggy bank. "
+             "Your answers stay in this browser tab."},
+    {"icon": "bar_chart", "title": "My portfolio",
+     "text": "Your risk level, a cash buffer and three example portfolios of stocks across 9 sector groups, with the "
+             "reasons for every choice. Look back over 1, 3, 5 or 10 years, and see how long a target might take."},
+    {"icon": "monitoring", "title": "Markets",
+     "text": "The top performing stocks of each sector, by our score or by return, plus the lists of companies in the "
+             "S&P 500, the S&P SmallCap 600 and the sector indices."},
+    {"icon": "tune", "title": "Portfolio manager",
+     "text": "Download your example portfolio, load it later and see how far it has drifted from its targets, with "
+             "examples of how to get back on track."},
+    {"icon": "newspaper", "title": "Market Sentiment",
+     "text": "Today's move by sector and the sentiment of the latest US market news, rated by AI, with a 5-day trend."},
+    {"icon": "menu_book", "title": "Learn & Ask AI",
+     "text": "Investing basics in plain English from trusted sources, with short quizzes, and an AI that answers "
+             "beginner questions."},
+    {"icon": "star", "title": "Reviews & updates",
+     "text": "Leave a review of the site and read what the developers have changed."},
+    {"icon": "contrast", "title": "Light, dark and a tour",
+     "text": "Switch between light and dark mode at any time, and take a 30-second guided tour of every part of the site."},
+]
+
+ABOUT_PRINCIPLES = [
+    "**Python does the maths.** The risk score, the portfolio optimiser, the stock score and the back-tests are "
+    "calculated in Python. The AI (Google Gemini) only explains numbers it is given. It never chooses weights and "
+    "never says buy or sell.",
+    "**Your details stay with you.** There are no accounts. What you enter lives in this browser tab only, and your "
+    "name and gender are never sent to the AI.",
+    "**Real data, named sources.** Prices come from Yahoo Finance, news and quotes from Finnhub, the risk-free rate "
+    "(SOFR) from the New York Fed, and the company lists from Wikipedia (CC BY-SA 4.0).",
+    "**Education, not advice.** Pennywise explains ideas with examples. It does not recommend that you buy or sell "
+    "anything, and past performance does not predict future returns.",
 ]

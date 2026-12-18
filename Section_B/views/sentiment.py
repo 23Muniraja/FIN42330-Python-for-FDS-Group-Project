@@ -6,21 +6,14 @@ import streamlit as st
 from utils import charts, preload
 from utils.config import ETF_TO_GROUP, GROUPS, get_finnhub_key, to_group_name
 from utils.llm import gemini_available
-from utils.news import (NewsUnavailable, daily_mood, keep_us_relevant, label, load_history, save_to_history,
+from utils.news import (NewsUnavailable, daily_sentiment, keep_us_relevant, label, load_history, save_to_history,
                         select_display_headlines,
                         sentiment_by_sector, trend_message, word_count_sentiment)
 from utils.portfolio import DataUnavailable, build_portfolio
 from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
 
-st.title(":material/newspaper: Market mood")
-st.markdown(
-    "What's the mood in the news today? We take the latest market headlines from **Finnhub**, "
-    "ask the AI to rate each one from −1 (negative) to +1 (positive), tag its sector and say whether it matters "
-    "for **US stocks**, then average the US-relevant ones with Pandas."
-)
-st.caption("**Market: United States.** Sectors and prices are the 11 US sector ETFs, in US dollars. The news feed is "
-           "global, so headlines that only matter elsewhere are left out. News mood is a snapshot of today, "
-           "**not a forecast**. See topic 10 on the Learn page.")
+st.title(":material/newspaper: What's the sentiment in the market today?")
+
 
 @st.cache_data(ttl=15 * 60, show_spinner="AI is reading the headlines…")
 def cached_scores(headlines: tuple[str, ...]):
@@ -29,13 +22,6 @@ def cached_scores(headlines: tuple[str, ...]):
 
 
 key = get_finnhub_key()
-if st.button(":material/refresh: Refresh news and prices"):
-    cached_news.clear()
-    cached_quotes.clear()
-    cached_scores.clear()
-    preload.clear()
-    st.rerun()
-
 
 # ----------------------------------------------------------------------------
 # Today's sector moves
@@ -44,18 +30,25 @@ st.header("Today's move by sector")
 try:
     quotes, quote_source = cached_quotes(key)
     quotes["Group"] = quotes["Ticker"].map(lambda t: GROUPS[ETF_TO_GROUP[t]]["sector"])
-    show = quotes.sort_values("Change today (%)", ascending=False)[
-        ["Group", "Sector", "Ticker", "Style", "Price ($)", "Change today (%)"]]
+    show = quotes.sort_values("Change today (%)", ascending=False).rename(columns={"Ticker": "ETF ticker"})[
+        ["Group", "Sector", "ETF ticker", "Style", "Price ($)", "Change today (%)"]]
     st.dataframe(show.style.format({"Price ($)": "{:.2f}", "Change today (%)": "{:+.2f}%"}),
                  hide_index=True, width="stretch")
     st.caption(f"Source: {quote_source}.")
 except NewsUnavailable as err:
     st.warning(f"Sector prices aren't available right now. {err}")
 
+if st.button(":material/refresh: Refresh news and prices"):
+    cached_news.clear()
+    cached_quotes.clear()
+    cached_scores.clear()
+    preload.clear()
+    st.rerun()
+
 # ----------------------------------------------------------------------------
 # News sentiment
 # ----------------------------------------------------------------------------
-st.header("News mood by sector")
+st.header("News sentiment by sector")
 try:
     news, news_source = cached_news(key)
 except NewsUnavailable as err:
@@ -82,7 +75,7 @@ else:
 scored["label"] = scored["sentiment"].map(label)
 scored, not_us = keep_us_relevant(scored)             # only headlines that matter for US stocks
 save_to_history(scored, "AI" if scores else "word count")  # keeps the 5-day trend growing
-# The AI tags one of the 11 sectors; show them as DAMM Hub's 9 sector groups (e.g. Materials -> Industrials & Materials)
+# The AI tags one of the 11 sectors; show them as Pennywise's 9 sector groups (e.g. Materials -> Industrials & Materials)
 scored["sector"] = scored["sector"].map(to_group_name)
 
 by_sector = sentiment_by_sector(scored)
@@ -101,21 +94,21 @@ if st.session_state.result:
 k1, k2, k3 = st.columns(3)
 k1.metric("Headlines used", len(scored), help=f"{not_us} other headlines were left out because they don't matter for "
           "US stocks." if not_us else "All headlines were used.")
-k2.metric("Overall mood", f"{scored['sentiment'].mean():+.2f}", label(scored["sentiment"].mean()),
+k2.metric("Overall sentiment", f"{scored['sentiment'].mean():+.2f}", label(scored["sentiment"].mean()),
           delta_color="off")
 covered = by_sector[by_sector["sector"].isin(my_sectors)]
 if not covered.empty:
     w = covered["sector"].map(my_weights)
-    mood = (covered["avg_sentiment"] * w).sum() / w.sum()
-    k3.metric("Mood for your portfolio's sectors", f"{mood:+.2f}", label(mood), delta_color="off",
+    sentiment = (covered["avg_sentiment"] * w).sum() / w.sum()
+    k3.metric("Sentiment for your portfolio's sectors", f"{sentiment:+.2f}", label(sentiment), delta_color="off",
               help="Average sentiment of your sectors that appear in today's news, weighted by your portfolio weights.")
 else:
-    k3.metric("Mood for your portfolio's sectors", "–",
+    k3.metric("Sentiment for your portfolio's sectors", "–",
               help="Finish the questionnaire, or none of your sectors are in today's headlines.")
 
 st.altair_chart(charts.alt_sentiment(by_sector, highlight=my_sectors), width="stretch", theme=None)
 
-# How much news is behind today's mood? (the most recent headlines Finnhub returns)
+# How much news is behind today's sentiment? (the most recent headlines Finnhub returns)
 times = pd.to_datetime(scored["datetime"], utc=True)
 span_hours = (times.max() - times.min()).total_seconds() / 3600
 st.caption(
@@ -125,7 +118,7 @@ st.caption(
     f"Source: {news_source}. Sentiment {method}. Hover over a bar to see its numbers."
 )
 
-shown = select_display_headlines(scored)            # the list only; the mood, chart and trend use all headlines
+shown = select_display_headlines(scored)            # the list only; the sentiment, chart and trend use all headlines
 with st.expander(f"See the headlines ({len(shown)} of {len(scored)})"):
     st.caption(f"Showing {len(shown)} of {len(scored)} headlines: the most recent and major sources.")
     table = shown[["datetime", "sector", "label", "sentiment", "headline", "source", "url"]].copy()
@@ -133,7 +126,7 @@ with st.expander(f"See the headlines ({len(shown)} of {len(scored)})"):
     st.dataframe(
         table, hide_index=True, width="stretch",
         column_config={
-            "datetime": "Time (UTC)", "sector": "Sector", "label": "Mood", "source": "Source",
+            "datetime": "Time (UTC)", "sector": "Sector", "label": "Sentiment", "source": "Source",
             "sentiment": st.column_config.NumberColumn("Score", format="%+.2f"),
             "headline": st.column_config.TextColumn("Headline", width="large"),
             "url": st.column_config.LinkColumn("Link", display_text="open"),
@@ -141,10 +134,10 @@ with st.expander(f"See the headlines ({len(shown)} of {len(scored)})"):
     )
 
 # ----------------------------------------------------------------------------
-# 5-day mood trend (built from headlines saved each time the page is refreshed)
+# 5-day sentiment trend (built from headlines saved each time the page is refreshed)
 # ----------------------------------------------------------------------------
 st.divider()
-st.header(":material/trending_up: 5-day mood trend")
+st.header(":material/trending_up: 5-day sentiment trend")
 st.caption("Every time news is fetched, the scored headlines are saved. Here they're grouped by the day they were "
            "published and averaged, with a 3-day rolling average. Refresh on different days to grow the trend.")
 history = load_history()
@@ -152,18 +145,18 @@ if not history.empty:
     history["sector"] = history["sector"].map(to_group_name)  # older rows use the 11 sector names
 choices = ["All news"] + (["My portfolio's sectors"] if my_sectors else [])
 scope = st.segmented_control("Show", choices, default="All news", key="trend_scope") or "All news"
-daily = daily_mood(history, days=5, sectors=my_sectors if scope != "All news" else None)
+daily = daily_sentiment(history, days=5, sectors=my_sectors if scope != "All news" else None)
 if daily.empty:
     st.info("No saved headlines for this view yet.")
 else:
     headline, detail = trend_message(daily)
-    icon = {"Mood is improving": "▲", "Mood is worsening": "▼", "Mood is steady": "–"}.get(headline, "·")
+    icon = {"Sentiment is improving": "▲", "Sentiment is worsening": "▼", "Sentiment is steady": "–"}.get(headline, "·")
     t1, t2 = st.columns([1, 3])
-    t1.metric("Trend", f"{icon} {headline.replace('Mood is ', '').capitalize()}")
+    t1.metric("Trend", f"{icon} {headline.replace('Sentiment is ', '').capitalize()}")
     t2.markdown(f"**{headline}.** {detail}")
-    st.altair_chart(charts.alt_mood_trend(daily, f"Daily news mood – {scope.lower()} (last {len(daily)} days with news)"),
+    st.altair_chart(charts.alt_sentiment_trend(daily, f"Daily news sentiment – {scope.lower()} (last {len(daily)} days with news)"),
                     width="stretch", theme=None)
-    st.caption(f"Solid line = daily average mood; dashed line = 3-day rolling average. "
+    st.caption(f"Solid line = daily average sentiment; dashed line = 3-day rolling average. "
                f"{int(daily['headlines'].sum())} saved headlines in this window. Days with few headlines are less "
                "reliable. Earlier days scored without AI use a simpler word count, so they aren't fully comparable.")
 
