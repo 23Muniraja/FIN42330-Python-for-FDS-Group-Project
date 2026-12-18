@@ -600,9 +600,7 @@ def test_profile_card_questions_for_every_goal():
         keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
         assert {"p_start", "p_sip"} <= keys, goal                                   # same questions for every goal
         assert (("p_target" in keys) and ("p_year" in keys)) == po.goal_has_target(goal), goal
-        assert "p_freq" not in keys and "p_sipamt" not in keys                      # a new profile starts with SIP No
-        at.radio(key="p_sip").set_value("Yes").run()
-        keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
+        assert at.radio(key="p_sip").value == "Yes"                                 # a new profile starts with SIP Yes
         assert "p_freq" in keys and "p_sipamt" in keys                              # SIP Yes asks how often and how much
         at.radio(key="p_sip").set_value("No").run()
         keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
@@ -610,7 +608,6 @@ def test_profile_card_questions_for_every_goal():
 
 def test_profile_card_saves_sip_and_rejects_low_target_only_where_a_target_exists():
     at = _profile_app_at_goal_step("Retirement")
-    at.radio(key="p_sip").set_value("Yes").run()
     at.number_input(key="p_target").set_value(500); at.number_input(key="p_start").set_value(1000).run()
     next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
     assert at.session_state.step == 1 and "bigger" in at.error[0].value                # blocked: target <= start

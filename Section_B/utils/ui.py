@@ -476,6 +476,8 @@ def goal_inputs(prefix: str, saved: dict) -> None:
         st.caption("This goal has no target amount, so there is no target planner for it. "
                    "Pick House or rent deposit, Further education or Retirement if you want one.")
     plan = sip_settings(saved)
+    if "sip" not in saved and "monthly" not in saved:      # a new profile: SIP is Yes unless the person says No
+        plan = {"sip": True, "frequency": "Monthly", "amount": 100.0}
     st.number_input("How much could you invest to start? (€)", min_value=0, max_value=10_000_000, step=100,
                     value=int(saved.get("start_amount", 1_000)), key=f"{prefix}start",
                     help="A one-off amount you could put in today. It can be €0.")

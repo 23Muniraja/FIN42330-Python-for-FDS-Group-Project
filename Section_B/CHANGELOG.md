@@ -16,6 +16,7 @@ The "Your goal" step is simpler and only asks for a target where one makes sense
   (`goal_inputs` in `utils/ui.py`); the pop-up is no longer a form, so target fields appear as soon as the goal
   changes. The rules are in `utils/profile_options.py` (`goal_fields`, `goal_error`, `sip_settings`,
   `monthly_equivalent`, `merge_goal`).
+- **SIP is Yes by default** for a new profile (amount 100, Monthly); change it to No if you do not want a plan.
 - Readers updated: target planner (My portfolio), AI facts (`build_portfolio_facts` now says "target: none" or
   gives the regular plan), Portfolio manager top-up default, and the tour text.
 - **Fixes found in the browser check.** (1) The "My profile" pop-up could show an old goal after the profile card
