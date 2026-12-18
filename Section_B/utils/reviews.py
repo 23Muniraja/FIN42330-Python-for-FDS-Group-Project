@@ -22,6 +22,14 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "1.11",
+        "title": "Shorter lists",
+        "notes": [
+            "Market mood now lists 10 headlines (major sources and the most recent); the mood still uses all of them.",
+            "Reviews shows the 5 newest first; older reviews are in a \"Show all reviews\" box.",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "1.10",
         "title": "One look everywhere, US market, better tour",
         "notes": [
@@ -155,6 +163,32 @@ def load_reviews() -> list[dict]:
             except (json.JSONDecodeError, OSError):
                 continue                           # one damaged file shouldn't hide the others
     return sorted(reviews, key=lambda r: r.get("saved_at", r.get("time", "")))
+
+
+RECENT_REVIEWS = 5   # reviews shown by default on the Reviews page; the rest go in an expander
+
+
+def review_time(review: dict) -> datetime:
+    """When a review was written. New files have "saved_at" (the same moment as the date-time in the file
+    name); reviews from before v1.6 only have "time" ("16 Dec 2026 10:00"). Unreadable -> the oldest possible."""
+    try:
+        return datetime.fromisoformat(review["saved_at"])
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        return datetime.strptime(review["time"], "%d %b %Y %H:%M")
+    except (KeyError, TypeError, ValueError):
+        return datetime.min
+
+
+def newest_first(reviews: list[dict]) -> list[dict]:
+    return sorted(reviews, key=review_time, reverse=True)
+
+
+def split_recent(reviews: list[dict], n: int = RECENT_REVIEWS) -> tuple[list[dict], list[dict]]:
+    """(the n newest reviews, all the older ones), each newest first."""
+    ordered = newest_first(reviews)
+    return ordered[:n], ordered[n:]
 
 
 def save_review(nickname: str, role: str, page: str, stars: int, liked: str, improve: str) -> bool:

@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 import pandas as pd
 import requests
 
-from utils.config import NEWS_CACHE, QUOTES_CACHE, SECTORS, SENTIMENT_HISTORY
+from utils.config import (HEADLINES_SHOWN, MAJOR_SOURCES, NEWS_CACHE, QUOTES_CACHE, SECTORS,
+                          SENTIMENT_HISTORY)
 
 FINNHUB_URL = "https://finnhub.io/api/v1"
 TIMEOUT = 10  # seconds
@@ -144,6 +145,26 @@ def keep_us_relevant(scored: pd.DataFrame, minimum: int = 5) -> tuple[pd.DataFra
     if len(kept) < minimum:
         return scored, 0
     return kept.reset_index(drop=True), len(scored) - len(kept)
+
+
+def select_display_headlines(scored: pd.DataFrame, n: int = HEADLINES_SHOWN,
+                             major_sources: list[str] = MAJOR_SOURCES) -> pd.DataFrame:
+    """
+    The headlines to LIST on the page (the mood and the trend still use all of them):
+    headlines from major sources first (newest first), then the most recent others, no duplicates, at most n.
+    A source counts as major if its name contains one of `major_sources` (ignoring capitals), so
+    "Bloomberg News" matches "Bloomberg". If fewer than n headlines exist, all are returned.
+    """
+    if scored.empty:
+        return scored.copy()
+    table = scored.copy()
+    table["_when"] = pd.to_datetime(table["datetime"], utc=True)
+    names = [m.lower() for m in major_sources]
+    major = table["source"].astype(str).str.lower().map(lambda s: any(m in s for m in names))
+    ordered = pd.concat([table[major].sort_values("_when", ascending=False),
+                         table[~major].sort_values("_when", ascending=False)])
+    ordered = ordered.drop_duplicates(subset="headline").head(n)
+    return ordered.drop(columns="_when").reset_index(drop=True)
 
 
 def sentiment_by_sector(scored: pd.DataFrame) -> pd.DataFrame:

@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # --- Website name ---------------------------------------------------------------
 APP_NAME = "DAMM Hub"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "1.10"
+APP_VERSION = "1.11"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -142,6 +142,11 @@ for _palette in (COLOURS, DARK_COLOURS):
     _palette.update(ink=_palette["brand_dark"], action=_palette["brand"],
                     on_action=_palette["on_brand"], muted=_palette["text_secondary"])
 SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds (Foam / Deep Channel)
+
+# --- Market mood: which headlines are listed on the page (v1.11) --------------------------------
+# All headlines are still fetched, scored and saved; only the list shown on the page is shortened.
+HEADLINES_SHOWN = 10
+MAJOR_SOURCES = ["Reuters", "CNBC", "Bloomberg", "Financial Times", "Wall Street Journal", "Associated Press"]
 
 # --- Which market? One place for the wording used on Home, Market mood and the READMEs --------------
 MARKET_NOTE = (

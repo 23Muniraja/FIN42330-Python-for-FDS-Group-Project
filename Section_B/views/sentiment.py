@@ -7,6 +7,7 @@ from utils import charts, preload
 from utils.config import ETF_TO_GROUP, GROUPS, get_finnhub_key, to_group_name
 from utils.llm import gemini_available
 from utils.news import (NewsUnavailable, daily_mood, keep_us_relevant, label, load_history, save_to_history,
+                        select_display_headlines,
                         sentiment_by_sector, trend_message, word_count_sentiment)
 from utils.portfolio import DataUnavailable, build_portfolio
 from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
@@ -124,13 +125,15 @@ st.caption(
     f"Source: {news_source}. Sentiment {method}. Hover over a bar to see its numbers."
 )
 
-with st.expander("See all headlines"):
-    table = scored[["datetime", "sector", "label", "sentiment", "headline", "source", "url"]].copy()
+shown = select_display_headlines(scored)            # the list only; the mood, chart and trend use all headlines
+with st.expander(f"See the headlines ({len(shown)} of {len(scored)})"):
+    st.caption(f"Showing {len(shown)} of {len(scored)} headlines: the most recent and major sources.")
+    table = shown[["datetime", "sector", "label", "sentiment", "headline", "source", "url"]].copy()
     table["datetime"] = pd.to_datetime(table["datetime"]).dt.strftime("%d %b %H:%M")
     st.dataframe(
         table, hide_index=True, width="stretch",
         column_config={
-            "datetime": "Time (UTC)", "sector": "Sector", "label": "Mood",
+            "datetime": "Time (UTC)", "sector": "Sector", "label": "Mood", "source": "Source",
             "sentiment": st.column_config.NumberColumn("Score", format="%+.2f"),
             "headline": st.column_config.TextColumn("Headline", width="large"),
             "url": st.column_config.LinkColumn("Link", display_text="open"),

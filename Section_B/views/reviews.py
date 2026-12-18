@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from utils.reviews import UPDATES, load_reviews, save_review
+from utils.reviews import RECENT_REVIEWS, UPDATES, load_reviews, save_review, split_recent
 from utils.ui import disclaimer
 
 ss = st.session_state
@@ -57,7 +57,7 @@ with reviews_col:
                 else:
                     st.error("Sorry, your review couldn't be saved on this computer (the data folder isn't writable).")
 
-    for r in reversed(reviews[-20:]):  # newest first, last 20
+    def show_review(r):
         with st.container(border=True):
             st.markdown(f"**{r['nickname']}** · {r['role']} · {r['time']}  \n"
                         f"{'★' * r['stars']}{'☆' * (5 - r['stars'])} on *{r['page']}*")
@@ -65,6 +65,15 @@ with reviews_col:
                 st.markdown(f":material/thumb_up: {r['liked']}")
             if r.get("improve"):
                 st.markdown(f":material/build: {r['improve']}")
+
+    recent, older = split_recent(reviews)           # newest first; only the newest few are shown by default
+    for r in recent:
+        show_review(r)
+    if older:
+        with st.expander(f"Show all reviews ({len(reviews)})"):
+            st.caption(f"The {RECENT_REVIEWS} newest are above. Here are the {len(older)} older ones, newest first.")
+            for r in older:
+                show_review(r)
 
 # ----------------------------------------------------------------------------
 # Developer updates

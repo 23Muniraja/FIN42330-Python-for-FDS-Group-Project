@@ -36,7 +36,7 @@ TOUR_STEPS = [
      "text": "Top bar or Home card, the same page: today's moves for the US sector groups and the mood of the "
              "latest news that matters to them, rated by AI, plus a 5-day trend."},
     {"title": "Learn & Ask AI", "target": [".st-key-nav_learn", ".st-key-home_card_ask"],
-     "text": "Top bar or the Ask AI card on Home, the same page: investing basics in plain English from trusted "
+     "text": "Top bar or the Learn & Ask AI card on Home, the same page: investing basics in plain English from trusted "
              "sources, and an AI that answers beginner questions."},
     {"title": "Reviews & updates", "target": ".st-key-nav_reviews",
      "text": "Tell us what works and what doesn't, and see what the developers changed."},

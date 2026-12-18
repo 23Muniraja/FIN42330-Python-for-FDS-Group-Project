@@ -8,6 +8,7 @@ Run from the Section_B folder (needs data/sector_prices_monthly.csv, made by ref
 No API keys are needed: AI calls are replaced by fakes, so nothing is sent anywhere.
 """
 import json, sys
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 import numpy as np, pandas as pd, pytest
@@ -325,3 +326,92 @@ def test_preload_does_not_keep_a_failed_ai_answer():
     assert slot.get("h")[0] is None
     assert slot.get("h")[0] == [{"id": 0}]          # asked again, because the first answer was a failure
     assert slot.get("h")[0] == [{"id": 0}] and not answers   # the good answer is kept
+
+
+# ---------------------------------------------------------------------------------------------
+# v1.11: 10 of 40 headlines on Market mood, 5 newest reviews on the Reviews page
+# ---------------------------------------------------------------------------------------------
+def _headlines(n=40, majors=()):
+    import pandas as pd
+    times = pd.date_range("2026-12-18 12:00", periods=n, freq="-30min", tz="UTC")      # item 0 is the newest
+    return pd.DataFrame({"datetime": times, "headline": [f"Headline {i}" for i in range(n)],
+                         "source": ["Minor Blog" if i not in majors else "Reuters" for i in range(n)],
+                         "sentiment": 0.0, "sector": "General", "label": "Neutral", "url": ""})
+
+def test_forty_headlines_are_all_scored_but_ten_are_shown():
+    from utils.news import select_display_headlines
+    heads = [f"Headline {i}" for i in range(40)]
+    fake = json.dumps([{"id": i, "sentiment": 0.1, "sector": "Energy", "us_relevant": True} for i in range(40)])
+    with mock.patch.object(llm, "ask_gemini", return_value=(fake, None)):
+        scores, err = llm.score_headlines(heads)
+    assert err is None and len(scores) == 40                      # the AI call still covers all 40
+    assert len(select_display_headlines(_headlines(40))) == 10    # only 10 are listed
+
+def test_major_sources_come_first_newest_first_and_the_rest_are_most_recent():
+    from utils.config import MAJOR_SOURCES
+    from utils.news import select_display_headlines
+    assert MAJOR_SOURCES == ["Reuters", "CNBC", "Bloomberg", "Financial Times", "Wall Street Journal", "Associated Press"]
+    shown = select_display_headlines(_headlines(40, majors={30, 35, 20}))
+    assert list(shown["headline"][:3]) == ["Headline 20", "Headline 30", "Headline 35"]   # majors, newest first
+    assert list(shown["headline"][3:]) == [f"Headline {i}" for i in range(7)]              # then the most recent others
+    assert len(shown) == 10
+    df = _headlines(5); df.loc[0, "source"] = "The Wall Street Journal"; df.loc[1, "source"] = "bloomberg news"
+    assert set(select_display_headlines(df, n=2)["headline"]) == {"Headline 0", "Headline 1"}   # name match is loose
+
+def test_no_duplicate_headlines_and_fewer_than_ten_shows_all():
+    from utils.news import select_display_headlines
+    df = _headlines(14, majors={3})
+    df.loc[5, "headline"] = df.loc[3, "headline"]                 # the same headline twice
+    shown = select_display_headlines(df)
+    assert shown["headline"].is_unique and len(shown) == 10
+    assert len(select_display_headlines(_headlines(6))) == 6 and len(select_display_headlines(_headlines(0))) == 0
+
+def test_us_filter_still_runs_before_the_selection():
+    from utils.news import keep_us_relevant, select_display_headlines
+    df = _headlines(40); df["us"] = [i % 4 != 0 for i in range(40)]      # 10 non-US headlines
+    kept, dropped = keep_us_relevant(df)
+    shown = select_display_headlines(kept)
+    assert dropped == 10 and len(kept) == 30 and len(shown) == 10
+    assert shown["headline"].isin(kept["headline"]).all()               # nothing the filter dropped is shown
+
+def _review(nick, saved_at=None, time=None):
+    r = {"nickname": nick, "role": "Tester", "page": "Home", "stars": 4, "liked": "ok", "improve": ""}
+    if saved_at: r["saved_at"] = saved_at
+    r["time"] = time or (saved_at and datetime.fromisoformat(saved_at).strftime("%d %b %Y %H:%M")) or ""
+    return r
+
+def test_reviews_sorted_newest_first_and_only_five_by_default():
+    from utils.reviews import newest_first, split_recent
+    items = [_review(f"R{i}", f"2026-12-1{i}T10:00:00") for i in range(8)]       # R7 newest
+    items.append(_review("Old", time="31 Oct 2026 09:00"))                       # old data/reviews.json style
+    assert [r["nickname"] for r in newest_first(items)][:3] == ["R7", "R6", "R5"]
+    assert newest_first(items)[-1]["nickname"] == "Old"
+    recent, older = split_recent(items)
+    assert [r["nickname"] for r in recent] == ["R7", "R6", "R5", "R4", "R3"] and len(older) == 4
+    assert split_recent(items[:3]) == (newest_first(items[:3]), [])               # 3 reviews: nothing in the expander
+
+def test_old_reviews_json_is_still_read_and_sorted(tmp_path, monkeypatch):
+    from utils import reviews
+    monkeypatch.setattr(reviews, "REVIEWS_DIR", tmp_path / "reviews")
+    monkeypatch.setattr(reviews, "REVIEWS_FILE", tmp_path / "old.json")
+    (tmp_path / "old.json").write_text(json.dumps([_review("Dec16", time="16 Dec 2026 10:00"),
+                                                   _review("Nov30", time="30 Nov 2026 10:00")]))
+    reviews.save_review("New", "Classmate", "Home", 5, "Nice", "")
+    loaded = reviews.load_reviews()
+    assert [r["nickname"] for r in reviews.newest_first(loaded)] == ["New", "Dec16", "Nov30"]   # Nov after Dec was the old string-sort bug
+    (tmp_path / "reviews" / "broken.json").write_text("{not json")
+    assert len(reviews.load_reviews()) == 3                                                       # damaged file skipped as before
+
+def test_reviews_page_shows_five_and_the_rest_in_a_closed_expander():
+    from streamlit.testing.v1 import AppTest
+    items = [_review(f"Person{i}", f"2026-12-{10 + i:02d}T10:00:00") for i in range(8)]     # Person7 newest
+    with mock.patch("utils.reviews.load_reviews", return_value=items):
+        at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "views" / "reviews.py"),
+                               default_timeout=30).run()
+    assert not at.exception
+    box = next(e for e in at.expander if e.label.startswith("Show all reviews"))
+    assert box.label == "Show all reviews (8)" and not box.proto.expanded
+    inside = " ".join(m.value for m in box.markdown)
+    outside = " ".join(m.value for m in at.markdown)
+    assert all(f"Person{i}" in inside for i in (0, 1, 2)) and not any(f"Person{i}" in inside for i in (3, 4, 5, 6, 7))
+    assert all(f"Person{i}" in outside for i in (3, 4, 5, 6, 7))

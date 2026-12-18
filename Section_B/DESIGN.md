@@ -250,7 +250,7 @@ Status: **built in v1.8 (Home) and applied to the whole site in v1.10 (18 Dec 20
 **Photo rules (new).**
 - Photos show scenes, not posed people. No faces, and no stock-photo couples (as in the anti-references above).
 - Each photo has meaningful alt text.
-- Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketmood.png` (Market mood; replaced the example-portfolio card on 18 Dec), `card_ask.png` (Ask AI). `card_portfolio.png` is kept in the folder but not used.
+- Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketmood.png` (Market mood; replaced the example-portfolio card on 18 Dec), `card_ask.png` (Learn & Ask AI). `card_portfolio.png` is kept in the folder but not used.
 - Photos are committed to git with the rest of the assets, not in `data/`.
 - Keep image files under about 2 MB each, or compress them before committing.
 

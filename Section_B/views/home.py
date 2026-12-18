@@ -1,6 +1,6 @@
 """
 Home page, photo-led cards (v1.8, DESIGN.md "photo-led cards"): a headline and three photo cards
-(profile, market mood, Ask AI); the profile card is the way in, so there is no separate start button. Views only draw the screen; card text and alt text are in
+(profile, market mood, Learn & Ask AI); the profile card is the way in, so there is no separate start button. Views only draw the screen; card text and alt text are in
 utils/education.py (HOME_CARDS) and the photo helper is utils/photos.py.
 """
 

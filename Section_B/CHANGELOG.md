@@ -1,5 +1,20 @@
 # DAMM Hub – changelog
 
+## v1.11 – 18 Dec 2026
+Two shorter lists. The maths, the AI and the saved data are unchanged.
+- **Market mood lists 10 headlines, not all of them.** All headlines (up to 40) are still fetched, scored by the AI
+  (after the US filter from v1.10) and saved, so the mood, the sector chart and the 5-day trend still use every
+  one. Only the list under "See the headlines" is shortened to 10: headlines from major sources first
+  (newest first), then the most recent others, with no duplicates (`select_display_headlines` in `utils/news.py`).
+  `MAJOR_SOURCES` in `utils/config.py` holds the list: Reuters, CNBC, Bloomberg, Financial Times,
+  Wall Street Journal, Associated Press (a name matches if it contains one of them, ignoring capitals).
+  A note says "Showing 10 of 40 headlines: the most recent and major sources."
+- **Reviews & updates shows the 5 newest reviews.** Newest first by their saved date; older ones are in a closed
+  expander "Show all reviews (N)". Saving, loading and damaged-file handling are unchanged. Reviews from
+  `data/reviews.json` are sorted by their saved date too (this also fixes a month-order slip: "30 Nov" used to
+  sort after "16 Dec" as text).
+- 7 new tests (49 in total).
+
 ## v1.10 – 18 Dec 2026
 **One look for the whole site, the US market stated and applied to the news, and a better tour.**
 - **Theme on every page.** The photo-led colours (navy ink `#14213d`, action blue `#2f6db5`, white page, muted
@@ -19,6 +34,7 @@
   from the current page is skipped.
 - A failed AI scoring answer is no longer kept for 15 minutes, so a short Google outage fixes itself.
 - 5 new tests (42 in total).
+- The third Home card is now titled "Learn & Ask AI" (was "Ask AI"), the same name as its top-bar button; the tour text matches.
 
 ## v1.9 – 18 Dec 2026
 Speed only: no change to how any page looks or what it calculates.

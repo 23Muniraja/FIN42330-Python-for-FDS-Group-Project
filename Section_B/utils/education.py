@@ -198,7 +198,7 @@ HOME_CARDS = [
     {"key": "mood", "image": "card_marketmood.png", "page": "views/sentiment.py", "title": "Market mood",
      "text": "How today's news headlines feel, with a five-day trend.",
      "alt": "A brass weathervane with a rooster and compass letters on a weathered wooden post against a soft sky"},
-    {"key": "ask", "image": "card_ask.png", "page": "views/learn.py", "title": "Ask AI",
-     "text": "Ask any beginner question and get a plain-English answer.",
+    {"key": "ask", "image": "card_ask.png", "page": "views/learn.py", "title": "Learn & Ask AI",
+     "text": "Learn the basics and ask any beginner question in plain English.",
      "alt": "A wooden rowing boat tied at a quiet harbour at sunrise"},
 ]
