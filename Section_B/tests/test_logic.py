@@ -642,3 +642,104 @@ def test_my_profile_editor_shows_the_profile_after_the_profile_card_saves():
     assert at.session_state.profile["goal"] == "Retirement"
     assert at.selectbox(key=f"pe{at.session_state.profile_rev}_goal").value == "Retirement"                       # not the stale first value
     assert at.number_input(key=f"pe{at.session_state.profile_rev}_target").value == 10000
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M1: stock data layer (all offline: downloads are replaced by small hand-made data)
+# ---------------------------------------------------------------------------------------------
+from utils import stockdata as sd
+from utils.portfolio import DataUnavailable
+
+def _months(n, start="2020-01-01"):
+    return pd.date_range(start, periods=n, freq="MS")
+
+def test_beta_matches_a_hand_built_example():
+    idx = _months(70)
+    market = pd.Series(np.sin(np.arange(70)) * 0.04, index=idx)
+    stock = 1.5 * market + 0.01                                    # exactly 1.5 times the market, plus a constant
+    assert abs(sd.beta(stock, market) - 1.5) < 1e-9
+    assert abs(sd.beta(-0.5 * market, market) + 0.5) < 1e-9        # a stock moving the other way has negative beta
+    # only the LAST 60 months count: change the first 10 months completely and nothing moves
+    changed = stock.copy(); changed.iloc[:10] = 9.9
+    assert abs(sd.beta(changed, market) - 1.5) < 1e-9
+    # a tiny hand calculation: market [1,-1,1,-1] %, stock [2,-2,2,-2] % -> beta 2
+    small_m = pd.Series([0.01, -0.01, 0.01, -0.01], index=_months(4)); small_s = small_m * 2
+    assert abs(sd.beta(small_s, small_m, min_months=4) - 2.0) < 1e-9
+
+def test_beta_is_not_available_with_too_little_history_or_a_flat_market():
+    idx = _months(20)
+    m = pd.Series(np.linspace(-0.02, 0.02, 20), index=idx)
+    assert sd.beta(m * 2, m) is None                               # 20 months < 24
+    assert sd.beta(m * 2, m * 0) is None                           # market never moved
+    assert sd.beta(pd.Series(dtype=float), pd.Series(dtype=float)) is None
+    r = pd.DataFrame({"^GSPC": np.sin(np.arange(40)) * 0.03}, index=_months(40)); r["AAA"] = r["^GSPC"] * 2
+    assert abs(sd.betas(r)["AAA"] - 2) < 1e-9 and "^GSPC" not in sd.betas(r)
+
+def test_sofr_is_converted_to_a_monthly_rate_and_lined_up_with_returns():
+    assert abs(sd.annual_to_monthly(4.0) - (1.04 ** (1 / 12) - 1)) < 1e-12 and abs(sd.annual_to_monthly(0)) < 1e-12
+    days = pd.to_datetime(["2026-01-05", "2026-01-06", "2026-02-02"])
+    daily = pd.Series([4.0, 6.0, 3.0], index=days)                 # January average 5%, February 3%
+    m = sd.sofr_monthly(daily)
+    assert list(m.index) == [pd.Timestamp("2026-01-01"), pd.Timestamp("2026-02-01")]
+    assert abs(m.iloc[0] - (1.05 ** (1 / 12) - 1)) < 1e-12 and abs(m.iloc[1] - (1.03 ** (1 / 12) - 1)) < 1e-12
+    aligned = sd.align_rf(pd.DatetimeIndex(["2026-02-01", "2026-03-01"]), m)
+    assert abs(aligned.iloc[0] - m.iloc[1]) < 1e-15 and abs(aligned.iloc[1] - m.iloc[1]) < 1e-15   # a month with no SOFR yet uses the last one
+
+def test_sofr_uses_the_saved_copy_when_the_download_fails(tmp_path):
+    cache = tmp_path / "sofr.csv"
+    good = pd.Series([4.1, 4.2], index=pd.to_datetime(["2026-12-01", "2026-12-02"]), name="SOFR")
+    series, note = sd.load_sofr(cache=cache, fetcher=lambda: good, sleep=lambda s: None)
+    assert "live" in note and cache.exists()
+    def broken(): raise ConnectionError("offline")
+    series, note = sd.load_sofr(cache=cache, fetcher=broken, sleep=lambda s: None)
+    assert list(series.round(2)) == [4.1, 4.2] and "saved SOFR" in note and "failed" in note       # says so
+    with pytest.raises(DataUnavailable):
+        sd.load_sofr(cache=tmp_path / "none.csv", fetcher=broken, sleep=lambda s: None)
+
+def test_retries_back_off_then_give_up():
+    waits, calls = [], []
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3: raise RuntimeError("busy")
+        return "ok"
+    assert sd.with_retries(flaky, waits=(2, 5, 10), sleep=waits.append) == "ok" and waits == [2, 5]
+    waits.clear()
+    with pytest.raises(RuntimeError):
+        sd.with_retries(lambda: (_ for _ in ()).throw(RuntimeError("down")), waits=(1, 2), sleep=waits.append)
+    assert waits == [1, 2]
+
+def test_missing_pe_shows_not_available_and_is_never_guessed(tmp_path):
+    assert sd.format_metric(None, "pe") == "not available" and sd.format_metric(float("nan"), "pe") == "not available"
+    assert sd.format_metric(23.456, "pe") == "23.5" and sd.format_metric(0.1234, "pct") == "12.3%"
+    class FakeTicker:                                              # Yahoo has no P/E for this company, and a negative one for another
+        def __init__(self, t): self.info = {"debtToEquity": 80.0, "returnOnEquity": 0.2} if t == "LOSS" else {"trailingPE": -5}
+    with mock.patch("yfinance.Ticker", FakeTicker):
+        a, b = sd.fetch_fundamentals("LOSS"), sd.fetch_fundamentals("NEG")
+    assert a["pe"] is None and a["debt_to_equity"] == 80.0 and b["pe"] is None     # a negative P/E is not shown either
+    table, note = sd.load_fundamentals(["LOSS"], cache=tmp_path / "f.csv", fetcher=lambda t: a, pause=0, sleep=lambda s: None)
+    assert pd.isna(table.loc["LOSS", "pe"]) and sd.format_metric(table.loc["LOSS", "pe"], "pe") == "not available"
+
+def test_fundamentals_and_prices_use_the_saved_copy_offline(tmp_path):
+    day = date(2026, 12, 1)
+    calls = []
+    def fetch(t): calls.append(t); return {"pe": 20.0, "debt_to_equity": 50.0, "roe": 0.1}
+    cache = tmp_path / "f.csv"
+    sd.load_fundamentals(["AAA"], cache=cache, fetcher=fetch, today=day, pause=0, sleep=lambda s: None)
+    sd.load_fundamentals(["AAA"], cache=cache, fetcher=fetch, today=date(2026, 12, 4), pause=0, sleep=lambda s: None)
+    assert calls == ["AAA"]                                         # fresh enough: not fetched again
+    def offline(t): raise ConnectionError("offline")
+    table, note = sd.load_fundamentals(["AAA", "BBB"], cache=cache, fetcher=offline, today=date(2026, 12, 20), pause=0, sleep=lambda s: None)
+    assert table.loc["AAA", "pe"] == 20.0 and pd.isna(table.loc["BBB", "pe"]) and "saved values used" in note
+    # prices
+    idx = _months(30)
+    frame = pd.DataFrame({"^GSPC": np.arange(30) + 100.0, "AAA": np.arange(30) + 50.0}, index=idx)
+    pc = tmp_path / "p.csv"
+    px, note = sd.load_stock_prices(["AAA"], cache=pc, downloader=lambda t: frame, sleep=lambda s: None)
+    assert "live" in note and list(px.columns) == ["^GSPC", "AAA"]
+    def no_net(t): raise ConnectionError("offline")
+    px, note = sd.load_stock_prices(["AAA"], cache=pc, downloader=no_net, sleep=lambda s: None)
+    assert len(px) == 30 and "saved copy" in note and "failed" in note
+    with pytest.raises(DataUnavailable):
+        sd.load_stock_prices(["ZZZ"], cache=pc, downloader=no_net, sleep=lambda s: None)       # nothing saved for this stock
+    with pytest.raises(DataUnavailable):
+        sd.load_stock_prices(["AAA"], cache=tmp_path / "none.csv", downloader=no_net, sleep=lambda s: None)

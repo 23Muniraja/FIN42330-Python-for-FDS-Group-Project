@@ -25,6 +25,10 @@ NEWS_CACHE = DATA_DIR / "news_cache.csv"
 QUOTES_CACHE = DATA_DIR / "quotes_cache.csv"
 REVIEWS_FILE = DATA_DIR / "reviews.json"
 SENTIMENT_HISTORY = DATA_DIR / "sentiment_history.csv"  # scored headlines kept for the 5-day trend
+# v2 stock data (saved copies, not committed; see utils/stockdata.py)
+STOCK_PRICES_CACHE = DATA_DIR / "stock_prices_monthly.csv"   # monthly prices of single stocks, ^GSPC and sector ETFs
+SOFR_CACHE = DATA_DIR / "sofr_daily.csv"                      # daily SOFR (percent a year) from the NY Fed
+FUNDAMENTALS_CACHE = DATA_DIR / "fundamentals_cache.csv"      # P/E, debt-to-equity, ROE per stock
 
 # --- API keys (read from the .env file next to app.py) -----------------------
 load_dotenv(BASE_DIR / ".env")
