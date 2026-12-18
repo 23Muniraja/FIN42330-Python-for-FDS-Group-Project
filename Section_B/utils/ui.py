@@ -25,6 +25,7 @@ SESSION_DEFAULTS = {
     "prev_coins": 0,        # piggy-bank coins last time (for the fill animation)
     "portfolio_chat": [],   # chat about the user's portfolio [{"role", "content"}]
     "chat": [],             # Ask AI chat on the Learn page
+    "profile_rev": 0,       # bumped whenever the profile changes elsewhere, so the My profile pop-up draws fresh widgets
     "learn_topic": None,    # slug of the Learn topic being read (None = the card grid)
     "learn_read": [],       # slugs of topics opened this visit
     "learn_scores": {},     # slug -> {"score", "total", "picks"} from the "Check yourself" quizzes
@@ -435,21 +436,23 @@ def theme_controls():
 
 PROFILE_WIDGET_KEYS = ("p_name", "p_age", "p_gender", "p_occupation", "p_goal", "p_target", "p_year",
                        "p_start", "p_sip", "p_freq", "p_sipamt",
-                       "pe_name", "pe_age", "pe_gender", "pe_occupation", "pe_goal", "pe_target", "pe_year", "pe_start", "pe_sip", "pe_freq", "pe_sipamt",
                        "plan_target", "plan_start", "plan_sipamt")
 
 
 def reset_editor_widgets() -> None:
-    """Forget the "My profile" pop-up's widget values so it reads the profile again (call after the profile
-    changes anywhere else: the profile cards or the target planner)."""
-    for key in PROFILE_WIDGET_KEYS:
-        if key.startswith("pe_"):
-            st.session_state.pop(key, None)
+    """Make the "My profile" pop-up draw brand-new widgets, so it shows the current profile and never an old
+    value kept by the browser (call after the profile changes anywhere else: profile cards or target planner).
+    The pop-up's widget keys start with editor_prefix(), which changes each time."""
+    st.session_state.profile_rev = st.session_state.get("profile_rev", 0) + 1
+
+
+def editor_prefix() -> str:
+    return f"pe{st.session_state.get('profile_rev', 0)}_"
 
 
 def goal_inputs(prefix: str, saved: dict) -> None:
     """
-    The goal questions, the same for the profile card ("p_") and the My profile pop-up ("pe_"):
+    The goal questions, the same for the profile card ("p_") and the My profile pop-up (editor_prefix()):
     goal; target value and year only for goals that have a target; then the starting amount, the
     regular plan (SIP) yes/no, and (only for Yes) how often and how much. Not in a form, so the
     questions below the goal change as soon as the goal changes.
@@ -511,6 +514,7 @@ def save_profile_changes(changes: dict) -> None:
     """
     from utils.profile_options import merge_goal
     old = st.session_state.profile or {}
+    reset_editor_widgets()
     if "goal" in changes:                      # new goal fields replace the old ones (no stale target or SIP)
         st.session_state.profile = merge_goal(old, changes)
     else:
@@ -532,17 +536,18 @@ def profile_editor():
             if st.button(":material/savings: Build my profile", key="pe_build", type="primary", width="stretch"):
                 st.switch_page("views/profile.py")
             return
+        pre = editor_prefix()
         st.markdown("**My profile** · changes apply everywhere straight away")
-        name = st.text_input("First name", value=profile.get("name", ""), max_chars=40, key="pe_name")
+        name = st.text_input("First name", value=profile.get("name", ""), max_chars=40, key=f"{pre}name")
         c1, c2 = st.columns(2)
-        age = c1.number_input("Age", 18, 100, int(profile.get("age", 25)), key="pe_age")
+        age = c1.number_input("Age", 18, 100, int(profile.get("age", 25)), key=f"{pre}age")
         gender = c2.selectbox("Gender (optional)", GENDERS, index=index_of(GENDERS, profile.get("gender")),
-                              key="pe_gender")
+                              key=f"{pre}gender")
         occupation = st.selectbox("Occupation", OCCUPATIONS, index=index_of(OCCUPATIONS, profile.get("occupation")),
-                                  key="pe_occupation")
-        goal_inputs("pe_", profile)
-        if st.button("Save changes", type="primary", width="stretch", key="pe_save"):
-            fields, error = read_goal_inputs("pe_")
+                                  key=f"{pre}occupation")
+        goal_inputs(pre, profile)
+        if st.button("Save changes", type="primary", width="stretch", key=f"{pre}save"):
+            fields, error = read_goal_inputs(pre)
             if not name.strip():
                 st.error("Please enter a first name.")
             elif error:
