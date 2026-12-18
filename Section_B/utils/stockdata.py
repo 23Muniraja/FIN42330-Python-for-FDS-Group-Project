@@ -24,7 +24,7 @@ from utils.portfolio import DataUnavailable
 
 MARKET_TICKER = "^GSPC"
 BETA_MONTHS = 60          # months of returns used for beta
-BETA_MIN_MONTHS = 24      # fewer than this and beta is "not available"
+BETA_MIN_MONTHS = 36      # fewer than 3 years of monthly returns and beta is "not available"
 NOT_AVAILABLE = "not available"
 RETRY_WAITS = (2, 5, 10)  # seconds to wait before retry 1, 2, 3 (so up to 4 tries)
 FUNDAMENTALS_MAX_AGE_DAYS = 7
