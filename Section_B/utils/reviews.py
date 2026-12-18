@@ -22,6 +22,15 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "1.14",
+        "title": "A simpler goal step",
+        "notes": [
+            "There are now five goals. Only House or rent deposit, Further education and Retirement ask for a target amount and year.",
+            "Every goal asks the same: how much you could start with, and whether you would like a regular investment plan (monthly or yearly).",
+            "My portfolio skips the target planner, with a short note, when your goal has no target.",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "1.13",
         "title": "A friendlier Learn page",
         "notes": [

@@ -260,3 +260,9 @@ Status: **Home built in v1.8; the palette applied to the whole site in v1.10 (18
 - Progress words, not colour alone: "✓ Read", "✓ Quiz 2/3". Session state keys: `learn_topic`, `learn_read`, `learn_scores`.
 - Files: `views/learn.py`, `utils/learn_activities.py`, `utils/education.py`, `utils/ui.py` (shared card helpers), `views/home.py` (uses them).
 - Checked in dark mode only so far; light mode and phone width remain to be checked.
+
+# Part E: v1.14 goal card
+
+- Goal card: five goals; target value and year shown only for House or rent deposit, Further education and Retirement; start amount; SIP Yes/No (radio), and for Yes a Monthly/Annual radio and an amount.
+- The same widgets (`goal_inputs` in `utils/ui.py`) are used by the profile card (keys `p_*`) and the My profile pop-up (keys start with `editor_prefix()`, which changes when the profile changes). The pop-up is not a form.
+- The planner section on My portfolio shows an info note instead of the planner when the goal has no target.

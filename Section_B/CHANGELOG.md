@@ -1,5 +1,30 @@
 # DAMM Hub – changelog
 
+## v1.14 – 18 Dec 2026
+The "Your goal" step is simpler and only asks for a target where one makes sense.
+- **Five goals.** Building general savings, House or rent deposit, Further education, Retirement, Not sure yet.
+  "Travel or a big purchase" is removed (an old profile with it is read as "Not sure yet").
+- **Target only where chosen.** Target portfolio value and target year are asked only for House or rent deposit,
+  Further education and Retirement. For the other two goals there is no target, no target year and no target
+  planner: the My portfolio page shows a short note that says why. The rule "target must be bigger than the
+  starting amount" now applies only where a target exists.
+- **Same questions for every goal.** (1) How much could you invest to start? (2) Would you like to follow a
+  systematic investment plan (SIP)? Yes / No. (3) Only for Yes: how often (Monthly or Annual) and how much each
+  time. The old "every month" question is replaced. A profile that only has the old monthly amount is read as a
+  monthly SIP (0 means No). An annual amount is spread over 12 months in the planner.
+- **One set of goal questions in two places.** The profile card and the "My profile" pop-up use the same code
+  (`goal_inputs` in `utils/ui.py`); the pop-up is no longer a form, so target fields appear as soon as the goal
+  changes. The rules are in `utils/profile_options.py` (`goal_fields`, `goal_error`, `sip_settings`,
+  `monthly_equivalent`, `merge_goal`).
+- Readers updated: target planner (My portfolio), AI facts (`build_portfolio_facts` now says "target: none" or
+  gives the regular plan), Portfolio manager top-up default, and the tour text.
+- **Fixes found in the browser check.** (1) The "My profile" pop-up could show an old goal after the profile card
+  or the planner changed the profile; its widgets now get new keys each time the profile changes
+  (`profile_rev`, `editor_prefix`). (2) A leftover variable made My portfolio fail for goals without a target
+  (caught by a test).
+- 14 new tests (66 in total).
+
+
 ## v1.13 – 18 Dec 2026
 The Learn page is now a grid of photo cards with live examples and a short quiz on every topic (Option B).
 The Ask AI chat tab, the topic text and the sources are unchanged.

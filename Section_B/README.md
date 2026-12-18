@@ -56,7 +56,7 @@ Section_B/
 │   ├── tour.py               guided tour steps
 │   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
 │   └── profile_options.py    choices for the profile fields
-├── tests/test_logic.py       57 automated tests
+├── tests/test_logic.py       66 automated tests
 ├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos)
 ├── data/                     saved copies: prices, news, quotes, mood history (CSV), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
@@ -192,7 +192,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `57 passed` |
+| `python -m pytest tests -q` | `66 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |
