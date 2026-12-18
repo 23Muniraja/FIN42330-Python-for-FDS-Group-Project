@@ -9,18 +9,20 @@ import pandas as pd
 import streamlit as st
 
 from utils import charts
-from utils.config import GROUPS, MIN_SECTOR_WEIGHT, RISK_LEVELS, get_finnhub_key
+from utils.config import GROUPS, MIN_SECTOR_WEIGHT, RISK_LEVELS, STOCK_WARNINGS, get_finnhub_key
 from utils.explain import reasons_for_ai, stock_reasons, why_this_mix
 from utils.manager import make_record, record_to_csv, record_to_json
 from utils.news import NewsUnavailable
 from utils.llm import (build_portfolio_facts, fallback_explanation, gemini_available,
                        portfolio_chat_reply)
 from utils import stockdata as sd
+from utils import stocknews
 from utils.portfolio import (PORTFOLIO_KINDS, DataUnavailable, compare_levels, group_betas, performance_stats,
                              ratio_stats)
 from utils.stockscore import ranked_screen, screen_table
 from utils.stockportfolio import (apply_weight_edits, backtest_value, build_mixes, contribution_split,
                                   portfolio_returns)
+from utils.llm import score_headlines
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
 from utils.profile_options import current_goal, monthly_equivalent, profile_has_target, sip_settings
@@ -81,6 +83,7 @@ kinds = list(mixes)
 rf = sd.mean_rf(returns.index, bundle["rf_monthly"]) if bundle else 0.0
 betas = group_betas(returns, bundle["market"]) if bundle else None
 scored = bundle["scored"] if bundle else None
+news_summary = stocknews.summarise(stocknews.load_stock_scores())      # saved news scores of single stocks (v2 M6)
 
 st.caption("Three ways to choose the sector weights, each with the same cash share and the same "
            f"{MIN_SECTOR_WEIGHT:.0%}–25% limits: the **risk-level mix** (balances return against risk for your λ), "
@@ -108,18 +111,46 @@ def draw_mix(kind: str):
 
     st.markdown("**The stocks**")
     holdings = stocks[stocks["Ticker"] != "CASH"]
+    labels_all = {t: f"{n} ({t})" for t, n in zip(holdings["Ticker"], holdings["Name"])}
     cash = float(stocks.loc[stocks["Ticker"] == "CASH", "Weight"].sum())
     frame = pd.DataFrame({
         "Stock": holdings["Name"].to_numpy(), "Ticker": holdings["Ticker"].to_numpy(),
         "Sector": holdings["Sector"].to_numpy(),
         "Score": [float(scored.loc[t, "score"]) if scored is not None and t in scored.index else None
                   for t in holdings["Ticker"]],
+        "News (5 days)": [stocknews.sentiment_text(news_summary.loc[t, "sentiment"]) if t in news_summary.index
+                          else stocknews.NOT_AVAILABLE for t in holdings["Ticker"]],
         "Weight (%)": (holdings["Weight"] * 100).to_numpy()})
     st.dataframe(frame, hide_index=True, width="stretch", height=300, column_config={
         "Score": st.column_config.NumberColumn("Score (0-100)", format="%.0f",
                                                help="How the stock ranks in its sector on past data. See below."),
         "Weight (%)": st.column_config.NumberColumn("Weight (%)", format="%.2f")})
+    st.warning("\n".join(f"- {w}" for w in STOCK_WARNINGS), icon=":material/warning:")
     rev = ss.stock_edit_rev.get(kind, 0)
+    with st.expander(":material/newspaper: News on these stocks"):
+        st.caption("Recent company headlines from Finnhub, scored from -1 (negative) to +1 (positive) by the AI in batches "
+                   "of 40 (a simple word count if the AI is busy). Only the stocks in this mix are scored, and the "
+                   "result is shown next to the score, not inside it. Saved apart from the sector news history.")
+        mine_tickers = list(holdings["Ticker"])
+        if not get_finnhub_key():
+            st.info("No Finnhub key found, so company news can't be loaded.")
+        elif st.button(":material/refresh: Load news for these stocks", key=f"news_{kind}"):
+            with st.spinner(f"Loading news for {len(mine_tickers)} stocks (about a second each)…"):
+                result_news = stocknews.refresh(mine_tickers, get_finnhub_key(), score_headlines)
+            ss.news_note = (f"Scored {result_news['headlines']} headlines ({result_news['method']}); "
+                            f"{result_news['added']} new." + (f" No answer for: {', '.join(result_news['failed'])}."
+                                                              if result_news["failed"] else ""))
+            st.rerun()
+        if ss.get("news_note"):
+            st.caption(ss.news_note)
+        shown = news_summary[news_summary.index.isin(mine_tickers)]
+        if shown.empty:
+            st.caption("No saved news for these stocks yet. A stock with no headline reads \"not available\".")
+        else:
+            table_news = pd.DataFrame({
+                "Stock": [labels_all.get(t, t) for t in shown.index], "Sentiment": [stocknews.sentiment_text(v) for v in shown["sentiment"]],
+                "Headlines": shown["headlines"].to_numpy(), "Latest headline": shown["latest"].to_numpy()})
+            st.dataframe(table_news, hide_index=True, width="stretch")
     with st.container(border=True, key=f"weight_edit_{kind}"):
         st.markdown("**Change a weight**")
         e1, e2, e3 = st.columns([2, 1, 1])
@@ -148,7 +179,7 @@ def draw_mix(kind: str):
             st.caption("Every S&P 500 stock of this sector group, best score first. Each number is shown with its rank "
                        "from 0 to 100 in the group (100 = best). A number that is missing is skipped in the score and "
                        "reads \"not available\". Past data only.")
-            st.dataframe(screen_table(scored, gid, held), hide_index=True, width="stretch", height=320)
+            st.dataframe(screen_table(scored, gid, held, news_summary), hide_index=True, width="stretch", height=320)
             mine = stocks[stocks["Group"] == gid]
             if mine.empty or mine["Ticker"].isin(["CASH"]).all():
                 st.info("No stock could be ranked for this sector group, so there is nothing to replace.")
@@ -199,10 +230,10 @@ def draw_mix(kind: str):
     if scored is not None:
         with st.expander(":material/lightbulb: Why these stocks?"):
             st.caption("The best stocks of each sector group by our score (an equal-weight average of ranks from 0 to "
-                       "100 on Treynor ratio, beta, P/E, returns against the sector, quality and news). Numbers that "
+                       "100 on Treynor ratio, beta, P/E, returns against the sector and quality). News is shown next to it. Numbers that "
                        "are missing are skipped and named. The score orders stocks on past data; it does not "
                        "predict anything.")
-            for r in stock_reasons(stocks, scored, ss.stock_swaps.get(kind)).to_dict("records"):
+            for r in stock_reasons(stocks, scored, ss.stock_swaps.get(kind), news_summary).to_dict("records"):
                 st.markdown(f"**{r['Name']} ({r['Ticker']})** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
 
 

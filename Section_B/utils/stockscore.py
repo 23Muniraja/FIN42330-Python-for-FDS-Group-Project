@@ -1,7 +1,7 @@
 """
 The stock score and the ranked screen (v2). Plain Python, no Streamlit.
 
-For every stock we work out up to seven numbers (all from past data, all computed here):
+For every stock we work out up to six numbers (all from past data, all computed here):
     Treynor ratio      excess return over SOFR per unit of beta, last 60 months          (higher is better)
     Beta               against the S&P 500, last 60 monthly returns                       (lower is better for a
                                                                                           Defensive sector group,
@@ -10,8 +10,8 @@ For every stock we work out up to seven numbers (all from past data, all compute
     Return, 1 year     the stock's return minus its sector group's return, last 12 months (higher is better)
     Return, 3 years    the same over 36 months                                            (higher is better)
     Quality            return on equity (higher is better); if missing, debt-to-equity (lower is better)
-    News sentiment     average AI score of the stock's recent headlines (milestone 6)     (higher is better)
-Each number is turned into a rank from 0 to 100 among the stocks of the SAME sector group (100 = best), and the
+News sentiment (utils/stocknews.py) is worked out only for the stocks a user holds, so it is shown next to the score
+and is not part of it. Each number is turned into a rank from 0 to 100 among the stocks of the SAME sector group (100 = best), and the
 score is the plain average of the ranks that exist (DEFAULT: equal weights). A number that is missing is skipped,
 and the screen says which ones were skipped. The score is a way to order stocks on past data. It is not advice.
 """
@@ -22,14 +22,14 @@ import pandas as pd
 from utils import stockdata as sd
 from utils.config import GROUPS
 
-METRICS = ["treynor", "beta", "pe", "return_1y", "return_3y", "quality", "sentiment"]
+METRICS = ["treynor", "beta", "pe", "return_1y", "return_3y", "quality"]
 METRIC_LABELS = {"treynor": "Treynor ratio", "beta": "Beta", "pe": "P/E", "return_1y": "1-year return vs sector",
-                 "return_3y": "3-year return vs sector", "quality": "Return on equity", "sentiment": "News sentiment"}
+                 "return_3y": "3-year return vs sector", "quality": "Return on equity"}
 WEIGHTS = {m: 1.0 for m in METRICS}        # DEFAULT: equal weights
 MIN_BETA_FOR_TREYNOR = 0.1                 # Treynor divides by beta, so a beta near zero gives no usable ratio
 MIN_METRICS = 3                            # a stock needs at least this many numbers to be ranked
 PICKS_PER_GROUP = 5                        # DEFAULT: top 5 stocks per sector group
-NEWS_LABEL = "News sentiment"
+NEWS_LABEL = "News sentiment"                # a separate column on the screen (see utils/stocknews.py)
 
 
 def _compound(returns: pd.Series, months: int):
@@ -39,8 +39,7 @@ def _compound(returns: pd.Series, months: int):
 
 
 def stock_metrics(prices: pd.DataFrame, rf_monthly: pd.Series, fundamentals: pd.DataFrame,
-                  group_index_returns: pd.DataFrame, group_of: dict[str, str],
-                  sentiment: pd.Series | None = None) -> pd.DataFrame:
+                  group_index_returns: pd.DataFrame, group_of: dict[str, str]) -> pd.DataFrame:
     """One row per stock with the raw numbers (None / NaN where a number is not available)."""
     rets = sd.stock_returns(prices)
     market = rets[sd.MARKET_TICKER]
@@ -62,8 +61,7 @@ def stock_metrics(prices: pd.DataFrame, rf_monthly: pd.Series, fundamentals: pd.
         f = fundamentals.loc[t] if t in fundamentals.index else pd.Series(dtype=float)
         rows.append({"ticker": t, "group_id": group_of[t], "months": int(r.notna().sum()), "beta": b,
                      "treynor": treynor, "pe": f.get("pe", np.nan), **ret, "roe": f.get("roe", np.nan),
-                     "debt_to_equity": f.get("debt_to_equity", np.nan),
-                     "sentiment": float(sentiment[t]) if sentiment is not None and t in sentiment.index else np.nan})
+                     "debt_to_equity": f.get("debt_to_equity", np.nan)})
     out = pd.DataFrame(rows).set_index("ticker")
     return out.astype({c: float for c in out.columns if c not in ("group_id", "months")})
 
@@ -89,7 +87,6 @@ def score_stocks(metrics: pd.DataFrame, weights: dict | None = None) -> pd.DataF
         roe_rank = _pct_rank(part["roe"], True)
         de_rank = _pct_rank(part["debt_to_equity"].where(part["roe"].isna()), False)   # only where ROE is missing
         ranks.loc[idx, "quality"] = roe_rank.fillna(de_rank)
-        ranks.loc[idx, "sentiment"] = _pct_rank(part["sentiment"], True)
     for m in METRICS:
         out[f"rank_{m}"] = ranks[m]
     weight = pd.Series({m: w[m] for m in METRICS})
@@ -118,10 +115,12 @@ def top_picks(scored: pd.DataFrame, n: int = PICKS_PER_GROUP) -> dict[str, list[
             for gid in GROUPS}     # "CASH" is reserved for the cash holding (it is also a real company's ticker)
 
 
-def screen_table(scored: pd.DataFrame, group_id: str, held: set | None = None) -> pd.DataFrame:
+def screen_table(scored: pd.DataFrame, group_id: str, held: set | None = None,
+                 news: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     The ranked screen of one sector group as text for the page: every number with its 0-100 rank in brackets, for
-    example "2.46 (rank 12)". A number that is missing reads "not available". Stocks that could not be ranked come last.
+    example "2.46 (rank 12)". A number that is missing reads "not available". The news column comes from `news`
+    (utils/stocknews.summarise) for the stocks that have it; it is not part of the score. Stocks that could not be ranked come last.
     """
     held = held or set()
     part = ranked_screen(scored, group_id)
@@ -142,8 +141,8 @@ def screen_table(scored: pd.DataFrame, group_id: str, held: set | None = None) -
         else:
             quality = sd.NOT_AVAILABLE
         row[METRIC_LABELS["quality"]] = quality
-        row[METRIC_LABELS["sentiment"]] = (sd.format_metric(m["sentiment"], "number") + f" (rank {m['rank_sentiment']:.0f})"
-                                           if pd.notna(m["sentiment"]) and pd.notna(m["rank_sentiment"]) else sd.NOT_AVAILABLE)
+        from utils.stocknews import sentiment_text
+        row[NEWS_LABEL] = sentiment_text(news.loc[t, "sentiment"]) if news is not None and t in news.index else sd.NOT_AVAILABLE
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -152,11 +151,11 @@ def screen_table(scored: pd.DataFrame, group_id: str, held: set | None = None) -
 # Putting the data together
 # ----------------------------------------------------------------------------
 def build_bundle(companies: pd.DataFrame, prices: pd.DataFrame, rf_monthly: pd.Series, fundamentals: pd.DataFrame,
-                 group_index_returns: pd.DataFrame, sentiment: pd.Series | None = None) -> dict:
+                 group_index_returns: pd.DataFrame) -> dict:
     """Metrics, scores and the top picks for the stocks in `companies` (a table with ticker, name and group_id)."""
     group_of = dict(zip(companies["ticker"], companies["group_id"]))
     names = dict(zip(companies["ticker"], companies["name"]))
-    metrics = stock_metrics(prices, rf_monthly, fundamentals, group_index_returns, group_of, sentiment)
+    metrics = stock_metrics(prices, rf_monthly, fundamentals, group_index_returns, group_of)
     scored = score_stocks(metrics)
     scored.insert(0, "name", [names.get(t, t) for t in scored.index])
     returns = sd.stock_returns(prices)

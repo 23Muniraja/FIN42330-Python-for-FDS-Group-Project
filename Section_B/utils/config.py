@@ -29,6 +29,7 @@ SENTIMENT_HISTORY = DATA_DIR / "sentiment_history.csv"  # scored headlines kept 
 STOCK_PRICES_CACHE = DATA_DIR / "stock_prices_monthly.csv"   # monthly prices of single stocks, ^GSPC and sector ETFs
 SOFR_CACHE = DATA_DIR / "sofr_daily.csv"                      # daily SOFR (percent a year) from the NY Fed
 FUNDAMENTALS_CACHE = DATA_DIR / "fundamentals_cache.csv"      # P/E, debt-to-equity, ROE per stock
+STOCK_SENTIMENT_FILE = DATA_DIR / "stock_sentiment.csv"       # scored company headlines (kept apart from the sector history)
 
 # --- API keys (read from the .env file next to app.py) -----------------------
 load_dotenv(BASE_DIR / ".env")
@@ -167,3 +168,13 @@ DISCLAIMER = (
     "buy or sell anything. Past performance does not predict future returns, and "
     "you could get back less than you invest."
 )
+
+
+# --- v2: warnings shown wherever stocks are chosen or ranked (Markets and My portfolio) ------------------------
+STOCK_WARNINGS = [
+    "**The back-test is in-sample.** The sectors and stocks were chosen using the same past data they are tested "
+    "on, so the past results look better than a real investor would have seen.",
+    "**Past outperformance does not predict future returns.** A stock that did well can do badly next year.",
+    "**Stock choices use past data and are not recommendations.** The score and the top lists only order stocks "
+    "by numbers from the past. They are examples for learning, not advice.",
+]

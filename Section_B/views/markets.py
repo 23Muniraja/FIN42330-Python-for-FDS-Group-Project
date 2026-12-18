@@ -5,7 +5,7 @@ S&P 500, the S&P SmallCap 600 and the sector indices. Everything here is a ranke
 
 import streamlit as st
 
-from utils.config import GROUPS
+from utils.config import GROUPS, STOCK_WARNINGS
 from utils.markets import (RETURN_PERIODS, constituent_table, period_label, screen_text, sector_counts, top_by_return,
                            top_by_score)
 from utils.stockscore import METRIC_LABELS
@@ -28,6 +28,7 @@ except Exception as err:
     st.warning(f"Stock data isn't available right now ({err}), so the top 10 lists can't be shown. "
                "The lists of companies below still work.", icon=":material/cloud_off:")
 
+st.warning("\n".join(f"- {w}" for w in STOCK_WARNINGS), icon=":material/warning:")
 if bundle:
     names = {gid: g["sector"] for gid, g in GROUPS.items()}
     group_id = st.selectbox("Sector group", list(names), format_func=names.get, key="markets_group")

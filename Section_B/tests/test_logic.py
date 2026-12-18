@@ -933,10 +933,10 @@ def offline_stock_bundle():
 def test_stock_score_uses_equal_weights_and_skips_missing_metrics():
     sc = FAKE["scored"]
     t = sc.loc["TECH0"]                                               # P/E, ROE (then D/E fallback) and sentiment: P/E missing
-    assert "P/E" in t["missing"] and "News sentiment" in t["missing"] and "Return on equity" not in t["missing"]
+    assert "P/E" in t["missing"] and "Return on equity" not in t["missing"] and "News sentiment" not in t["missing"]   # news is not part of the score
     ranks = [t[f"rank_{m}"] for m in sscore.METRICS if pd.notna(t[f"rank_{m}"])]
     assert abs(t["score"] - np.mean(ranks)) < 1e-9 and t["n_metrics"] == len(ranks)             # plain average of the ranks that exist
-    assert len(ranks) == 5                                           # 7 metrics - P/E - news sentiment
+    assert len(ranks) == 5 and len(sscore.METRICS) == 6              # 6 numbers - P/E
     assert sc["score"].between(0, 100).all() and sc["rank_in_group"].min() == 1
 
 def test_beta_preference_follows_the_sector_style():
@@ -1076,8 +1076,10 @@ def test_no_buy_sell_recommend_or_should_wording_in_the_new_stock_text():
     texts += list(explain.stock_reasons(port, FAKE["scored"])["Why"])
     base = Path(__file__).resolve().parent.parent
     for f in ("views/portfolio.py", "utils/stockportfolio.py", "utils/stockscore.py", "utils/universe.py", "utils/stockdata.py",
-              "utils/explain.py", "views/markets.py", "utils/markets.py"):
+              "utils/explain.py", "views/markets.py", "utils/markets.py", "utils/stocknews.py"):
         texts += _strings_of(base / f)
+    from utils.config import STOCK_WARNINGS as warnings_text            # the new warning texts (the site-wide legal disclaimer is older)
+    texts += list(warnings_text)
     hits = banned_hits(texts)
     assert hits == [], hits
 
@@ -1281,3 +1283,115 @@ def test_replacing_a_stock_on_the_portfolio_page():
     assert any("Back to the calculated mix" in b.label for b in at.button)
     next(b for b in at.button if b.key == "reset_risk").click().run()
     assert at.session_state["stock_swaps"]["risk"] == {} and not at.exception
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M6: per-stock news and warnings
+# ---------------------------------------------------------------------------------------------
+from utils import news as sector_news, stocknews as snews
+from utils.config import STOCK_WARNINGS
+
+def _fake_company_news(symbol, key, today=None):
+    base = pd.Timestamp("2026-12-15", tz="UTC")
+    return pd.DataFrame({"ticker": symbol, "datetime": [base - pd.Timedelta(hours=i) for i in range(3)],
+                         "headline": [f"{symbol} gains on strong results {i}" for i in range(3)], "source": "Test"})
+
+def _fake_scorer(headlines):
+    return [{"id": i, "sentiment": 0.5, "sector": "General", "us": True} for i in range(len(headlines))], None
+
+def test_company_news_request_uses_the_last_week_and_keeps_the_newest_few():
+    seen = {}
+    def fake_get(endpoint, key, **params):
+        seen.update(endpoint=endpoint, **params)
+        return [{"datetime": 1_797_613_412 - 60 * i, "headline": f"Headline {i % 8}", "source": "S"} for i in range(30)]   # duplicates too
+    df = snews.fetch_company_news("AAPL", "k", today=date(2026, 12, 18), get=fake_get)
+    assert seen["endpoint"] == "company-news" and seen["symbol"] == "AAPL" and seen["from"] == "2026-12-11" and seen["to"] == "2026-12-18"
+    assert len(df) == snews.HEADLINES_PER_STOCK and df["headline"].is_unique and df["datetime"].is_monotonic_decreasing
+    assert snews.fetch_company_news("ZZZ", "k", get=lambda *a, **k: []).empty
+
+def test_news_requests_are_spaced_out_and_a_failing_stock_is_skipped():
+    pauses = []
+    def fetch(t, key):
+        if t == "BAD": raise ConnectionError("down")
+        return _fake_company_news(t, key)
+    news_df, failed = snews.collect_news(["A", "BAD", "B"], "k", fetch=fetch, pause=1.1, sleep=pauses.append)
+    assert failed == ["BAD"] and set(news_df["ticker"]) == {"A", "B"}
+    assert pauses.count(1.1) == 2                                    # a pause between requests: under Finnhub's 60 a minute
+
+def test_headlines_are_scored_in_batches_of_40_with_a_word_count_back_up():
+    calls = []
+    def scorer(batch):
+        calls.append(len(batch))
+        return _fake_scorer(batch)
+    heads = [f"Headline number {i}" for i in range(95)]
+    scores, method = snews.score_headlines_in_batches(heads, scorer)
+    assert calls == [40, 40, 15] and len(scores) == 95 and method == "Gemini"
+    flaky = iter([_fake_scorer(heads[:40]), (None, "busy"), _fake_scorer(heads[:15])])
+    scores, method = snews.score_headlines_in_batches(heads, lambda b: next(flaky))
+    assert method == "mixed" and len(scores) == 95 and all(-1 <= x <= 1 for x in scores)
+    scores, method = snews.score_headlines_in_batches(["Shares surge on strong profit", "Stock falls after weak results"], lambda b: (None, "no key"))
+    assert method == "word count" and scores[0] > 0 > scores[1]
+
+def test_stock_scores_are_saved_apart_from_the_sector_history(tmp_path):
+    sector_file = tmp_path / "sector_history.csv"
+    sector_file.write_text("datetime,headline,sector,sentiment,method\n2026-12-14T10:00:00+00:00,Sector news,Energy,0.3,Gemini\n")
+    before = sector_file.read_bytes()
+    stock_file = tmp_path / "stock_sentiment.csv"
+    with mock.patch.object(sector_news, "SENTIMENT_HISTORY", sector_file):
+        result = snews.refresh(["AAA", "BBB"], "k", _fake_scorer, path=stock_file, fetch=_fake_company_news, pause=0, sleep=lambda s: None)
+        assert result["added"] == 6 and result["failed"] == [] and result["method"] == "Gemini"
+        assert sector_file.read_bytes() == before                    # the sector 5-day trend data is unchanged
+        assert len(sector_news.load_history()) == 1
+        again = snews.refresh(["AAA", "BBB"], "k", _fake_scorer, path=stock_file, fetch=_fake_company_news, pause=0, sleep=lambda s: None)
+        assert again["added"] == 0                                   # nothing is saved twice
+    saved = snews.load_stock_scores(stock_file)
+    assert len(saved) == 6 and set(saved["ticker"]) == {"AAA", "BBB"} and set(saved.columns) >= {"ticker", "headline", "sentiment", "method"}
+    stock_file.write_text("not,a,valid\nfile")
+    assert snews.load_stock_scores(stock_file).empty                 # a damaged file never breaks the page
+
+def test_stock_news_summary_covers_five_days_and_missing_news_reads_not_available():
+    now = datetime(2026, 12, 18, 12, tzinfo=__import__("datetime").timezone.utc)
+    hist = pd.DataFrame({"ticker": ["A", "A", "A", "B", "C"],
+                         "datetime": pd.to_datetime(["2026-12-17", "2026-12-16", "2026-12-01", "2026-12-10", "2026-12-18"], utc=True),
+                         "headline": list("abcde"), "source": "x", "sentiment": [0.6, 0.2, -1.0, 0.9, -0.4], "method": "Gemini"})
+    s = snews.summarise(hist, now=now)
+    assert abs(s.loc["A", "sentiment"] - 0.4) < 1e-12 and s.loc["A", "headlines"] == 2     # the 1 Dec headline is too old
+    assert "B" not in s.index and abs(s.loc["C", "sentiment"] + 0.4) < 1e-12
+    assert snews.sentiment_text(0.4).startswith("▲") and snews.sentiment_text(-0.4).startswith("▼") and snews.sentiment_text(0.0).startswith("■")
+    assert snews.sentiment_text(None) == "not available" and snews.sentiment_text(float("nan")) == "not available"
+    assert snews.summarise(pd.DataFrame(columns=snews.COLUMNS)).empty
+    shown = sscore.screen_table(FAKE["scored"], "TECH", news=s.rename(index={"A": "TECH2"}))
+    assert shown.loc[shown["Ticker"] == "TECH2", "News sentiment"].iloc[0].startswith("▲")
+    assert (shown.loc[shown["Ticker"] != "TECH2", "News sentiment"] == "not available").all()
+    reasons = explain.stock_reasons(spf.build_mixes(3, R, FAKE)["risk"]["stocks"], FAKE["scored"], None, s.rename(index={"A": FAKE["picks"]["TECH"][0]}))
+    assert any("News over the last 5 days (not part of the score)" in w for w in reasons["Why"])
+
+def test_stronger_warnings_are_shown_on_the_stock_pages():
+    from streamlit.testing.v1 import AppTest
+    assert len(STOCK_WARNINGS) == 3 and "in-sample" in STOCK_WARNINGS[0] and "does not predict" in STOCK_WARNINGS[1] and "not recommendations" in STOCK_WARNINGS[2]
+    root = str(Path(__file__).resolve().parent.parent / "app.py")
+    at = AppTest.from_file(root, default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    assert not at.exception
+    assert all(any(w in x.value for x in at.warning) for w in STOCK_WARNINGS)
+    at.switch_page("views/markets.py").run()
+    assert not at.exception and all(any(w in x.value for x in at.warning) for w in STOCK_WARNINGS)
+
+def test_load_news_button_saves_scores_and_reports(tmp_path):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    out = {"added": 12, "failed": ["XYZ"], "method": "Gemini", "headlines": 15}
+    with mock.patch("utils.config.get_finnhub_key", return_value="test-key"), \
+         mock.patch("utils.stocknews.refresh", return_value=out) as fake_refresh:
+        at.run(); at.switch_page("views/portfolio.py").run()
+        next(b for b in at.button if b.key == "news_risk").click().run()
+    assert not at.exception and fake_refresh.call_count == 1
+    tickers = fake_refresh.call_args.args[0]
+    assert "CASH" not in tickers and 20 <= len(tickers) <= 50      # only the stocks in the mix, one request each
+    assert "Scored 15 headlines (Gemini); 12 new. No answer for: XYZ." in " ".join(c.value for c in at.caption)
