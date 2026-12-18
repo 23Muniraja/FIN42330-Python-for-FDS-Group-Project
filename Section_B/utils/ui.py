@@ -150,14 +150,16 @@ def inject_css():
 [data-testid="stColumn"]:has(.st-key-piggy_side) {{ align-self: stretch; }}
 .st-key-piggy_side {{ position: sticky; top: 22vh; }}
 
-/* Floating "scroll down" button (v1.5) */
-#pennywise-scroll-btn {{
+/* Floating scroll buttons: "down" (v1.5) and "up" (v2.1.2). They share one spot: the up button takes the place of the
+   down button once you reach the bottom of the page. */
+#pennywise-scroll-btn, #pennywise-top-btn {{
   position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: 52px; height: 52px;
   border-radius: 50%; border: none; background: {ld('brand')}; color: {ld('on_brand')}; font-size: 24px;
   cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: opacity .25s, transform .25s;
 }}
-#pennywise-scroll-btn:hover {{ filter: brightness(1.1); }}
-#pennywise-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
+#pennywise-scroll-btn:hover, #pennywise-top-btn:hover {{ filter: brightness(1.1); }}
+#pennywise-scroll-btn.hidden, #pennywise-top-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
+@media (prefers-reduced-motion: reduce) {{ #pennywise-scroll-btn, #pennywise-top-btn {{ transition: none; }} }}
 
 /* Guided tour (v1.6): spotlight around the section being explained, with a speech bubble */
 #pennywise-tour-dim {{ position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10001;
@@ -297,7 +299,8 @@ AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
 def site_script():
     """
     One small script for the whole site, added once per browser tab (st.html with JavaScript):
-      1. the floating ↓ button: scrolls to the bottom, hides there, returns when you scroll up;
+      1. the floating ↓ button: scrolls to the bottom, hides there, returns when you scroll up; and the floating ↑
+         button, which appears in its place when you reach the bottom and scrolls back to the top;
       2. the light/dark theme button: drives Streamlit's own Light/Dark switch in its ⋮ menu;
       3. after any theme switch, clicks a hidden button so Python reruns and charts redraw in the
          new colours (Streamlit only reports the theme to Python on a rerun);
@@ -320,13 +323,18 @@ def site_script():
     return c.find(e => e && e.scrollHeight - e.clientHeight > 5) || doc.scrollingElement;
   }
 
-  // 1. scroll button
-  const btn = doc.createElement('button');
-  btn.id = 'pennywise-scroll-btn'; btn.className = 'hidden'; btn.type = 'button';
-  btn.setAttribute('aria-label', 'Scroll to the bottom of the page'); btn.title = 'Scroll down';
-  btn.textContent = '↓';
-  btn.addEventListener('click', () => { const s = scroller(); s.scrollTo({top: s.scrollHeight, behavior: 'smooth'}); });
-  doc.body.appendChild(btn);
+  // 1. scroll buttons: ↓ goes to the bottom (and hides there); ↑ appears at the bottom and goes back to the top
+  const smooth = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  function floatingButton(id, label, title, arrow, target) {
+    const b = doc.createElement('button');
+    b.id = id; b.className = 'hidden'; b.type = 'button';
+    b.setAttribute('aria-label', label); b.title = title; b.textContent = arrow;
+    b.addEventListener('click', () => { const s = scroller(); s.scrollTo({top: target(s), behavior: smooth()}); });
+    doc.body.appendChild(b);
+    return b;
+  }
+  const btn = floatingButton('pennywise-scroll-btn', 'Scroll to the bottom of the page', 'Scroll down', '↓', s => s.scrollHeight);
+  const btnTop = floatingButton('pennywise-top-btn', 'Scroll to the top of the page', 'Scroll up', '↑', s => 0);
 
   // 2 + 3. theme button and redraw after a switch
   let lastScheme = null;
@@ -349,7 +357,9 @@ def site_script():
 
   setInterval(() => {
     const s = scroller();
-    btn.classList.toggle('hidden', s.scrollHeight - s.clientHeight - s.scrollTop < 80);
+    const left = s.scrollHeight - s.clientHeight - s.scrollTop;   // pixels still below the window
+    btn.classList.toggle('hidden', left < 80);                    // ↓ hides when you reach the bottom
+    btnTop.classList.toggle('hidden', !(left < 80 && s.scrollTop > 80));   // ↑ shows there, if there is page above to go back to
     themeLabel();
     const scheme = isDark() ? 'dark' : 'light';
     if (lastScheme && scheme !== lastScheme) {

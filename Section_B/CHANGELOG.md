@@ -1,5 +1,14 @@
 # Pennywise – changelog
 
+## v2.1.2 – 18 Dec 2026
+- **A go-up button on every page.** When you reach the bottom of a page, a floating ↑ button appears in the same spot where
+  the ↓ button was (the ↓ button hides there, as before) and scrolls back to the top. It hides again at the top and on pages
+  too short to scroll. Both buttons share one look, keep the keyboard focus ring and have text labels for screen readers
+  ("Scroll to the top of the page"). Smooth scrolling is switched off for people who set "reduce motion". Checked in a
+  browser on About us, Markets and Home. The code is in `site_script()` and `inject_css()` in `utils/ui.py`.
+- 2 new tests (131 in total): the script holds both buttons with the right show/hide rule and passes the sanitiser rule (no
+  "<" before a letter), and both buttons share the same CSS.
+
 ## v2.1.1 – 18 Dec 2026
 - **About us shows the creators' photos.** Each creator card now has the person's photo as an 84 px round picture
   (alt text "Photo of <name>") in place of the initials block. The four photos are 336 x 336 px sRGB JPEGs (about 13 KB

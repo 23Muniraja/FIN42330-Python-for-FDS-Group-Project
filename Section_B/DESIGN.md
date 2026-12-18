@@ -180,7 +180,7 @@ Mostly flat, with tonal layering: white Foam cards on Mist, a Sea-Glass diagonal
 - **Card lift** (`0 10px 30px rgba(18,49,58,.08)`): home checklist card.
 - **Wizard card** (`0 10px 30px rgba(0,0,0,.1)`): profile question cards.
 - **Primary CTA** (`0 6px 18px rgba(0,0,0,.2)`): the single primary button.
-- **Floating overlay** (`0 12px 40px rgba(0,0,0,.35)`): guided-tour bubble; the scroll button uses `0 6px 18px rgba(0,0,0,.3)`.
+- **Floating overlay** (`0 12px 40px rgba(0,0,0,.35)`): guided-tour bubble; the two scroll buttons (down, and from v2.1.2 up, which takes the down button's place at the bottom of a page) use `0 6px 18px rgba(0,0,0,.3)`.
 
 ### Named Rules
 **The Flat Until Floating Rule.** Only things that sit above the page (cards being answered, the primary action, tour and scroll overlays) get a shadow; everything inline stays flat.

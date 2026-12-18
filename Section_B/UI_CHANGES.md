@@ -286,6 +286,7 @@ Status: **Home built in v1.8; the palette applied to the whole site in v1.10 (18
 | Past behaviour | One chart of the whole back-test and plain `st.metric` tiles | Look-back buttons (1, 3, 5, 10 years); chart and numbers follow them; eight tiles in a highlighted box; total return tile with ▲ / ▼ | `views/portfolio.py`, `metric_box_css` in `utils/ui.py`, `alt_backtest` in `utils/charts.py` |
 | Markets | "Top 10 in each sector group", "Sector group" dropdown, "Return, 1 year" column, "Not available" column | "Top performing stocks by sector", "Sector", "Return", no "Not available" column | `views/markets.py`, `utils/markets.py` |
 | About us | none | creator cards (round photo, name, "MSc. Financial Data Science, UCD" under it, LinkedIn link; initials block if a photo is missing, from v2.1.1) in a 2 by 2 grid, intro, eight feature cards in a 2-column grid, "Take the tour", four principles, disclaimer | `views/about.py`, `utils/education.py` |
+| Scroll buttons | ↓ only; it hides at the bottom | ↓ plus a ↑ button of the same size and colour that appears in its place at the bottom of any page and scrolls to the top (v2.1.2) | `site_script()`, `inject_css()` in `utils/ui.py` |
 | Chart axes | Dates like "Nov 30"; money axis from €0 | Dates "Dec 2025"; the back-test money axis starts near the data | `_hover_line`, `alt_backtest` in `utils/charts.py` |
 
 Records: `APP_VERSION` 2.1, `CHANGELOG.md`, `UPDATES` in `utils/reviews.py`, decision log (D88 to D93, version history, tests, AI shortfalls), `DESIGN.md`, this Part B2, `README.md` (both).

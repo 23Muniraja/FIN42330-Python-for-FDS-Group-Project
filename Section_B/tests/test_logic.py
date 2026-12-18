@@ -1602,3 +1602,32 @@ def test_about_page_falls_back_to_the_initials_when_a_photo_is_missing():
         assert f'aria-label="Initials {creator["initials"]}"' in html and "<img" not in html    # the initials block, no broken picture
         assert html.index(creator["name"]) < html.index(CREATOR_PROGRAMME)                       # the programme line is still under the name
     assert [b.proto.url for b in at.get("link_button")] == [c["url"] for c in CREATORS]         # links still in order
+
+
+# ---------------------------------------------------------------------------------------------
+# v2.1.2: a go-up button that appears when you reach the bottom of any page
+# ---------------------------------------------------------------------------------------------
+def test_site_script_has_a_go_up_button_that_takes_the_place_of_the_go_down_button_at_the_bottom():
+    import re
+    from utils import ui
+    with mock.patch("utils.ui.st.html") as html:
+        ui.site_script()
+    script = html.call_args.args[0]
+    assert "pennywise-scroll-btn" in script and "pennywise-top-btn" in script
+    assert "'Scroll to the bottom of the page'" in script and "'Scroll to the top of the page'" in script
+    assert "'↓'" in script and "'↑'" in script
+    assert "btn.classList.toggle('hidden', left < 80)" in script                                  # ↓ hides within 80 px of the bottom
+    assert "btnTop.classList.toggle('hidden', !(left < 80 && s.scrollTop > 80))" in script        # ↑ shows there, if there is page above
+    assert "top: target(s)" in script and "s => 0" in script and "s => s.scrollHeight" in script  # ↑ goes to the top, ↓ to the bottom
+    assert "prefers-reduced-motion" in script                                                     # no smooth scrolling for people who turn motion off
+    inner = script.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+    assert not re.search(r"<[A-Za-z/!]", inner)                # Streamlit's sanitiser deletes a script that looks like it holds HTML tags
+
+def test_both_scroll_buttons_share_one_look_and_one_hidden_style():
+    from utils import ui
+    with mock.patch("utils.ui.st.html") as html:
+        ui.inject_css()
+    css = html.call_args.args[0]
+    assert "#pennywise-scroll-btn, #pennywise-top-btn {" in css and "position: fixed; right: 28px; bottom: 28px" in css   # the same spot
+    assert "#pennywise-scroll-btn.hidden, #pennywise-top-btn.hidden {" in css
+    assert "@media (prefers-reduced-motion: reduce) { #pennywise-scroll-btn, #pennywise-top-btn" in css
