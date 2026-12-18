@@ -227,3 +227,31 @@ A spotlight cut-out (4px teal ring, dimmed page) with a 360px speech bubble. Ski
 - **Don't** reward taking more risk; the piggy bank fills for answering, not for risk.
 - **Don't** use a second brand colour or a second typeface.
 - **Don't** put shadows on inline elements; shadows are for things that float.
+
+---
+
+## Direction under consideration: photo-led cards (sample 2, 18 Dec 2026)
+
+Status: **built in v1.8 (Home) and applied to the whole site in v1.10 (18 Dec 2026). This section now overrides the teal "Harbour" colours, names and values in the Colors section above (kept for history).** Site tokens: brand/action `#2f6db5` (dark `#7fb2ea`), ink/text/headings `#14213d` (dark `#e6f0f2`), muted `#4a5560` (dark `#b4c2c8`), page white, sidebar `#f1f5f9`, axis and neutral `#6b7885`, selected fill `#e3edf8` (dark `#1d3550`). Chart colours and the piggy bank are unchanged. Sample page: `design_samples/option2_photo_cards.html`. Dark-mode values in use: ink `#e6f0f2`, action `#7fb2ea` (button text `#0f1a1d`), muted `#b4c2c8`, eyebrow `#9fb6bc`, card border `#3a4f56`. The card outline is decorative (about 1.4:1 on white) because the photo and text already bound the card; text and button are tested at 4.5:1.
+
+**Feel.** Clean white page, navy ink and a clear blue action colour, with photos at the top of each card. Friendlier and more visual than v1.7, but still calm and plain. Keeps every rule above (one primary action per screen, disclaimer, plain English, colour never the only signal).
+
+**Colours (proposed tokens, to be added to `utils/config.py` in both modes):**
+- Ink (headings): `#14213d`. Dark mode: to be chosen so it passes 4.5:1.
+- Action blue (primary button, links): `#2f6db5`.
+- Body muted: `#4a5560`. Eyebrow and notes: `#5b6772`.
+- Card border: `#d6dde0` (0.5px, meets the 3:1 border rule on white only where needed; check with the tests).
+- Page and card surface: `#ffffff`.
+
+**Type.** Plus Jakarta Sans, as now. Headline 40px weight 500 (30px on phones); lede 18px; card title 19px weight 500; body 15px.
+
+**Shapes.** Cards 12px radius with a 0.5px border and no shadow (the "flat until floating" rule still holds). Primary button 10px radius, 12px by 22px padding. Card photo 190px tall, `object-fit: cover`.
+
+**Photo rules (new).**
+- Photos show scenes, not posed people. No faces, and no stock-photo couples (as in the anti-references above).
+- Each photo has meaningful alt text.
+- Files live in `assets/images/` and are named by card: `card_profile.png` (Build my profile), `card_marketmood.png` (Market mood; replaced the example-portfolio card on 18 Dec), `card_ask.png` (Ask AI). `card_portfolio.png` is kept in the folder but not used.
+- Photos are committed to git with the rest of the assets, not in `data/`.
+- Keep image files under about 2 MB each, or compress them before committing.
+
+**What changes in the app (for when it is built).** Layer 2 (colour tokens, light and dark), layer 1 (`.streamlit/config.toml`), layer 3 (card and button CSS in `inject_css()`), layer 4 (`views/home.py`: hero, three cards, photos), layer 6 (logo colours in both SVGs to match the new ink and blue). The contrast tests in `tests/test_logic.py` must pass in both modes.

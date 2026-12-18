@@ -132,6 +132,20 @@ def label(score: float) -> str:
 # ----------------------------------------------------------------------------
 # Pandas aggregation
 # ----------------------------------------------------------------------------
+def keep_us_relevant(scored: pd.DataFrame, minimum: int = 5) -> tuple[pd.DataFrame, int]:
+    """
+    Keep only headlines the AI marked as mattering for US stocks (column "us").
+    If fewer than `minimum` would be left, keep everything so the page is never empty.
+    Returns (table, number of headlines dropped).
+    """
+    if "us" not in scored.columns:
+        return scored, 0
+    kept = scored[scored["us"].astype(bool)]
+    if len(kept) < minimum:
+        return scored, 0
+    return kept.reset_index(drop=True), len(scored) - len(kept)
+
+
 def sentiment_by_sector(scored: pd.DataFrame) -> pd.DataFrame:
     """Average sentiment and number of headlines for each sector."""
     table = (scored.groupby("sector")

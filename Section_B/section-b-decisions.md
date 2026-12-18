@@ -93,10 +93,13 @@ Pages (`views/`) only draw the screen. All logic sits in `utils/`, so it can be 
 | `utils/profile_options.py` | Choices for the profile fields (shared by the cards and the 👤 editor). |
 | `.streamlit/config.toml`, `assets/logo.svg`, `assets/logo_dark.svg` | Light and dark themes for design option C (colours, Plus Jakarta Sans font) and the logo in both colour sets. |
 | `utils/reviews.py` | Saving and loading reviews (one file each in `reviews/`); the update log shown to users. |
+| `utils/preload.py` | v1.9: loads prices, news, AI scores and price history in the background and shares them between pages. |
+| `utils/photos.py` | v1.8: shrinks the Home card photos (cached) and returns a data URI, or None if a file is missing. |
+| `assets/images/` | v1.8: the three Home card photos (`card_profile.png`, `card_portfolio.png`, `card_ask.png`). |
 | `utils/tour.py` | The guided tour: step texts, which element each step points at, and when it opens. |
 | `DESIGN.md` | v1.7: the written design rules (colours with names, type, shapes, components, do's and don'ts). The reference for every UI change. |
-| `UI_CHANGES.md` | v1.7: the old and new colours, charts and icons, value by value. |
-| `tests/test_logic.py` | 32 automated checks (run with `python -m pytest tests -q`). |
+| `UI_CHANGES.md` | Part A: guide for redesigning the UI (layers, where to change each thing, rules, options, how to ask Claude). Part B: v1.7 old and new colours, charts and icons, value by value. |
+| `tests/test_logic.py` | 42 automated checks (run with `python -m pytest tests -q`). |
 | `refresh_data.py` | Run once online to save backup data into `data/`. |
 | `requirements.txt` | Packages with tested versions (Streamlit ≥ 1.68 needed for the light/dark theme features). |
 
@@ -270,6 +273,15 @@ stored by us.
 | D57 | Emoji ~~everywhere~~ → **Material icons** in navigation, titles, headings, buttons and notes; 🎉 🙌 👋 👇 removed; tour titles and the theme button are plain text; sidebar key status is "✔ found" / "✖ missing" instead of 🟢/🔴 | **Changed 17 Dec (v1.7)** | Icons follow the theme colour; confetti-style emoji clash with the calm, honest tone. The tour is JavaScript, which cannot show Material icons. |
 | D58 | Bar-segment labels get a colour per segment (white on blue, near-black on orange and aqua); 3px teal keyboard focus outline; Home tick circles in teal (one brand colour) | **Added 17 Dec (v1.7)** | White on orange or aqua is below 4.5:1; keyboard users need a visible focus. |
 | D59 | ~~A JSON "sidecar" file with the design data~~ | **Removed 17 Dec (v1.7)** | The design tool made it, but the group wants the project to use only Python (and Markdown for notes). Deleted the same day. |
+| D61 | Home page **photo-led cards** (option 2): hero and three photo cards (Build my profile, Market mood, Ask AI); ~~checklist card, diagonal panel, both big buttons~~ removed | **Changed 18 Dec (v1.8)** | The group chose sample 2: friendlier and more visual, still calm. The profile card is the way in, so the blue "Start: build my profile" button was redundant (removed on the group's request). ~~My example portfolio card~~ replaced by Market mood (the portfolio is still one click away in the top bar); photo `card_marketmood.png` (a weathervane). The tour's last step points at the profile card. |
+| D62 | Photos shrunk once to small JPEGs (`utils/photos.py`) and embedded in the page; missing photo → flat block | **Added 18 Dec (v1.8)** | The source PNGs are about 1.7 MB each; sending them on every load is slow. `st.image` cannot set alt text, an `<img>` can. |
+| D63 | New blue/ink colours used on the Home page only; the rest of the site stays teal for now. Card outline `#d6dde0` (about 1.4:1) kept as decoration | **Added 18 Dec (v1.8), open** | Changing every page was not asked for and needs its own click-through. The outline is not needed to find the card (photo and text bound it), so the 3:1 rule is not applied; text and button are tested at 4.5:1. Home and nav now use two different blues until the group decides on a site-wide change. |
+| D64 | **Background preload** (`utils/preload.py`): on the first load of a visit, a background thread fetches sector prices, news, AI headline scores and price history; pages share one store with a time-to-live (quotes 5 min, news and scores 15 min, price history 6 h); failed jobs are forgotten | **Added 18 Dec (v1.9)** | Market mood, portfolio, manager and Learn waited for downloads and an AI call each first visit. These do not depend on the visitor's answers, so they can load while the visitor fills in the profile. The module has no Streamlit code, because a background thread has no page context. Cost note: the first visit of each 15 minutes now makes one Gemini call even if the visitor never opens Market mood. |
+| D65 | **Photo-led palette applied to every page**: `brand` = action blue `#2f6db5` (dark `#7fb2ea`), `brand_dark` and `text` = navy ink `#14213d`, muted `#4a5560`, white page, sidebar `#f1f5f9`; Home-only names (`ink`, `action`, ...) now alias the site tokens; ~~teal~~ removed; ~~big-button CSS~~ removed; wizard cards 12px | **Changed 18 Dec (v1.10)**, resolves D63 | The group asked for the new look on the whole site. One palette, two names, so Home and other pages can't drift apart. Chart hues stay Okabe-Ito (colour-blind safe), so gains/losses and sectors read the same. Dark backgrounds keep the v1.7 teal-black. |
+| D66 | **US market stated and applied**: `MARKET_NOTE` on Home and Market mood; the AI also returns `us_relevant` for each headline, and `keep_us_relevant()` drops the others (never below 5 headlines left; no filter in the word-count fallback) | **Added 18 Dec (v1.10)** | Prices, ETFs and quotes were already US, but the news feed is global (Reuters, CNBC, Asia, Middle East), so the mood mixed in stories that don't move US sectors. A UK/Europe version was rejected: no clean UK sector-ETF set, no free live UK quotes on Finnhub (to be checked), and Section A uses US data. The AI only labels text; Python does the filtering and averages. Not yet checked with a live Gemini answer (the AI returned a server error during the browser check). |
+| D67 | Tour steps can name **several targets at once** (nav button + Home card) for Build my profile, Market mood, Learn & Ask AI; one dimmed layer with a cut-out per target; missing targets are skipped; bubble placed where it covers no target | **Changed 18 Dec (v1.10)** | The top-bar button and the Home card do the same thing, so explaining them together is shorter. A single box-shadow spotlight can only cut one hole, so the dim layer now uses a clip-path with several. |
+| D68 | A failed AI scoring answer is **not kept** in the shared store | **Added 18 Dec (v1.10)** | Found in the browser check: Gemini returned a server error, and the 15-minute cache would have kept the word-count fallback for 15 minutes. |
+| D60 | `UI_CHANGES.md` gets a **redesign guide** (Part A): six UI layers, current design table, "where to change X" table, rules that break things, five redesign options and a prompt template for Claude | **Added 18 Dec (documentation only, no version change)** | So a later full redesign (new colours, type, layout or whole look) can be done quickly and safely without re-reading all the code. |
 
 ---
 
@@ -402,6 +414,9 @@ hours". The page shows the exact time span.
 | 17 Dec, ~11:30 | v1.5 | 9 sector groups; sticky piggy bank; ↓ scroll button; 👤 profile editor; comparison-chart fix (Streamlit theme); end value on back-test; full reasons; disclaimer last; new chat icons; rounding fix in rebalancing. 26 automated tests + 12 browser checks pass. |
 | 17 Dec, ~12:00 | v1.6 | Light/dark switch across the whole site; spotlight tour; piggy bank from the first question; shorter "Why this mix?"; sample-ETF wording; reviews as one file each in `reviews/` for sharing through GitHub; updated `requirements.txt`; this log added to the repository. 28 automated tests, all 7 pages, 14 browser checks and light/dark screenshots pass. |
 | 17 Dec, evening | v1.7 | Look and feel only: new calm water-tone palette (colour-blind-safe chart hues, blue/vermilion gains and losses with ▲ / ▼), darker text and borders, per-segment bar labels, teal focus outline, Material icons instead of emoji, `DESIGN.md` and `UI_CHANGES.md`. 32 automated tests (4 new) and all 7 pages load in `AppTest`; **not yet checked in a browser**. |
+| 18 Dec | v1.10 | New palette on every page (tokens, Streamlit theme, logos); US market note and AI US-relevance filter on the news; multi-target tour steps; failed AI answers not cached. 5 new tests (42 pass). Browser-checked (Streamlit 1.58): tour step with two highlights, Home, Market mood and Build my profile in light mode, tour and Home in dark mode. **US filter not seen with a live AI answer; other pages (portfolio, manager, learn, reviews) not looked at in a browser.** |
+| 18 Dec | v1.9 | Speed: `utils/preload.py` loads prices, news, AI scores and price history in the background on first load; pages share the results. 2 new tests (37 pass). Timed headlessly: Home about 1 s, background job about 7 s, Market mood then about 0.4 s. Not yet timed in a real browser. |
+| 18 Dec | v1.8 | Home page rebuilt as photo-led cards (hero, three photo cards: profile, market mood, Ask AI, with alt text; no start button); new Home colour tokens; `utils/photos.py`; 3 new tests (35 pass). Checked in a real browser (Streamlit 1.58) in light and dark mode: cards, photos, links to Learn. Other pages not changed. |
 
 ---
 
@@ -464,7 +479,7 @@ Gemini (`method = AI`), with scores from −0.8 to +0.8 and sectors tagged (e.g.
 Middle East tanker attacks revive supply concerns" → Energy, +0.2). So the API key, the model name and
 the JSON checking all work on a real machine.
 
-**Automated checks** (`python -m pytest tests -q`, 28 passed in v1.6 and **32 passed in v1.7**, no API keys needed):
+**Automated checks** (`python -m pytest tests -q`, 28 passed in v1.6 and **32 passed in v1.7**, **35 passed in v1.8**, **37 passed in v1.9**, **42 passed in v1.10**, no API keys needed). v1.10 adds: sidebar and Home colours meet contrast in both modes; the US filter keeps relevant headlines and never empties the page; the `us_relevant` flag from the AI is read and defaults to true; the market note says US; a failed AI answer is not cached. v1.9 adds: one job runs once for several askers and a failed job is retried; the warm-up never raises and does not start twice). v1.8 adds: Home colours meet contrast in both modes; the three photos exist, are under 2 MB, shrink to under 400 KB and each card has alt text and a real target page; a missing photo returns None instead of crashing:
 
 | Area | What is checked |
 |---|---|
@@ -558,6 +573,27 @@ Tick each one and note anything odd: screenshots of these make good report mater
 - [ ] The tour titles have no emoji and still point at the right parts.
 - [ ] Piggy-bank status line has no emoji; when full it says "Your piggy bank is full!".
 - [ ] Look at an error or warning box (e.g. remove the Gemini key): it is readable in both modes.
+
+**E4. v1.8 Home page (photo cards)**
+- [ ] Home shows the headline and three photo cards (profile, market mood, Ask AI), in light and dark mode, all the same height.
+- [ ] Each "Get started" opens the right page (profile, Market mood, Learn).
+- [ ] Narrow window: cards stack one per row and the headline shrinks.
+- [ ] Tour step "Ready?" still points at the Build my profile card.
+- [ ] Rename a photo temporarily: the card shows a flat block with its title and nothing crashes.
+
+**E5. v1.9 background loading**
+- [ ] Restart the site, open Home, wait about 10 seconds, then open Market mood: it appears almost at once.
+- [ ] Open Market mood straight away after loading Home: it waits briefly, then shows (no double loading, no error).
+- [ ] My portfolio, Portfolio manager and Learn (infographics) open without a long "Loading…" wait.
+- [ ] Remove the Finnhub key (or go offline) and reload: the pages still open, with the saved copy and a notice.
+- [ ] "Refresh news and prices" on Market mood loads fresh data.
+
+**E6. v1.10 whole-site look, US market, tour**
+- [ ] Every page (Home, Build my profile, My portfolio, Portfolio manager, Market mood, Learn & Ask AI, Reviews) in light and dark mode: blue and navy, nothing teal, nothing unreadable.
+- [ ] Tour (sidebar "Take the tour"): the Build my profile, Market mood and Learn & Ask AI steps each highlight the top-bar button and the Home card together; from another page only the top-bar button is highlighted.
+- [ ] Market mood: caption says "Market: United States"; with a working AI key "Headlines used" is lower than 40 and its (?) says how many non-US headlines were left out.
+- [ ] Home: "Which market does this cover?" opens and reads correctly.
+- [ ] Charts and the piggy bank still look right; bar labels readable.
 
 **F. Look and feel**
 - [ ] All 7 tabs visible in two rows; the current one highlighted.

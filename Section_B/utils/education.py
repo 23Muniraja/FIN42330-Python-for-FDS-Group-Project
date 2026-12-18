@@ -187,3 +187,18 @@ def format_sources(keys: list[str]) -> str:
         title, url = SOURCES[k]
         lines.append(f"- [{title}]({url})" if url else f"- {title}")
     return "**Sources:**\n" + "\n".join(lines)
+
+
+# --- Home page photo cards (v1.8): title, one line, target page and alt text live together ----------------
+# Photos are scenes only (no faces). Files are in assets/images/. The alt text describes the picture.
+HOME_CARDS = [
+    {"key": "profile", "image": "card_profile.png", "page": "views/profile.py", "title": "Build my profile",
+     "text": "Ten questions, no jargon. Your answers stay in this browser.",
+     "alt": "An open blank notebook, a pencil and a cup of tea on a wooden table"},
+    {"key": "mood", "image": "card_marketmood.png", "page": "views/sentiment.py", "title": "Market mood",
+     "text": "How today's news headlines feel, with a five-day trend.",
+     "alt": "A brass weathervane with a rooster and compass letters on a weathered wooden post against a soft sky"},
+    {"key": "ask", "image": "card_ask.png", "page": "views/learn.py", "title": "Ask AI",
+     "text": "Ask any beginner question and get a plain-English answer.",
+     "alt": "A wooden rowing boat tied at a quiet harbour at sunrise"},
+]

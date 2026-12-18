@@ -12,8 +12,8 @@ import streamlit as st
 
 from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DARK_COLOURS, DISCLAIMER, RISK_LEVELS, SURFACE,
                           get_finnhub_key, get_gemini_key)
-from utils.news import load_news, load_quotes
-from utils.portfolio import group_returns, load_prices, monthly_returns
+from utils import preload
+from utils.portfolio import group_returns, monthly_returns
 from utils.tour import restart_tour
 
 SESSION_DEFAULTS = {
@@ -49,7 +49,7 @@ def ld(key: str) -> str:
 
 def inject_css():
     """
-    Site-wide CSS for design option C ("Calm Clarity").
+    Site-wide CSS for the photo-led design (v1.10; colours come from utils/config.py).
     Every custom colour uses light-dark(), which the browser resolves from the app's current
     light/dark mode, so custom parts switch at the same moment as Streamlit's own widgets.
     """
@@ -87,10 +87,10 @@ def inject_css():
 #damm-scroll-btn.hidden {{ opacity: 0; transform: translateY(12px); pointer-events: none; }}
 
 /* Guided tour (v1.6): spotlight around the section being explained, with a speech bubble */
-#damm-tour-spot {{
-  position: fixed; z-index: 10001; border-radius: 14px; pointer-events: none;
-  box-shadow: 0 0 0 4px {ld('brand')}, 0 0 0 9999px rgba(0,0,0,.55); transition: all .3s ease;
-}}
+#damm-tour-dim {{ position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10001;
+  background: rgba(0,0,0,.55); pointer-events: none; }}          /* dims the page; holes are cut with clip-path */
+.damm-tour-ring {{ position: fixed; z-index: 10001; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 4px {ld('brand')}; transition: all .3s ease; }}
 #damm-tour-tip {{
   position: fixed; z-index: 10002; width: min(360px, 90vw); padding: 18px 20px 14px; border-radius: 16px;
   background: {surface}; color: {ld('text')}; box-shadow: 0 12px 40px rgba(0,0,0,.35); font-family: inherit;
@@ -105,24 +105,14 @@ def inject_css():
 #damm-tour-tip button.primary {{ background: {ld('brand')}; border-color: {ld('brand')}; color: {ld('on_brand')}; font-weight: 700; }}
 #damm-tour-tip button:disabled {{ opacity: .4; cursor: default; }}
 
-/* Visible keyboard focus: 3px Harbour Teal ring (3:1 against the page) */
+/* Visible keyboard focus: 3px action-blue ring (3:1 against the page) */
 button:focus-visible, [role="button"]:focus-visible, a:focus-visible {{ outline: 3px solid {ld('brand')}; outline-offset: 2px; }}
 
-/* Headings in deep teal (light) / near-white (dark) */
+/* Headings in navy ink (light) / near-white (dark) */
 h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
 
 /* Bordered containers become soft cards */
-[data-testid="stVerticalBlockBorderWrapper"] {{ background: {surface}; border-radius: 18px; }}
-
-/* Big call-to-action buttons on the home page (same size, side by side) */
-.st-key-cta_start button, .st-key-cta_browse button {{
-    height: 72px; font-size: 1.15rem; font-weight: 800; border-radius: 14px;
-}}
-.st-key-cta_start button {{ background: {ld('brand')}; color: {ld('on_brand')}; border: none;
-                            box-shadow: 0 6px 18px rgba(0,0,0,.2); }}
-.st-key-cta_start button:hover {{ filter: brightness(1.1); color: {ld('on_brand')}; }}
-.st-key-cta_browse button {{ background: {surface}; color: {ld('brand')}; border: 2px solid {ld('brand')}; }}
-.st-key-cta_browse button:hover {{ background: {ld('brand_tint')}; color: {ld('brand_dark')}; }}
+[data-testid="stVerticalBlockBorderWrapper"] {{ background: {surface}; border-radius: 12px; }}
 
 /* Profile wizard cards: slide in each time the step changes.
    Two identical animations with different names, so the browser replays it every step. */
@@ -132,8 +122,8 @@ h1, h2, h3 {{ color: {ld('brand_dark')}; letter-spacing: -0.02em; }}
                          to   {{ opacity: 1; transform: none; }} }}
 [class*="st-key-card_0_"] {{ animation: dammSlideA .45s ease-out; }}
 [class*="st-key-card_1_"] {{ animation: dammSlideB .45s ease-out; }}
-[class*="st-key-card_"] {{ border-radius: 18px; padding: 8px 6px; box-shadow: 0 10px 30px rgba(0,0,0,.1); }}
-@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"], #damm-tour-spot, #damm-tour-tip {{ animation: none; transition: none; }} }}
+[class*="st-key-card_"] {{ border-radius: 12px; padding: 8px 6px; box-shadow: 0 6px 18px rgba(20,33,61,.1); }}
+@media (prefers-reduced-motion: reduce) {{ [class*="st-key-card_"], .damm-tour-ring, #damm-tour-tip {{ animation: none; transition: none; }} }}
 
 /* Answer options inside the question cards look like tappable cards */
 [class*="st-key-opt_"] button {{ justify-content: flex-start; text-align: left; min-height: 52px;
@@ -237,7 +227,7 @@ def site_script():
       2. the light/dark theme button: drives Streamlit's own Light/Dark switch in its ⋮ menu;
       3. after any theme switch, clicks a hidden button so Python reruns and charts redraw in the
          new colours (Streamlit only reports the theme to Python on a rerun);
-      4. the guided tour: a spotlight on each part of the page with a speech bubble (started from
+      4. the guided tour: a spotlight on one or more parts of the page with a speech bubble (started from
          Python by tour_trigger()).
     """
     # Note: no "<" directly before a letter or "/" inside the JavaScript below (written as \\x3c instead):
@@ -295,41 +285,68 @@ def site_script():
     lastScheme = scheme;
   }, 400);
 
-  // 4. guided tour
-  const tour = {steps: [], i: 0, spot: null, tip: null};
+  // 4. guided tour: one dimmed layer with a hole (and a ring) for each highlighted part of the page
+  const tour = {steps: [], i: 0, dim: null, rings: [], tip: null};
   function endTour() {
-    tour.spot && tour.spot.remove(); tour.tip && tour.tip.remove();
-    tour.spot = tour.tip = null; doc.removeEventListener('keydown', onKey);
+    tour.dim && tour.dim.remove(); tour.rings.forEach(r => r.remove()); tour.tip && tour.tip.remove();
+    tour.dim = tour.tip = null; tour.rings = []; doc.removeEventListener('keydown', onKey);
   }
   function onKey(e) { if (e.key === 'Escape') endTour(); }
+  function targetsOf(step) {                                   // the elements of this step that are on this page
+    return [].concat(step.target || []).map(s => doc.querySelector(s))
+             .filter(el => el && el.getBoundingClientRect().width > 0);
+  }
+  function holePath(h, rad) {                                  // SVG path of a rounded rectangle
+    const x2 = h.x + h.w, y2 = h.y + h.h;
+    return `M${h.x + rad} ${h.y}H${x2 - rad}Q${x2} ${h.y} ${x2} ${h.y + rad}V${y2 - rad}Q${x2} ${y2} ${x2 - rad} ${y2}` +
+           `H${h.x + rad}Q${h.x} ${y2} ${h.x} ${y2 - rad}V${h.y + rad}Q${h.x} ${h.y} ${h.x + rad} ${h.y}Z`;
+  }
   function place() {
     const step = tour.steps[tour.i];
-    const target = step.target ? doc.querySelector(step.target) : null;
-    const tip = tour.tip, spot = tour.spot, vw = window.innerWidth, vh = window.innerHeight;
+    const tip = tour.tip, vw = window.innerWidth, vh = window.innerHeight;
     tip.querySelector('.count').textContent = `Step ${tour.i + 1} of ${tour.steps.length}`;
     tip.querySelector('h4').textContent = step.title;
     tip.querySelector('p').textContent = step.text;
     tip.querySelector('[data-a="back"]').disabled = tour.i === 0;
     const last = tour.i === tour.steps.length - 1;
     tip.querySelector('[data-a="next"]').textContent = last ? (step.finish || 'Finish') : 'Next →';
-    if (target && target.getBoundingClientRect().width > 0) {
-      target.scrollIntoView({block: 'center', behavior: 'instant'});
-      const r = target.getBoundingClientRect(), pad = 6;
-      Object.assign(spot.style, {display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px',
-                                 width: (r.width + 2 * pad) + 'px', height: (r.height + 2 * pad) + 'px'});
-      const tw = tip.offsetWidth, th = tip.offsetHeight;
-      let top = r.bottom + 14; if (top + th > vh - 10) top = Math.max(10, r.top - th - 14);
-      let left = Math.min(Math.max(10, r.left + r.width / 2 - tw / 2), vw - tw - 10);
-      Object.assign(tip.style, {top: top + 'px', left: left + 'px'});
+    const els = targetsOf(step);
+    if (els.length === 1) {
+      els[0].scrollIntoView({block: 'center', behavior: 'instant'});
+    } else if (els.length > 1) {                               // bring all of them into view if they fit
+      const rs = els.map(e => e.getBoundingClientRect());
+      const top = Math.min(...rs.map(r => r.top)), bottom = Math.max(...rs.map(r => r.bottom));
+      const s = scroller();
+      s.scrollBy({top: (bottom - top) < vh - 40 ? (top + bottom) / 2 - vh / 2 : top - 80, behavior: 'instant'});
+    }
+    const pad = 6;
+    const holes = els.map(e => { const r = e.getBoundingClientRect();
+      return {x: r.left - pad, y: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad}; });
+    tour.rings.forEach(r => r.remove()); tour.rings = [];
+    holes.forEach(h => {
+      const ring = doc.createElement('div'); ring.className = 'damm-tour-ring';
+      Object.assign(ring.style, {left: h.x + 'px', top: h.y + 'px', width: h.w + 'px', height: h.h + 'px'});
+      doc.body.insertBefore(ring, tour.tip); tour.rings.push(ring);
+    });
+    tour.dim.style.clipPath = holes.length
+      ? `path(evenodd, "M0 0H${vw}V${vh}H0Z ${holes.map(h => holePath(h, 14)).join(' ')}")` : 'none';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (holes.length) {                                        // below or above a target, never on top of one
+      const cx = h => Math.min(Math.max(10, h.x + h.w / 2 - tw / 2), vw - tw - 10);
+      const spots = [];
+      holes.forEach(h => { spots.push({top: h.y + h.h + 14, left: cx(h)}); spots.push({top: h.y - th - 14, left: cx(h)}); });
+      const fits = c => c.top >= 10 && c.top + th <= vh - 10 &&
+        !holes.some(h => c.left < h.x + h.w && c.left + tw > h.x && c.top < h.y + h.h && c.top + th > h.y);
+      const pick = spots.find(fits) || spots[0];
+      Object.assign(tip.style, {top: Math.max(10, Math.min(pick.top, vh - th - 10)) + 'px', left: pick.left + 'px'});
     } else {                                                   // no target: centre the bubble
-      Object.assign(spot.style, {display: 'block', left: '50%', top: '40%', width: '0px', height: '0px'});
-      Object.assign(tip.style, {top: (vh / 2 - tip.offsetHeight / 2) + 'px', left: (vw / 2 - tip.offsetWidth / 2) + 'px'});
+      Object.assign(tip.style, {top: (vh / 2 - th / 2) + 'px', left: (vw / 2 - tw / 2) + 'px'});
     }
   }
   function start(steps) {
     endTour();
     tour.steps = steps; tour.i = 0;
-    tour.spot = doc.createElement('div'); tour.spot.id = 'damm-tour-spot';
+    tour.dim = doc.createElement('div'); tour.dim.id = 'damm-tour-dim';
     tour.tip = doc.createElement('div'); tour.tip.id = 'damm-tour-tip';
     tour.tip.setAttribute('role', 'dialog'); tour.tip.setAttribute('aria-label', 'Guided tour');
     tour.tip.innerHTML = '\\x3cdiv class="count">\\x3c/div>\\x3ch4>\\x3c/h4>\\x3cp>\\x3c/p>\\x3cdiv class="row">' +
@@ -348,7 +365,7 @@ def site_script():
         }
       }
     });
-    doc.body.appendChild(tour.spot); doc.body.appendChild(tour.tip);
+    doc.body.appendChild(tour.dim); doc.body.appendChild(tour.tip);
     doc.addEventListener('keydown', onKey);
     place();
   }
@@ -476,14 +493,14 @@ def cached_returns():
 @st.cache_data(ttl=6 * 3600, show_spinner="Loading sector prices…")
 def cached_prices():
     """Month-end prices (used by the portfolio manager)."""
-    return load_prices()
+    return preload.prices()
 
 
 @st.cache_data(ttl=15 * 60, show_spinner="Fetching the latest market news…")
 def cached_news(key: str):
-    return load_news(key)
+    return preload.news(key)      # shared with the background preload (utils/preload.py)
 
 
 @st.cache_data(ttl=5 * 60, show_spinner="Fetching today's sector prices…")
 def cached_quotes(key: str):
-    return load_quotes(key)
+    return preload.quotes(key)

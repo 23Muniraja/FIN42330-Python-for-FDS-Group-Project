@@ -60,6 +60,9 @@ For EACH headline return:
 - "sentiment": a number from -1 (very negative for investors) to 1 (very positive); 0 = neutral
 - "sector": the US stock market sector the headline is mostly about, chosen from exactly this
   list: {json.dumps(SECTOR_NAMES + ["General"])}. Use "General" for whole-market or economy news.
+- "us_relevant": true if the headline matters for US stocks: it is about US companies, the US economy
+  or US policy, or about a global event that clearly moves US sectors (for example oil prices, tariffs,
+  a big chip shortage). false if it is only about another country's local affairs or markets.
 Judge only the headline text. Return ONLY a JSON list of objects, nothing else."""
 
 
@@ -188,7 +191,8 @@ def chat_reply(history: list[dict], max_turns: int = 8) -> tuple[str | None, str
 def score_headlines(headlines: list[str]) -> tuple[list[dict] | None, str | None]:
     """
     Score all headlines in ONE request (cheaper than one call per headline).
-    Returns a list of {"id", "sentiment", "sector"} or (None, error).
+    Returns a list of {"id", "sentiment", "sector", "us"} or (None, error). "us" is True when the
+    headline matters for US stocks (True if the AI did not say).
     """
     numbered = [{"id": i, "headline": h} for i, h in enumerate(headlines)]
     text, error = ask_gemini(SYSTEM_SENTIMENT, json.dumps(numbered, ensure_ascii=False),
@@ -206,6 +210,7 @@ def score_headlines(headlines: list[str]) -> tuple[list[dict] | None, str | None
                 "id": int(item["id"]),
                 "sentiment": max(-1.0, min(1.0, float(item["sentiment"]))),
                 "sector": sector if sector in SECTOR_NAMES else "General",
+                "us": item.get("us_relevant", True) is not False,
             })
         return clean, None
     except Exception:

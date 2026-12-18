@@ -9,7 +9,8 @@ Each page lives in views/.
 
 import streamlit as st
 
-from utils.config import APP_NAME
+from utils import preload
+from utils.config import APP_NAME, get_finnhub_key
 from utils.tour import init_tour_state, maybe_show_tour
 from utils.ui import init_state, inject_css, sidebar, site_script, top_nav
 
@@ -33,5 +34,8 @@ pages = [
 current = st.navigation(pages, position="hidden")
 top_nav(pages, current)
 sidebar()
+if not st.session_state.get("preload_started"):   # first load of this visit: fetch Market mood data in the background
+    st.session_state.preload_started = True
+    preload.warm(get_finnhub_key())
 maybe_show_tour(current)  # guided tour (spotlight): first visit to Home, or the sidebar button
 current.run()

@@ -27,7 +27,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 - Portfolio manager: save and load a portfolio as JSON/CSV, drift and rebalancing examples.
 - Gemini explains numbers it is given (portfolio chat, Ask AI, headline sentiment). Finnhub supplies news and quotes; Yahoo Finance (`yfinance`) supplies monthly sector prices. Saved copies in `Section_B/data/` are used if a live call fails.
 - Light and dark mode, a guided tour, and peer reviews saved one file each in `Section_B/reviews/`.
-- 32 automated tests (`Section_B/tests/test_logic.py`).
+- 42 automated tests (`Section_B/tests/test_logic.py`).
 
 **Directory tree**
 
@@ -53,7 +53,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 │   │                                 manager, llm, news, education, charts, reviews, tour, ui,
 │   │                                 profile_options
 │   ├── tests/test_logic.py           automated tests
-│   ├── assets/                       logo.svg, logo_dark.svg
+│   ├── assets/                       logo.svg, logo_dark.svg, images/ (Home card photos)
 │   ├── data/                         saved prices, news, quotes and mood history (CSV), legacy reviews.json
 │   ├── reviews/                      one JSON file per review (+ README.md)
 │   ├── .streamlit/config.toml        light and dark theme
@@ -238,7 +238,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` in `Section_B/` | `32 passed` |
+| `python -m pytest tests -q` in `Section_B/` | `42 passed` |
 | `python refresh_data.py` | A line like `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens at http://localhost:8501 showing the DAMM Hub home page |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` when both keys are set |

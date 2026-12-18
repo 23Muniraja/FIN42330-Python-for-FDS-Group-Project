@@ -194,7 +194,7 @@ def _contrast(a, b):
 def test_palette_contrast_light_and_dark():
     """WCAG 2.2 AA: text 4.5:1, chart marks / borders / focus ring 3:1, in both modes (DESIGN.md)."""
     from utils.config import COLOURS, DARK_COLOURS, SURFACE
-    for palette, card, page in ((COLOURS, SURFACE["light"], "#f4f7f7"), (DARK_COLOURS, SURFACE["dark"], "#0f1a1d")):
+    for palette, card, page in ((COLOURS, SURFACE["light"], "#ffffff"), (DARK_COLOURS, SURFACE["dark"], "#0f1a1d")):
         for key in ("text", "text_secondary", "brand", "brand_dark", "warning"):
             assert _contrast(palette[key], card) >= 4.5 and _contrast(palette[key], page) >= 4.5, key
         for key in ("Defensive", "Cyclical", "Cash", "positive", "negative", "neutral", "axis", "brand"):
@@ -223,3 +223,105 @@ def test_no_emoji_left_in_the_app_code():
     files = [root / "app.py", *root.glob("views/*.py"), *root.glob("utils/*.py")]
     found = [f"{f.name}:{n}" for f in files for n, line in enumerate(f.read_text().splitlines(), 1) if emoji.search(line)]
     assert not found, found
+
+
+def test_home_photo_cards_contrast_both_modes():
+    """v1.8 Home colours: text 4.5:1 on the card, button text 4.5:1 on the action colour, link/button 3:1."""
+    from utils.config import COLOURS, DARK_COLOURS, SURFACE
+    for palette, card in ((COLOURS, SURFACE["light"]), (DARK_COLOURS, SURFACE["dark"])):
+        for key in ("ink", "muted", "eyebrow", "action"):
+            assert _contrast(palette[key], card) >= 4.5, key
+        assert _contrast(palette["on_action"], palette["action"]) >= 4.5
+
+def test_home_cards_have_photos_alt_text_and_pages():
+    from utils.education import HOME_CARDS
+    from utils.photos import IMAGES_DIR, photo_data_uri
+    root = Path(__file__).resolve().parent.parent
+    assert [c["key"] for c in HOME_CARDS] == ["profile", "mood", "ask"]
+    for c in HOME_CARDS:
+        assert (IMAGES_DIR / c["image"]).exists(), c["image"]
+        assert len(c["alt"]) > 20 and (root / c["page"]).exists()
+        uri = photo_data_uri(c["image"])
+        assert uri.startswith("data:image/jpeg;base64,") and len(uri) < 400_000     # shrunk, not 1.7 MB
+        assert (IMAGES_DIR / c["image"]).stat().st_size < 2_000_000
+
+def test_missing_photo_does_not_crash():
+    from utils.photos import photo_data_uri
+    assert photo_data_uri("no_such_file.png") is None
+
+
+def test_preload_slot_runs_a_job_once_and_retries_failures():
+    import threading, time
+    from utils import preload
+    calls = []
+    def slow(arg):
+        calls.append(arg); time.sleep(0.2); return arg * 2
+    slot = preload._Slot(slow, ttl=60)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(slot.get(2))) for _ in range(3)]
+    [t.start() for t in threads]; [t.join() for t in threads]
+    assert results == [4, 4, 4] and calls == [2]              # three askers, one job
+    assert slot.get(2) == 4 and calls == [2]                  # still fresh
+    slot.clear(); slot.get(2); assert calls == [2, 2]         # cleared -> runs again
+    attempts = []
+    def flaky(arg):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise ValueError("network down")
+        return "ok"
+    bad = preload._Slot(flaky, ttl=60)
+    try:
+        bad.get("x"); assert False
+    except ValueError:
+        pass
+    assert bad.get("x") == "ok"                               # the failed job was forgotten
+
+def test_preload_warm_never_raises_and_does_not_double_start(monkeypatch):
+    import time
+    from utils import preload
+    def boom(arg): raise RuntimeError("offline")
+    monkeypatch.setattr(preload, "_quotes", preload._Slot(boom, 60))
+    monkeypatch.setattr(preload, "_prices", preload._Slot(boom, 60))
+    monkeypatch.setattr(preload, "_news", preload._Slot(boom, 60))
+    monkeypatch.setattr(preload, "_warm_thread", None)
+    assert preload.warm("k") is True
+    preload._warm_thread.join(5)
+    assert not preload._warm_thread.is_alive()                # failed quietly
+
+
+def test_us_news_filter_keeps_only_us_relevant_headlines():
+    import pandas as pd
+    from utils.news import keep_us_relevant
+    df = pd.DataFrame({"headline": list("abcdefgh"), "us": [True] * 6 + [False] * 2})
+    kept, dropped = keep_us_relevant(df)
+    assert list(kept["headline"]) == list("abcdef") and dropped == 2
+    few = pd.DataFrame({"headline": list("abcd"), "us": [True, False, False, False]})   # too few left: keep all
+    assert len(keep_us_relevant(few)[0]) == 4 and keep_us_relevant(few)[1] == 0
+    assert keep_us_relevant(pd.DataFrame({"headline": ["a"]}))[1] == 0                  # no "us" column (word count)
+
+def test_ai_us_flag_is_read_and_defaults_to_true():
+    with mock.patch.object(llm, "ask_gemini", return_value=(json.dumps([
+            {"id": 0, "sentiment": 0.2, "sector": "Energy", "us_relevant": False},
+            {"id": 1, "sentiment": 0.1, "sector": "Energy"}]), None)):
+        out, err = llm.score_headlines(["Sri Lanka port deal", "Oil rises"])
+    assert out[0]["us"] is False and out[1]["us"] is True
+
+def test_market_note_says_us():
+    from utils.config import MARKET_NOTE
+    assert "US stock market" in MARKET_NOTE and "US dollars" in MARKET_NOTE
+
+def test_sidebar_and_card_colours_pass_contrast():
+    """Streamlit's sidebar uses secondaryBackgroundColor (#f1f5f9 light, #18272b dark); text must stay 4.5:1 there."""
+    from utils.config import COLOURS, DARK_COLOURS
+    for palette, side in ((COLOURS, "#f1f5f9"), (DARK_COLOURS, "#18272b")):
+        for key in ("text", "text_secondary", "brand"):
+            assert _contrast(palette[key], side) >= 4.5, key
+
+
+def test_preload_does_not_keep_a_failed_ai_answer():
+    from utils import preload
+    answers = [(None, "ServerError"), ([{"id": 0}], None)]
+    slot = preload._Slot(lambda arg: answers.pop(0), ttl=60, usable=lambda r: r[0] is not None)
+    assert slot.get("h")[0] is None
+    assert slot.get("h")[0] == [{"id": 0}]          # asked again, because the first answer was a failure
+    assert slot.get("h")[0] == [{"id": 0}] and not answers   # the good answer is kept

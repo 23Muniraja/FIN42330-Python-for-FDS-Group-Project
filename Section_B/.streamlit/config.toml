@@ -1,4 +1,4 @@
-# Design option C, "Calm Clarity", in two modes. Switch with 🌙/☀️ in the top bar
+# v1.10 photo-led palette (navy ink, action blue, white page) in two modes. Switch with 🌙/☀️ in the top bar
 # (or Streamlit's own ⋮ menu: System / Light / Dark). Shared settings first, then each mode's colours.
 [theme]
 font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap, sans-serif"
@@ -6,18 +6,18 @@ baseRadius = "medium"
 
 [theme.light]
 base = "light"
-primaryColor = "#245b70"
-backgroundColor = "#f4f7f7"
-secondaryBackgroundColor = "#e4eff1"
-textColor = "#12313a"
-linkColor = "#245b70"
-borderColor = "#6f8a92"
+primaryColor = "#2f6db5"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5f9"
+textColor = "#14213d"
+linkColor = "#2f6db5"
+borderColor = "#6b7885"
 
 [theme.dark]
 base = "dark"
-primaryColor = "#5fb3c9"
+primaryColor = "#7fb2ea"
 backgroundColor = "#0f1a1d"
 secondaryBackgroundColor = "#18272b"
 textColor = "#e6f0f2"
-linkColor = "#5fb3c9"
+linkColor = "#7fb2ea"
 borderColor = "#5f7f88"

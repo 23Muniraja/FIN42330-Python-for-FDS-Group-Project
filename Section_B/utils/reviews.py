@@ -22,6 +22,32 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "1.10",
+        "title": "One look everywhere, US market, better tour",
+        "notes": [
+            "The new blue-and-navy look from the Home page now covers every page, in light and dark mode.",
+            "The site says clearly that it follows the US market, and Market mood keeps only headlines that matter for US stocks.",
+            "The tour highlights each top-bar button together with its matching Home card.",
+        ],
+    },
+    {
+        "date": "18 Dec 2026", "version": "1.9",
+        "title": "Pages open faster",
+        "notes": [
+            "The site now gets the market news, sector prices and AI headline scores ready in the background while you look around.",
+            "Market mood, My portfolio, Portfolio manager and Learn open much faster as a result.",
+        ],
+    },
+    {
+        "date": "18 Dec 2026", "version": "1.8",
+        "title": "A friendlier Home page with photos",
+        "notes": [
+            "The Home page now has three photo cards: build your profile, check the market mood, ask the AI.",
+            "Cards for your profile, the market mood and the AI chat, in light and dark mode.",
+            "Only the Home page changed; everything else works as before.",
+        ],
+    },
+    {
         "date": "17 Dec 2026", "version": "1.7",
         "title": "Calmer colours and simpler icons",
         "notes": [

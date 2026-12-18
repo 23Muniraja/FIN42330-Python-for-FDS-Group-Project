@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # --- Website name ---------------------------------------------------------------
 APP_NAME = "DAMM Hub"
 APP_TAGLINE = "Investing and Learning"
-APP_VERSION = "1.7"
+APP_VERSION = "1.10"
 
 # --- Paths -------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -100,7 +100,7 @@ RISK_LEVELS = {
 MAX_SECTOR_WEIGHT = 0.25  # no single sector gets more than 25% of the equity part
 MIN_SECTOR_WEIGHT = 0.02  # every sector keeps at least 2% of the equity part (real diversification)
 
-# --- Colours: "Calm Clarity" water tones (see DESIGN.md) --------------------------
+# --- Colours: v1.10 "photo-led" palette, used on every page (see DESIGN.md) -------------------
 # Chart roles use the colour-blind-safe Okabe-Ito hues and are always paired with a label.
 # Gains / losses are blue vs vermilion with an up / down triangle, never red vs green.
 # Text is at least 4.5:1 on its background; chart marks, borders and focus rings at least 3:1.
@@ -110,18 +110,20 @@ COLOURS = {
     "Cash": "#009E73",        # Tide Pool
     "positive": "#0072B2",    # sentiment / gains: Deep Water Blue (with ▲)
     "negative": "#D55E00",    #                    losses: Buoy Vermilion (with ▼)
-    "neutral": "#6f8a92",     # Reef Line
-    "brand": "#245b70",       # Harbour Teal: buttons, links, focus ring
-    "on_brand": "#ffffff",    # text on a Harbour Teal button
-    "brand_dark": "#12313a",  # Deep Fjord: headings
-    "brand_tint": "#d5e9ec",  # Sea-Glass Tint: soft teal panels, selected-answer fill
-    "check": "#245b70",       # tick circles (Harbour Teal: one brand colour)
+    "neutral": "#6b7885",     # slate grey
+    "brand": "#2f6db5",       # action blue: buttons, links, focus ring
+    "on_brand": "#ffffff",    # text on an action-blue button
+    "brand_dark": "#14213d",  # navy ink: headings
+    "brand_tint": "#e3edf8",  # soft blue: selected-answer fill, hover
+    "check": "#2f6db5",       # tick circles
     "band": "#b3d4e8",        # light blue for ranges in charts
     "warning": "#9c3d1a",     # Rust Buoy: warning / error text
-    "text": "#12313a",        # Deep Fjord: body text
-    "text_secondary": "#4f6b74",  # Driftwood: muted text
-    "grid": "#dbe6e8",
-    "axis": "#6f8a92",        # Reef Line: borders and axis lines (3:1)
+    "text": "#14213d",        # navy ink: body text
+    "text_secondary": "#4a5560",  # muted text
+    "grid": "#e2e8ee",
+    "axis": "#6b7885",        # borders and axis lines (3:1)
+    "eyebrow": "#5b6772",     # small label above a headline
+    "card_border": "#d6dde0", # 0.5px card outline (decorative: the photo and text already bound the card)
 }
 
 # Dark-mode versions. Custom CSS uses the CSS light-dark() function with COLOURS / DARK_COLOURS,
@@ -130,11 +132,25 @@ DARK_COLOURS = {
     **COLOURS,
     "Defensive": "#56B4E9", "Cyclical": "#E69F00", "Cash": "#009E73",   # Sky Water, Lantern Orange, Tide Pool
     "positive": "#56B4E9", "negative": "#E69F00", "neutral": "#5f7f88",
-    "brand": "#5fb3c9", "on_brand": "#0f1a1d", "brand_dark": "#e6f0f2", "brand_tint": "#1f3d45",
-    "check": "#5fb3c9", "band": "#1f4a66", "warning": "#f0a37a",
-    "text": "#e6f0f2", "text_secondary": "#9fb6bc", "grid": "#26363b", "axis": "#5f7f88",
+    "brand": "#7fb2ea", "on_brand": "#0f1a1d", "brand_dark": "#e6f0f2", "brand_tint": "#1d3550",
+    "check": "#7fb2ea", "band": "#1f4a66", "warning": "#f0a37a",
+    "text": "#e6f0f2", "text_secondary": "#b4c2c8", "grid": "#26363b", "axis": "#5f7f88",
+    "eyebrow": "#9fb6bc", "card_border": "#3a4f56",
 }
+# Home-page names for the same colours (one palette, two names, so they can never drift apart)
+for _palette in (COLOURS, DARK_COLOURS):
+    _palette.update(ink=_palette["brand_dark"], action=_palette["brand"],
+                    on_action=_palette["on_brand"], muted=_palette["text_secondary"])
 SURFACE = {"light": "#ffffff", "dark": "#18272b"}   # card backgrounds (Foam / Deep Channel)
+
+# --- Which market? One place for the wording used on Home, Market mood and the READMEs --------------
+MARKET_NOTE = (
+    "DAMM Hub follows the **US stock market**. The example portfolio uses the 11 US sector ETFs, grouped into "
+    "9 sectors, and their prices are in US dollars. Amounts are shown in euro and currency changes are ignored "
+    "(a simplification), so a real euro investor would also carry currency risk. Market mood reads global "
+    "headlines from Finnhub and keeps only the ones that matter for US sectors. It does not cover the UK, "
+    "Ireland or other markets."
+)
 
 DISCLAIMER = (
     "**Educational purposes only.** This website explains investing ideas using an "

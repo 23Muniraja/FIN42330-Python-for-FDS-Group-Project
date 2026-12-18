@@ -1,10 +1,130 @@
-# DAMM Hub: UI changes (previous vs current)
+# DAMM Hub: UI guide and change record
 
-Date: 2026-12-17. Design reference: `DESIGN.md` ("The Patient Tutor"). The previous version is v1.6 ("Calm Clarity" option C).
+**Part A** is a guide for changing the whole look later: what the current design is, where each piece lives, what to keep in mind, the options, and how to ask Claude to do it. **Part B** is the record of the v1.7 change (old value against new value).
 
-This round updates the colour palette and a few accessibility details. Layout, fonts, page structure and behaviour are unchanged.
+Design rules in words: `DESIGN.md` ("The Patient Tutor"). Guide added 2026-12-18; Part B written 2026-12-17 (previous version v1.6, "Calm Clarity" option C).
 
-## 1. Colour palette (`utils/config.py`)
+---
+
+# Part A: Redesign guide
+
+## A1. The UI in six layers (change the lowest layer that does the job)
+
+| # | Layer | Where | What it controls |
+|---|---|---|---|
+| 1 | Streamlit theme | `.streamlit/config.toml` | Font, corner radius, page / card / text / link / border / primary colours, for light and dark. Also colours Streamlit's own widgets and message boxes. |
+| 2 | Colour tokens | `utils/config.py`: `COLOURS`, `DARK_COLOURS`, `SURFACE` | Every custom colour (brand, text, borders, chart roles, gain / loss, warning). One name per role. |
+| 3 | Site CSS | `utils/ui.py`, `inject_css()` (about lines 50-142) | Nav pills, soft cards, big buttons, answer options, wizard slide animation, focus outline, scroll button, tour bubble, theme button. |
+| 4 | Page HTML | `views/home.py` (inline HTML and CSS), other `views/*.py` (Streamlit widgets only) | Home hero, checklist card, diagonal panel, tick circles. All other pages use plain Streamlit widgets, so layers 1-3 style them. |
+| 5 | Charts | `utils/charts.py`: `C()`, `_alt_style()`, `style_scale()`, `label_colour()` | Altair and Matplotlib colours, label colours, font sizes. Reads layer 2. |
+| 6 | Hand-made pieces | `assets/logo.svg`, `assets/logo_dark.svg`; piggy bank SVG in `ui.py` `piggy_bank()` (about lines 145-195); tour, scroll button and theme switch JavaScript in `ui.py` `site_script()` (about lines 233-360); tour text in `utils/tour.py` | Logo, piggy bank, guided tour, floating button. Colours here are partly typed in, not read from layer 2. |
+
+Icons are a separate small layer: `st.Page(icon=":material/...:")` in `app.py`, and `:material/name:` in button, title and heading text across `views/` and `utils/ui.py`.
+
+## A2. The current design in one table
+
+| Topic | Current value |
+|---|---|
+| Character | Calm, plain-English tutor; data pages let charts lead; one primary action per screen |
+| Font | Plus Jakarta Sans 400-800 (loaded from Google Fonts in `config.toml`; needs internet) |
+| Brand | Harbour Teal `#245b70` (dark: Lit Harbour `#5fb3c9`); the only brand colour |
+| Page / card | Mist `#f4f7f7` / Foam `#ffffff` (dark: Night Harbour `#0f1a1d` / Deep Channel `#18272b`) |
+| Text | Deep Fjord `#12313a`; muted Driftwood `#4f6b74` (dark: `#e6f0f2`, `#9fb6bc`) |
+| Chart roles | Defensive `#0072B2`, Cyclical `#D55E00`, Cash `#009E73` (dark: `#56B4E9`, `#E69F00`, `#009E73`) |
+| Gain / loss | Blue vs vermilion with ▲ / ▼; never red vs green |
+| Corners | Streamlit "medium"; nav pills 999px; cards 18px (Home card 22px); big buttons 14px; answer options 12px |
+| Shadows | Soft, only on things that float (cards being answered, primary button); tour bubble and scroll button are heavier |
+| Motion | Wizard cards slide in (.45s), tour spotlight moves (.3s), piggy bank fills (.9s); all off under reduced motion |
+| Navigation | Logo plus two rows of pill buttons above a divider; profile pop-up and theme button in the same grid; sidebar for profile summary |
+| Icons | Streamlit Material icons; no emoji (a test enforces this) |
+| Accessibility targets | Text 4.5:1, chart marks / borders / focus 3:1, keyboard focus outline, reduced motion |
+
+## A3. "I want to change X": where to do it
+
+| Change | Edit | Also check |
+|---|---|---|
+| Brand colour or whole palette | `utils/config.py` (both dicts), `.streamlit/config.toml` (both modes) | Logo SVGs (`#245b70` typed in), piggy bank SVG colours, `views/home.py` (the `rgba` shadow), tests in `tests/test_logic.py` (contrast) |
+| Chart colours only | `COLOURS` / `DARK_COLOURS`: `Defensive`, `Cyclical`, `Cash`, `positive`, `negative`, `neutral`, `band`, `grid`, `axis` | `label_colour()` in `charts.py` (text colour on each bar segment) |
+| Font | `font =` line in `.streamlit/config.toml`; `font-family` in both logo SVGs; `textLength` in `logo.svg` (keeps "DAMM Hub" clear of the BETA badge) | Heading sizes in `home.py` (54px, 20px, 18px, 15px, 13px) |
+| Corner radius | `baseRadius` in `config.toml`; px values in `inject_css()` (999px, 18px, 14px, 12px) and `home.py` (22px) | Tour spotlight (14px) and bubble (16px) |
+| Spacing and page width | `inject_css()` (top padding 4.4rem, nav gap .4rem); `home.py` max widths (900px, 640px, 720px); `st.columns` ratios in `views/` | Narrow-window check |
+| Navigation layout | `top_nav()` in `ui.py` and the `pages` list in `app.py` (could become Streamlit's sidebar nav or its top nav) | Tour targets `.st-key-nav_*` and `.st-key-topnav`; nav CSS keys `topnav`, `nav_me`, `nav_theme` |
+| Buttons | `.st-key-cta_*` and `.st-key-topnav button` rules in `inject_css()`; `type="primary"` / `"secondary"` / `"tertiary"` in `views/` | Dark-mode text colour (`on_brand`) |
+| Cards | `[data-testid="stVerticalBlockBorderWrapper"]` and `[class*="st-key-card_"]` rules in `inject_css()` | Home card in `home.py` |
+| Home page look | `views/home.py` only (hero text, checklist card, diagonal panel, two buttons) | Copy lives here too |
+| Logo | `assets/logo.svg` and `assets/logo_dark.svg` (picked in `top_nav()`) | Keep a light and a dark version |
+| Piggy bank | `piggy_bank()` in `ui.py` (SVG as a data URI; pink and gold are typed in) | Keep it optional and calm (see `DESIGN.md`); animation off under reduced motion |
+| Icons | `app.py` for page icons; search `:material/` for the rest | Names must be valid Material Symbols; a wrong name shows as text |
+| Guided tour look | `#damm-tour-*` CSS in `inject_css()`; behaviour in `site_script()`; wording in `utils/tour.py` | See the JavaScript rules in A4 |
+| Dark mode behaviour | Colours in `DARK_COLOURS`; `[theme.dark]` in `config.toml` | Theme button logic in `site_script()` and the hidden `theme_sync` button |
+| Message boxes (`st.error`, `st.warning`, `st.success`) | Only through the Streamlit theme (`config.toml`); no custom CSS today | Look at them in both modes |
+| Page order, names, new page | `pages` list in `app.py`, new file in `views/`, `top_nav()` row split, `tour.py` steps | Navigation widths list in `top_nav()` |
+
+## A4. What to keep in mind (rules that break things if ignored)
+
+1. **Both modes, always.** Custom CSS colours go through `ld('name')`, which writes `light-dark(light, dark)`. A colour added to `COLOURS` needs a matching entry in `DARK_COLOURS` (or it inherits the light one by accident).
+2. **JavaScript in `st.html`.** Never write `<` followed by a letter or `/` inside a JavaScript string (use `\x3c`). Streamlit's cleaner deletes the whole script otherwise, with no error (this happened in v1.6).
+3. **Inline SVG is removed by `st.html`.** Pictures must be `<img>` with an SVG data URI (as the piggy bank does) or plain HTML shapes (as the Home ticks do).
+4. **Charts need `theme=None`** (our own styling only), and are redrawn after a theme switch through the hidden `theme_sync` button. Do not remove that button or its CSS.
+5. **Widget keys are used as selectors.** CSS and the tour find elements by `.st-key-...`: `topnav`, `nav_<page>`, `nav_me`, `nav_theme`, `theme_sync`, `piggy_side`, `home_card_*` (Home cards; the tour's last step uses `home_card_profile`), `card_0_*` / `card_1_*`, `opt_*`. Renaming a key means updating the CSS, `site_script()` and `utils/tour.py` together.
+6. **Streamlit version.** The theme needs Streamlit 1.68 or newer (`requirements.txt`). A redesign that uses newer theme options must raise that number.
+7. **Contrast tests.** `tests/test_logic.py` measures text (4.5:1), chart marks and borders (3:1) and bar labels (4.5:1) in both modes. A new palette must pass them, or the tests need a reasoned change.
+8. **No emoji test.** The test `test_no_emoji_left_in_the_app_code` fails if an emoji is added. Use Material icons or plain text marks.
+9. **Typed-in colours** exist outside the tokens: logo SVGs, piggy bank SVG, `rgba(...)` shadows in `ui.py` and `home.py`, and `#0f1a1d` / `#ffffff` in `label_colour()`. Search for `#` and `rgba` after any palette change.
+10. **Do not change meaning with colour alone.** Keep labels, ▲ / ▼ and ★ so the site stays readable for colour-blind users.
+11. **Tone.** Keep the educational framing and the disclaimer visible. `DESIGN.md` lists what the site must not look like (trading terminal, hype site, childish game, bank brochure).
+12. **Restart the server** after every UI update, and look at every changed page in light and dark mode. The automated tests do not show how a page looks.
+13. **Keep records** (see `section-b-decisions.md` §0): `APP_VERSION`, `CHANGELOG.md`, `UPDATES`, decision rows, this file, and `DESIGN.md`.
+
+## A5. Options for a redesign
+
+| Option | What changes | Files | Effort | Risk | Good when |
+|---|---|---|---|---|---|
+| 1. New colours only | Palette and chart hues; layout and shapes stay | `utils/config.py`, `.streamlit/config.toml`, both logos, piggy bank colours | Small | Low: tests measure contrast | You want a different mood quickly |
+| 2. New type and shape | Font, radius, sizes, spacing, shadows | `config.toml`, `inject_css()`, `home.py`, logos | Small to medium | Low to medium: logo spacing, line lengths | The site feels too soft or too plain |
+| 3. New layout | Navigation (for example Streamlit's own nav or a sidebar), Home structure, page widths | `app.py`, `top_nav()`, `home.py`, `tour.py` | Medium | Medium: tour targets and nav CSS keys | The two-row bar feels heavy, or more pages are added |
+| 4. New design world | Options 1 to 3 together plus a new written direction | All of layers 1-6, then `DESIGN.md` | Large | Higher: needs a full light / dark click-through | A different audience or brand is chosen |
+| 5. Streamlit-only (least custom CSS) | Remove most of `inject_css()` and rely on the Streamlit theme | `ui.py`, `config.toml` | Medium | Medium: loses pill nav, card look, animations | You want the least code to maintain |
+
+Earlier directions (from the v1.2 round, `section-b-decisions.md` D26): A dark professional, B warm editorial, C calm and light (current). The mockup pictures are not stored in the repository, so a new direction needs new mockups.
+
+**Recommendation:** pick Option 1 or 2 for a quick refresh; for anything bigger, first write the new direction in `DESIGN.md` (colours, type, shapes, anti-references), then build.
+
+## A6. How to ask Claude to change the UI
+
+Give Claude: the option (A5), the new direction in a few lines (mood, 3 to 5 colours or "suggest some", font if any, anything it must not look like), and "update the records and don't commit". Example:
+
+```text
+Redesign the DAMM Hub UI using Option 1 (new colours only). Mood: warm and confident, not playful.
+Primary colour: deep green. Keep the chart colours colour-blind safe and keep light and dark mode.
+Read UI_CHANGES.md Part A and DESIGN.md first. Update the records and list the files you changed.
+Do not commit.
+```
+
+What Claude should do each time (the same steps as the log):
+1. Read `section-b-decisions.md` (§0), `DESIGN.md`, this guide, and the code it will change.
+2. Offer 2 to 3 options with a recommendation if anything is unclear, then wait.
+3. Change the lowest layer that does the job (A1), including typed-in colours (A4, rule 9).
+4. Run `python -m pytest tests -q`; fix or justify any contrast-test change.
+5. Say which pages to click through in light and dark mode, and remind you to restart the server.
+6. Update the records: `APP_VERSION`, `CHANGELOG.md`, `UPDATES` in `utils/reviews.py`, `section-b-decisions.md` (decision rows, "Where AI fell short", version history, tests, manual checks), `DESIGN.md`, and a new Part B in this file.
+7. List the files updated and leave them uncommitted.
+
+**Checks for you after any redesign**
+- [ ] Every page in light and dark mode: nothing dark-on-dark or white-on-white.
+- [ ] Charts: roles are clear without colour (labels, ▲ / ▼), and bar labels are readable.
+- [ ] Nav, Tab-key focus outline, Home buttons, answer options, piggy bank, guided tour.
+- [ ] An error box and a warning box (Streamlit's own colours).
+- [ ] A narrow window (about phone width).
+- [ ] `python -m pytest tests -q` passes.
+
+---
+
+# Part B: Change record (v1.7)
+
+This round updated the colour palette, the icons and a few accessibility details. Layout, fonts, page structure and behaviour are unchanged.
+
+## B1. Colour palette (`utils/config.py`)
 
 ### Chart roles and gain / loss
 
@@ -33,13 +153,13 @@ This round updates the colour palette and a few accessibility details. Layout, f
 
 Unchanged: Harbour Teal `#245b70` / Lit Harbour `#5fb3c9` (brand), Deep Fjord `#12313a` (headings), card surfaces `#ffffff` / `#18272b`.
 
-## 2. Streamlit theme (`.streamlit/config.toml`)
+## B2. Streamlit theme (`.streamlit/config.toml`)
 
 - Added `linkColor` (light `#245b70`, dark `#5fb3c9`).
 - Added `borderColor` (light `#6f8a92`, dark `#5f7f88`) so control borders meet 3:1.
 - Font, radius, primary, background, secondary background and text colours are unchanged.
 
-## 3. Charts (`utils/charts.py`)
+## B3. Charts (`utils/charts.py`)
 
 | Item | Previous | Current |
 |---|---|---|
@@ -48,7 +168,7 @@ Unchanged: Harbour Teal `#245b70` / Lit Harbour `#5fb3c9` (brand), Deep Fjord `#
 | Sentiment chart colours | blue / grey / red | blue / grey / vermilion (dark: blue / grey / orange) |
 | Palette and axes | read from the old palette | read from the new palette through `C()`; no other chart code changed |
 
-## 4. Interface (`utils/ui.py`, `views/home.py`, `views/portfolio.py`)
+## B4. Interface (`utils/ui.py`, `views/home.py`, `views/portfolio.py`)
 
 | Item | Previous | Current |
 |---|---|---|
@@ -58,7 +178,7 @@ Unchanged: Harbour Teal `#245b70` / Lit Harbour `#5fb3c9` (brand), Deep Fjord `#
 | Missing-key note on My portfolio | "🔴 No Gemini key found…" | "✖ No Gemini key found…" |
 | Home tick circles | green fill, white ✓ | teal fill, `on_brand` ✓ |
 
-## 5. Icons (emoji replaced by Material icons)
+## B5. Icons (emoji replaced by Material icons)
 
 Emoji are replaced by Streamlit's built-in Material icons (`:material/name:`), which follow the text colour in light and dark mode and keep the calm, non-playful tone in `DESIGN.md`. Confetti-style emoji (🎉, 🙌, 👋, 👇) are removed rather than replaced.
 
@@ -80,16 +200,53 @@ Emoji are replaced by Streamlit's built-in Material icons (`:material/name:`), w
 
 Kept as text marks: ✓ (tick circles), ✔ / ✖ (key status), ★ / ☆ (ratings). The piggy-bank illustration is unchanged.
 
-## 6. Not changed
+## B6. Not changed
 
 - Layout, navigation, page content and the piggy bank (pink and gold are illustration colours). Copy changed only where an emoji was removed.
 - Guided-tour bubble shadow (`0 12px 40px`, 35% black) and the scroll-button shadow are still heavier than the "soft, only when floating" rule in `DESIGN.md`.
 - Streamlit's own `st.error`, `st.warning` and `st.success` boxes keep Streamlit's built-in colours.
 - Contrast is now measured by tests (text at least 4.5:1, chart marks and borders at least 3:1, bar labels at least 4.58:1). The changes have not yet been viewed in a browser.
 
-## 7. Verification
+## B7. Verification
 
 - `python -m py_compile` on `app.py`, `utils/` and `views/`: passes.
 - `pytest tests`: 32 passed (4 new look-and-feel tests).
 - Sentiment chart builds in light and dark mode.
 - All seven pages render headlessly with Streamlit `AppTest` and raise no exceptions (not viewed in a browser).
+
+---
+
+# Part C: Redesign plan, option 2 (photo-led cards, 18 Dec 2026)
+
+Status: **Home built in v1.8; the palette applied to the whole site in v1.10 (18 Dec 2026): layers 1, 2, 3 and 6 (logos). Layer 4 (page HTML) is only `home.py`; the other pages use plain Streamlit widgets so they follow the theme.** The "Not built" list below is out of date: only the nav pill shape and a full browser look at every page remain. Built: hero and three photo cards: profile, Market mood, Ask AI (`views/home.py`; no separate Start button; `cta_start` and `cta_browse` no longer exist on Home, though `ui.py` still has their old CSS), tokens `ink`, `action`, `on_action`, `muted`, `eyebrow`, `card_border` in `utils/config.py`, `utils/photos.py`, `HOME_CARDS` in `utils/education.py`. Not built: global theme in `config.toml`, nav pills, logos, other pages (so Home uses the new blue and the nav still uses teal). Checked in a browser in light and dark mode. Design rules and tokens are in `DESIGN.md` ("Direction under consideration"). Sample: `design_samples/option2_photo_cards.html`, with photos in `assets/images/`.
+
+## C1. Which layers change (A1 order, lowest first)
+
+| Layer | Change |
+|---|---|
+| 1. Streamlit theme (`.streamlit/config.toml`) | New primary colour (`#2f6db5` light), new text colour (ink `#14213d`), card background white, link colour matching the primary, border colour `#d6dde0`. Keep the medium radius. Both modes. |
+| 2. Colour tokens (`utils/config.py`) | Add ink, action blue, muted text and eyebrow colours to `COLOURS` and `DARK_COLOURS`. Chart colours stay on the Okabe-Ito roles unless the group asks otherwise. |
+| 3. Site CSS (`inject_css()` in `utils/ui.py`) | Card rules (12px radius, 0.5px border, no shadow, photo area 190px), primary button rules (10px radius), nav pill colours to the new tokens, focus ring colour. Remove the old `.st-key-cta_*` teal values. |
+| 4. Page HTML (`views/home.py`) | Replace the checklist card with the hero (40px headline, 18px lede) and three photo cards: `card_profile.png`, `card_marketmood.png`, `card_ask.png`, each with a title, one line and a "Get started" link. Update alt text. |
+| 5. Charts (`utils/charts.py`) | No change planned. Check that the chart palette still reads on white and on the new dark background. |
+| 6. Hand-made pieces | Logo SVGs (`assets/logo.svg`, `assets/logo_dark.svg`): recolour the wordmark to the new ink and blue. Piggy bank: keep the pink and gold (illustration colours) unless the group asks otherwise. |
+
+## C2. Files to change when building
+
+- `utils/config.py`: new tokens (both dicts).
+- `.streamlit/config.toml`: both modes.
+- `utils/ui.py`: `inject_css()`, `top_nav()` colours, logo choice.
+- `views/home.py`: hero and cards.
+- `assets/logo.svg`, `assets/logo_dark.svg`: recolour.
+- `assets/images/`: the three photos (already there).
+- `tests/test_logic.py`: contrast tests must cover the new ink, blue, muted and border colours in both modes. Add a test that each home-page image file exists and has alt text.
+- Records: `APP_VERSION`, `CHANGELOG.md`, `UPDATES` in `utils/reviews.py`, decision log (new D-row for the chosen direction, reason: the group-facing review and the photo rules), `DESIGN.md`, Part B of this file.
+
+## C3. Checks before it counts as done
+
+- [ ] Every page in light and dark mode. The Home page is the main change; check the other six for the new blue and ink.
+- [ ] Contrast tests pass for text (4.5:1) and borders and focus (3:1) in both modes.
+- [ ] The three photos load, sit at the right size on desktop, and collapse to one column on a phone.
+- [ ] Navigation, focus ring, primary button and tour still point at the right elements (the tour uses the `.st-key-*` keys, so check them after renaming).
+- [ ] No emoji, no shadows on inline elements, disclaimer last.
+- [ ] `python -m pytest tests -q` passes.

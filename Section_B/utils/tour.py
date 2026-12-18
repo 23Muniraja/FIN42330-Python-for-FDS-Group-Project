@@ -6,8 +6,10 @@ Guided tour (v1.6): a spotlight that points at each part of the page in turn, wi
 * "Take the tour" in the sidebar starts it again from any page.
 * Python decides WHEN to start; the drawing and the Back/Next buttons run in the browser
   (window.dammTour in utils/ui.py: site_script), so moving through the tour doesn't reload the page.
-* Each step names a CSS selector for the part of the page to highlight (Streamlit gives every
-  element with a key the class "st-key-<key>"). A step with no target is shown in the centre.
+* Each step names a CSS selector (or a list of selectors) for the parts of the page to highlight
+  (Streamlit gives every element with a key the class "st-key-<key>"). A list highlights all of them at
+  once, for example a top-bar button and the Home card that opens the same page; targets that are not on
+  the current page are skipped. A step with no target is shown in the centre.
 """
 
 import json
@@ -20,26 +22,29 @@ TOUR_STEPS = [
              "part of the site. It takes about 30 seconds, and you can skip it at any time."},
     {"title": "Find your way around", "target": ".st-key-topnav",
      "text": "These buttons take you to every part of the site. The highlighted one shows where you are."},
-    {"title": "Build my profile", "target": ".st-key-nav_profile",
-     "text": "Start here: a few quick cards about you, then 10 friendly questions. Each answer drops a coin "
-             "in the piggy bank; fill it to unlock your portfolio."},
+    {"title": "Build my profile", "target": [".st-key-nav_profile", ".st-key-home_card_profile"],
+     "text": "Start here, from the top bar or the Home card (both open the same page): a few quick cards about "
+             "you, then 10 friendly questions. Each answer drops a coin in the piggy bank; fill it to unlock "
+             "your portfolio."},
     {"title": "My portfolio", "target": ".st-key-nav_portfolio",
      "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "
              "long your target might take, and a chat with the AI about it."},
     {"title": "Portfolio manager", "target": ".st-key-nav_manager",
      "text": "Download your example portfolio as a file, load it later and see how it has drifted, with "
              "examples of how to get back on track."},
-    {"title": "Market mood", "target": ".st-key-nav_sentiment",
-     "text": "Today's sector moves and the mood of the latest news, rated by AI, plus a 5-day trend."},
-    {"title": "Learn & Ask AI", "target": ".st-key-nav_learn",
-     "text": "Investing basics in plain English from trusted sources, and an AI that answers beginner questions."},
+    {"title": "Market mood", "target": [".st-key-nav_sentiment", ".st-key-home_card_mood"],
+     "text": "Top bar or Home card, the same page: today's moves for the US sector groups and the mood of the "
+             "latest news that matters to them, rated by AI, plus a 5-day trend."},
+    {"title": "Learn & Ask AI", "target": [".st-key-nav_learn", ".st-key-home_card_ask"],
+     "text": "Top bar or the Ask AI card on Home, the same page: investing basics in plain English from trusted "
+             "sources, and an AI that answers beginner questions."},
     {"title": "Reviews & updates", "target": ".st-key-nav_reviews",
      "text": "Tell us what works and what doesn't, and see what the developers changed."},
     {"title": "Your profile", "target": ".st-key-nav_me",
      "text": "Change your details, target value or monthly amount here at any time. Everything updates straight away."},
     {"title": "Light or dark", "target": ".st-key-nav_theme",
      "text": "Switch between light and dark mode whenever you like."},
-    {"title": "Ready?", "target": ".st-key-cta_start",
+    {"title": "Ready?", "target": ".st-key-home_card_profile",
      "text": "No sign-up: your details stay in this browser tab only. DAMM Hub is educational, not financial "
              "advice. Ready to fill your piggy bank?",
      "finish": "Build my profile", "go": ".st-key-nav_profile button"},

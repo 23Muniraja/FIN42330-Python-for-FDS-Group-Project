@@ -16,6 +16,7 @@ This is Section B of the group project. Section A (the Jupyter notebook) and the
 
 **What the website does**
 - **Build my profile:** step-by-step cards (about you, your goal, 10 questions) with a piggy bank that fills as you answer.
+- **Market covered:** the **US stock market** (11 US sector ETFs in 9 groups, prices in US dollars). The news feed is global, and Market mood keeps only headlines that matter for US stocks. The UK and other markets are not covered.
 - **My portfolio:** risk level and why; a cash share plus 9 sector groups (built from 11 US sector ETFs) chosen by mean-variance optimisation (SciPy); "Why this mix?"; comparison with the levels either side; a target planner (bootstrap simulation); a past back-test; JSON/CSV download; a chat about the portfolio.
 - **Portfolio manager:** load a saved portfolio file (or a demo) and see value now, drift from target weights, and rebalancing examples.
 - **Market mood:** today's sector moves (Finnhub quotes), AI-rated headline sentiment by sector, and a 5-day mood trend.
@@ -49,11 +50,13 @@ Section_B/
 │   ├── education.py          Learn page text and sources
 │   ├── charts.py             Altair and Matplotlib charts (light and dark)
 │   ├── reviews.py            saving/loading reviews, the update log
+│   ├── preload.py            loads data in the background so pages open faster
+│   ├── photos.py             shrinks the Home card photos
 │   ├── tour.py               guided tour steps
 │   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
 │   └── profile_options.py    choices for the profile fields
-├── tests/test_logic.py       32 automated tests
-├── assets/                   logo.svg, logo_dark.svg
+├── tests/test_logic.py       42 automated tests
+├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos)
 ├── data/                     saved copies: prices, news, quotes, mood history (CSV), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
 ├── .streamlit/config.toml    light and dark theme
@@ -188,7 +191,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `32 passed` |
+| `python -m pytest tests -q` | `42 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |

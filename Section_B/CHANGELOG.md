@@ -1,5 +1,53 @@
 # DAMM Hub – changelog
 
+## v1.10 – 18 Dec 2026
+**One look for the whole site, the US market stated and applied to the news, and a better tour.**
+- **Theme on every page.** The photo-led colours (navy ink `#14213d`, action blue `#2f6db5`, white page, muted
+  text `#4a5560`) now drive the whole site, not only Home: Streamlit theme (`.streamlit/config.toml`), the colour
+  tokens (`utils/config.py`: `brand`, `brand_dark`, `brand_tint`, `text`, `text_secondary`, `check`, `axis`,
+  `neutral`, `grid`), both logos, buttons, nav pills, focus ring, tour ring and charts' text. Dark mode: action
+  blue `#7fb2ea`, muted `#b4c2c8`. Chart colours (colour-blind-safe blue, vermilion, aqua) and the piggy bank
+  are unchanged. The Home-only colour names (`ink`, `action`, ...) are now the same values as the site tokens.
+  Cards use 12px corners; the old big-button CSS was removed.
+- **US market.** The site now says plainly that it follows the US market (`MARKET_NOTE` in `utils/config.py`):
+  a new "Which market does this cover?" box on Home and a market line on Market mood. The AI also marks each
+  headline as mattering for US stocks or not; headlines that don't are left out of the mood (if fewer than 5
+  would be left, all are kept; with no AI the word-count fallback keeps everything). Prices and the example
+  portfolio were already US sector ETFs in US dollars.
+- **Tour.** Steps now highlight the top-bar button and the Home card together for Build my profile, Market mood
+  and Learn & Ask AI (they open the same pages). The spotlight can have several holes, and a target missing
+  from the current page is skipped.
+- A failed AI scoring answer is no longer kept for 15 minutes, so a short Google outage fixes itself.
+- 5 new tests (42 in total).
+
+## v1.9 – 18 Dec 2026
+Speed only: no change to how any page looks or what it calculates.
+- When the site is first opened, it now loads the slow data in the background (`utils/preload.py`): today's
+  sector prices, the latest news, the AI scores for the headlines, and the sector price history. By the time
+  you click Market mood, My portfolio, Portfolio manager or Learn, the data is usually ready, so you no longer
+  wait there. It happens while you answer the profile questions.
+- Nothing is fetched twice: if you open a page while the background job is still running, the page waits
+  for that same job. A failed download is forgotten, so the next visit tries again.
+- The page loaders (`cached_news`, `cached_quotes`, `cached_prices` in `utils/ui.py`, and the AI scores on
+  Market mood) now share this one store. "Refresh news and prices" clears it too.
+- If anything fails in the background, nothing shows: the page simply loads the data itself as before.
+- 2 new tests (37 in total). Measured on this computer: the Home page appears in about 1 s, the background
+  job finishes in about 7 s, and Market mood then opens in about 0.4 s.
+
+## v1.8 – 18 Dec 2026
+Home page only: the photo-led card design (option 2 in `DESIGN.md`). Other pages, maths, AI and data are unchanged.
+- New Home: headline and three photo cards (Build my profile, Market mood, Ask AI), each with a "Get started"
+  link. The checklist card, the diagonal panel and both big buttons are gone: the profile card is the way in,
+  so a separate "Start" button would repeat it. The tour's last step now points at the profile card.
+- Photos are in `assets/images/`. `utils/photos.py` shrinks each one once to a small JPEG (about 75-100 KB)
+  so the page loads fast. If a photo is missing, a flat block with the title shows instead.
+- Card text, target page and alt text live together in `HOME_CARDS` in `utils/education.py`.
+- New colours in `utils/config.py` (light and dark): `ink`, `action`, `on_action`, `muted`, `eyebrow`,
+  `card_border`. Only the Home page uses them; the rest of the site keeps the v1.7 teal for now.
+- Cards: 12px corners, 0.5px outline, no shadow. The card outline is decorative (about 1.4:1 on white), because
+  the photo and text already show where the card ends; all text and the button meet 4.5:1.
+- 3 new tests (35 in total).
+
 ## v1.7 – 17 Dec 2026
 Look and feel only: no change to pages, maths, AI or data. The design rules are written down in
 `DESIGN.md`; `UI_CHANGES.md` lists every old and new value.

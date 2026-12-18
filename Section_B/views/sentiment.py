@@ -3,10 +3,10 @@
 import pandas as pd
 import streamlit as st
 
-from utils import charts
+from utils import charts, preload
 from utils.config import ETF_TO_GROUP, GROUPS, get_finnhub_key, to_group_name
-from utils.llm import gemini_available, score_headlines
-from utils.news import (NewsUnavailable, daily_mood, label, load_history, save_to_history,
+from utils.llm import gemini_available
+from utils.news import (NewsUnavailable, daily_mood, keep_us_relevant, label, load_history, save_to_history,
                         sentiment_by_sector, trend_message, word_count_sentiment)
 from utils.portfolio import DataUnavailable, build_portfolio
 from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
@@ -14,15 +14,17 @@ from utils.ui import cached_news, cached_quotes, cached_returns, disclaimer
 st.title(":material/newspaper: Market mood")
 st.markdown(
     "What's the mood in the news today? We take the latest market headlines from **Finnhub**, "
-    "ask the AI to rate each one from −1 (negative) to +1 (positive) and tag its sector, then "
-    "average them with Pandas."
+    "ask the AI to rate each one from −1 (negative) to +1 (positive), tag its sector and say whether it matters "
+    "for **US stocks**, then average the US-relevant ones with Pandas."
 )
-st.caption("News mood is a snapshot of today, **not a forecast**. See topic 10 on the Learn page.")
+st.caption("**Market: United States.** Sectors and prices are the 11 US sector ETFs, in US dollars. The news feed is "
+           "global, so headlines that only matter elsewhere are left out. News mood is a snapshot of today, "
+           "**not a forecast**. See topic 10 on the Learn page.")
 
 @st.cache_data(ttl=15 * 60, show_spinner="AI is reading the headlines…")
 def cached_scores(headlines: tuple[str, ...]):
     """One batched AI call for all headlines, cached so re-runs don't cost money."""
-    return score_headlines(list(headlines))
+    return preload.scores(headlines)
 
 
 key = get_finnhub_key()
@@ -30,6 +32,7 @@ if st.button(":material/refresh: Refresh news and prices"):
     cached_news.clear()
     cached_quotes.clear()
     cached_scores.clear()
+    preload.clear()
     st.rerun()
 
 
@@ -67,6 +70,7 @@ scored = news.copy()
 if scores:
     lookup = {s["id"]: s for s in scores}
     scored["sentiment"] = [lookup.get(i, {}).get("sentiment", 0.0) for i in range(len(scored))]
+    scored["us"] = [lookup.get(i, {}).get("us", True) for i in range(len(scored))]
     scored["sector"] = [lookup.get(i, {}).get("sector", "General") for i in range(len(scored))]
     method = "rated by Gemini AI"
 else:
@@ -75,6 +79,7 @@ else:
     method = "simple positive/negative word count (AI unavailable, so sectors aren't tagged)"
     st.info(f"AI scoring unavailable ({ai_error}). Using a basic word count instead.")
 scored["label"] = scored["sentiment"].map(label)
+scored, not_us = keep_us_relevant(scored)             # only headlines that matter for US stocks
 save_to_history(scored, "AI" if scores else "word count")  # keeps the 5-day trend growing
 # The AI tags one of the 11 sectors; show them as DAMM Hub's 9 sector groups (e.g. Materials -> Industrials & Materials)
 scored["sector"] = scored["sector"].map(to_group_name)
@@ -93,7 +98,8 @@ if st.session_state.result:
         pass
 
 k1, k2, k3 = st.columns(3)
-k1.metric("Headlines read", len(scored))
+k1.metric("Headlines used", len(scored), help=f"{not_us} other headlines were left out because they don't matter for "
+          "US stocks." if not_us else "All headlines were used.")
 k2.metric("Overall mood", f"{scored['sentiment'].mean():+.2f}", label(scored["sentiment"].mean()),
           delta_color="off")
 covered = by_sector[by_sector["sector"].isin(my_sectors)]
@@ -112,7 +118,8 @@ st.altair_chart(charts.alt_sentiment(by_sector, highlight=my_sectors), width="st
 times = pd.to_datetime(scored["datetime"], utc=True)
 span_hours = (times.max() - times.min()).total_seconds() / 3600
 st.caption(
-    f"Based on the **{len(scored)} most recent market headlines** from Finnhub, published between "
+    f"Based on **{len(scored)} recent market headlines** from Finnhub"
+    f"{f' ({not_us} non-US ones left out)' if not_us else ''}, published between "
     f"{times.min():%d %b %H:%M} and {times.max():%d %b %H:%M} UTC (about {span_hours:.0f} hours of news). "
     f"Source: {news_source}. Sentiment {method}. Hover over a bar to see its numbers."
 )
