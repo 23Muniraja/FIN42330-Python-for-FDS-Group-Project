@@ -1401,7 +1401,7 @@ def test_load_news_button_saves_scores_and_reports(tmp_path):
 # v2.1: 18-stock sample, look-back buttons, Markets and Market Sentiment wording, About us, no sidebar by default
 # ---------------------------------------------------------------------------------------------
 from utils.config import SAMPLE_STOCKS, SAMPLE_SIZE
-from utils.education import CREATORS, ABOUT_FEATURES
+from utils.education import CREATORS, ABOUT_FEATURES, CREATOR_PROGRAMME
 
 def _page_text(at):
     parts = [e.value for group in (at.title, at.header, at.subheader, at.markdown, at.caption, at.info, at.warning) for e in group]
@@ -1536,3 +1536,69 @@ def test_the_old_site_name_is_gone_and_the_new_one_is_used():
         svg = (app / "assets" / logo).read_text()
         assert ">Pennywise</text>" in svg and 'aria-label="Pennywise beta"' in svg
     assert "pennywise_portfolio" in (app / "views" / "portfolio.py").read_text()
+
+
+# ---------------------------------------------------------------------------------------------
+# About us: creators' photos replace the initials blocks (a missing photo falls back to the initials)
+# ---------------------------------------------------------------------------------------------
+PHOTO_FILES = ["muniraja-m.jpg", "david-fernandes.jpg", "malavika-p-ranjith.jpg", "anirudh-seshagiri.jpg"]
+
+def _about_cards(at):
+    """(name, html) of each creator card on the rendered About page, in page order."""
+    import re
+    cards = [h.proto.body for h in at.get("html") if ">Creator<" in h.proto.body]
+    return [(re.search(r"<h3[^>]*>(.*?)</h3>", c, re.S).group(1).strip(), c) for c in cards]
+
+def _about_page(no_photos=False):
+    """Render the About page; with no_photos=True every photo lookup returns None (as if the files were missing)."""
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    if no_photos:
+        with mock.patch("utils.photos.photo_data_uri", return_value=None):
+            at.switch_page("views/about.py").run()
+    else:
+        at.switch_page("views/about.py").run()
+    return at
+
+def test_each_creator_has_a_photo_file_that_is_a_small_square_srgb_jpeg():
+    import io
+    from PIL import Image, ImageCms
+    images = Path(__file__).resolve().parent.parent / "assets" / "images"
+    assert [c["photo"] for c in CREATORS] == [f"about/{f}" for f in PHOTO_FILES]                 # same order as the names
+    assert [c["initials"] for c in CREATORS] == ["MM", "DF", "MR", "AS"]                         # names, initials and links unchanged
+    for creator in CREATORS:
+        path = images / creator["photo"]
+        assert path.is_file(), path
+        assert path.stat().st_size < 150 * 1024, (path.name, path.stat().st_size)                # under 150 KB
+        with Image.open(path) as im:
+            assert im.format == "JPEG", (path.name, im.format)                                  # a real JPEG, not another format under a .jpg name
+            assert im.size == (336, 336) and im.mode == "RGB", (path.name, im.size, im.mode)
+            icc = im.info.get("icc_profile")
+            if icc:                                                                              # if a profile is embedded it is sRGB
+                assert "sRGB" in ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(icc)))
+
+def test_about_page_shows_the_photos_with_alt_text_names_and_links_in_order():
+    assert CREATOR_PROGRAMME == "MSc. Financial Data Science, UCD"                           # the line under each name
+    at = _about_page()
+    assert not at.exception
+    cards = _about_cards(at)
+    assert [name for name, _ in cards] == [c["name"] for c in CREATORS]                         # the four names, in order
+    for (name, html), creator in zip(cards, CREATORS):
+        assert f'alt="Photo of {creator["name"]}"' in html and "data:image/jpeg;base64," in html
+        assert "border-radius:50%" in html and "object-fit:cover" in html and "width:84px" in html and "height:84px" in html
+        assert "Initials" not in html                                                            # the monogram is not shown when there is a photo
+        assert html.index(creator["name"]) < html.index(CREATOR_PROGRAMME)                       # the programme line sits under the name
+    links = [(b.proto.label, b.proto.url) for b in at.get("link_button")]
+    assert links == [("LinkedIn profile", c["url"]) for c in CREATORS]                          # the four links, in the same order
+
+def test_about_page_falls_back_to_the_initials_when_a_photo_is_missing():
+    from utils.photos import photo_data_uri
+    assert photo_data_uri("about/not-a-real-file.jpg", width=336) is None                       # the helper itself never raises
+    at = _about_page(no_photos=True)
+    assert not at.exception                                                                      # a missing photo never breaks the page
+    cards = _about_cards(at)
+    assert [name for name, _ in cards] == [c["name"] for c in CREATORS]                         # names still in order
+    for (name, html), creator in zip(cards, CREATORS):
+        assert f'aria-label="Initials {creator["initials"]}"' in html and "<img" not in html    # the initials block, no broken picture
+        assert html.index(creator["name"]) < html.index(CREATOR_PROGRAMME)                       # the programme line is still under the name
+    assert [b.proto.url for b in at.get("link_button")] == [c["url"] for c in CREATORS]         # links still in order

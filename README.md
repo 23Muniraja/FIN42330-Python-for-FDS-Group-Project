@@ -4,7 +4,7 @@
 ![Jupyter](https://img.shields.io/badge/Section_A-Jupyter_Notebook-F37626?logo=jupyter&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Section_B-Streamlit_%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-NumPy_%7C_SciPy-150458?logo=pandas&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-126_tests-0A9EDC?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/pytest-129_tests-0A9EDC?logo=pytest&logoColor=white)
 
 Group project for **UCD FIN42330 Python for Financial Data Science**. **Section A** forecasts stock and bond excess returns and builds mean-variance portfolios in a Jupyter notebook. **Section B** is **Pennywise**, an educational Streamlit website that turns a risk questionnaire into an example sector portfolio and explains it with the Gemini AI. Pennywise is not financial advice.
 
@@ -27,7 +27,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 - Portfolio manager: save and load a portfolio as JSON/CSV, drift and rebalancing examples.
 - Gemini explains numbers it is given (portfolio chat, Ask AI, headline sentiment). Finnhub supplies news and quotes; Yahoo Finance (`yfinance`) supplies monthly sector prices. Saved copies in `Section_B/data/` are used if a live call fails.
 - Light and dark mode, a guided tour, and peer reviews saved one file each in `Section_B/reviews/`.
-- 126 automated tests (`Section_B/tests/test_logic.py`).
+- 129 automated tests (`Section_B/tests/test_logic.py`).
 
 **Directory tree**
 
@@ -238,7 +238,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` in `Section_B/` | `126 passed` |
+| `python -m pytest tests -q` in `Section_B/` | `129 passed` |
 | `python refresh_data.py` | A line like `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens at http://localhost:8501 showing the Pennywise home page |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` when both keys are set |

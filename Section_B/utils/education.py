@@ -454,12 +454,20 @@ HOME_CARDS = [
 
 
 # --- About us page (v2.1): who made Pennywise and what each part of the site does --------------------------------
-# Names are the contributors listed in the README. The link is each person's own LinkedIn profile.
+# Shown under each creator's name on the About us page.
+CREATOR_PROGRAMME = "MSc. Financial Data Science, UCD"
+
+# Names are the contributors listed in the README. The link is each person's own LinkedIn profile. `photo` is the file in
+# assets/images/about/ (336 x 336 px JPEG supplied by the person); if it is missing the card shows the initials instead.
 CREATORS = [
-    {"name": "Muniraja Meenatchi Sundaram", "initials": "MM", "url": "https://www.linkedin.com/in/23-muniraja-m"},
-    {"name": "David Fernandes", "initials": "DF", "url": "https://www.linkedin.com/in/davidfernandes11"},
-    {"name": "Malavika P Ranjith", "initials": "MR", "url": "https://www.linkedin.com/in/malavika-p-ranjith"},
-    {"name": "Anirudh Seshagiri", "initials": "AS", "url": "https://www.linkedin.com/in/anirudh-seshagiri"},
+    {"name": "Muniraja Meenatchi Sundaram", "initials": "MM", "url": "https://www.linkedin.com/in/23-muniraja-m",
+     "photo": "about/muniraja-m.jpg"},
+    {"name": "David Fernandes", "initials": "DF", "url": "https://www.linkedin.com/in/davidfernandes11",
+     "photo": "about/david-fernandes.jpg"},
+    {"name": "Malavika P Ranjith", "initials": "MR", "url": "https://www.linkedin.com/in/malavika-p-ranjith",
+     "photo": "about/malavika-p-ranjith.jpg"},
+    {"name": "Anirudh Seshagiri", "initials": "AS", "url": "https://www.linkedin.com/in/anirudh-seshagiri",
+     "photo": "about/anirudh-seshagiri.jpg"},
 ]
 
 ABOUT_INTRO = (

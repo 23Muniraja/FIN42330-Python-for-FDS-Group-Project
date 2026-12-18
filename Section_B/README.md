@@ -4,7 +4,7 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
 ![Finnhub](https://img.shields.io/badge/News-Finnhub-1DB954)
-![pytest](https://img.shields.io/badge/pytest-126_tests-0A9EDC?logo=pytest&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-129_tests-0A9EDC?logo=pytest&logoColor=white)
 
 An educational Streamlit website for beginner investors (students and young professionals). Users answer a 10-question risk questionnaire; Python turns the answers into a risk level and an **example** sector portfolio, and Google's Gemini explains it in plain English. *Educational tool only. It does not give financial advice.*
 
@@ -68,8 +68,8 @@ Section_B/
 │   └── profile_options.py    choices for the profile fields
 ├── reference_data/           saved S&P 500 / S&P 600 lists with source, licence and date
 ├── future_work.md            ideas not built (for example the SPDR holdings option)
-├── tests/test_logic.py       126 automated tests
-├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos)
+├── tests/test_logic.py       129 automated tests
+├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos), images/about/ (creators' photos)
 ├── data/                     saved copies: prices, news, quotes, sentiment history (CSV), stock prices, SOFR, fundamentals, stock news (v2 files are not committed), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
 ├── .streamlit/config.toml    light and dark theme
@@ -204,7 +204,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `126 passed` |
+| `python -m pytest tests -q` | `129 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens the Pennywise home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |

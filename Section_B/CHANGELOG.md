@@ -1,5 +1,17 @@
 # Pennywise – changelog
 
+## v2.1.1 – 18 Dec 2026
+- **About us shows the creators' photos.** Each creator card now has the person's photo as an 84 px round picture
+  (alt text "Photo of <name>") in place of the initials block. The four photos are 336 x 336 px sRGB JPEGs (about 13 KB
+  each, quality 82) in `assets/images/about/`, supplied by the creators. If a photo file is missing, the card shows the
+  initials block as before, so the page never breaks. Names, initials, LinkedIn links and the flat card style are
+  unchanged; `CREATORS` in `utils/education.py` has a new `photo` field. No other page was changed.
+- **"MSc. Financial Data Science, UCD" under each creator's name.** The line is 13px in the eyebrow colour; the text is
+  `CREATOR_PROGRAMME` in `utils/education.py`.
+- 3 new tests (129 in total, and the card tests also check the programme line): each creator has a photo file that is a real JPEG, 336 px square, under 150 KB and sRGB;
+  the page shows the photos with alt text and the four names and links in order; and with no photos the page still
+  lists the names and links, using the initials.
+
 ## v2.1 – 18 Dec 2026
 - **18-stock sample.** The stock screens and the example portfolios now use a fixed sample of 18 S&P 500 stocks
   (2 for each of the 9 sector groups, listed in `SAMPLE_STOCKS` in `utils/config.py`) instead of all the S&P 500
