@@ -8,7 +8,7 @@ Run from the Section_B folder (needs data/sector_prices_monthly.csv, made by ref
 No API keys are needed: AI calls are replaced by fakes, so nothing is sent anywhere.
 """
 import json, sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 import numpy as np, pandas as pd, pytest
@@ -532,3 +532,109 @@ def test_learn_page_open_a_topic_take_the_quiz_and_see_progress():
     next(b for b in at.button if b.key == "learn_back").click().run()                          # back to the grid
     assert at.session_state.learn_topic is None
     assert any("Quiz 3/3" in h.proto.body for h in at.get("html"))                                  # the card shows the result
+
+
+# ---------------------------------------------------------------------------------------------
+# v1.14: five goals, target only for house / education / retirement, SIP format
+# ---------------------------------------------------------------------------------------------
+from utils import profile_options as po
+
+def test_the_five_goals_and_which_have_a_target():
+    assert po.GOALS == ["Building general savings", "House or rent deposit", "Further education", "Retirement", "Not sure yet"]
+    assert "Travel or a big purchase" not in po.GOALS
+    for goal in po.GOALS:
+        f = po.goal_fields(goal, 500, False, target=9000, year=2035)
+        has = goal in ("House or rent deposit", "Further education", "Retirement")
+        assert ("target_amount" in f and "target_year" in f) == has, goal      # target fields only where chosen
+        assert f["goal"] == goal and f["start_amount"] == 500.0 and f["sip"] == "No"
+    assert not po.goal_has_target("Building general savings") and not po.goal_has_target("Not sure yet")
+
+def test_sip_no_skips_frequency_and_amount_and_yes_stores_them():
+    no = po.goal_fields("Retirement", 0, False, "Annual", 300, 20000, 2040)       # frequency/amount given but SIP is No
+    assert no["sip"] == "No" and "sip_frequency" not in no and "sip_amount" not in no
+    assert po.monthly_equivalent(no) == 0
+    yes = po.goal_fields("Retirement", 0, True, "Annual", 1200, 20000, 2040)
+    assert yes["sip"] == "Yes" and yes["sip_frequency"] == "Annual" and yes["sip_amount"] == 1200.0
+    assert po.monthly_equivalent(yes) == 100                                       # an annual amount is spread over 12 months
+    assert po.monthly_equivalent(po.goal_fields("Not sure yet", 0, True, "Monthly", 75)) == 75
+
+def test_target_rule_only_applies_where_a_target_exists():
+    assert po.goal_error("Retirement", 5000, 4000) is not None
+    assert po.goal_error("Retirement", 1000, 4000) is None
+    assert po.goal_error("Building general savings", 5000, None) is None           # no target: nothing to compare
+    assert po.goal_error("Not sure yet", 5000, 100) is None
+
+def test_old_profile_with_monthly_still_loads():
+    old = {"name": "A", "goal": "Retirement", "target_amount": 15000.0, "target_year": 2032,
+           "start_amount": 2000.0, "monthly": 150.0}
+    assert po.profile_has_target(old) and po.sip_settings(old) == {"sip": True, "frequency": "Monthly", "amount": 150.0}
+    assert po.monthly_equivalent(old) == 150 and po.top_up_default(old) == 150
+    assert po.sip_settings({"goal": "Retirement", "monthly": 0})["sip"] is False
+    assert po.current_goal({"goal": "Travel or a big purchase"}) == "Not sure yet"  # the removed goal still maps somewhere
+    facts = llm.build_portfolio_facts(old, HIGHEST, score_answers(HIGHEST), "Balanced", build_portfolio(3, R),
+                                      performance_stats(backtest(build_portfolio(3, R), R)))
+    assert facts["target_amount"] == "€15,000" and facts["regular_plan"] == "€150 monthly"
+
+def test_changing_goal_drops_the_old_target_and_sip():
+    p = po.merge_goal({"name": "A", "age": 30}, po.goal_fields("Retirement", 100, True, "Monthly", 50, 9000, 2040))
+    assert p["target_amount"] == 9000.0 and p["name"] == "A"
+    q = po.merge_goal(p, po.goal_fields("Building general savings", 100, False))
+    assert "target_amount" not in q and "sip_amount" not in q and q["name"] == "A" and not po.profile_has_target(q)
+    facts = llm.build_portfolio_facts(q, HIGHEST, score_answers(HIGHEST), "Balanced", build_portfolio(3, R),
+                                      performance_stats(backtest(build_portfolio(3, R), R)))
+    assert "target_amount" not in facts and "no target" in facts["target"]
+
+def _profile_app_at_goal_step(goal=None):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=90).run()
+    at.switch_page("views/profile.py").run()
+    at.text_input(key="p_name").set_value("Sam"); next(b for b in at.button if b.label == "Next →").click().run()
+    if goal:
+        at.selectbox(key="p_goal").set_value(goal).run()
+    return at
+
+def test_profile_card_questions_for_every_goal():
+    for goal in po.GOALS:
+        at = _profile_app_at_goal_step(goal)
+        assert not at.exception, goal
+        keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
+        assert {"p_start", "p_sip"} <= keys, goal                                   # same questions for every goal
+        assert (("p_target" in keys) and ("p_year" in keys)) == po.goal_has_target(goal), goal
+        assert "p_freq" not in keys and "p_sipamt" not in keys                      # a new profile starts with SIP No
+        at.radio(key="p_sip").set_value("Yes").run()
+        keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
+        assert "p_freq" in keys and "p_sipamt" in keys                              # SIP Yes asks how often and how much
+        at.radio(key="p_sip").set_value("No").run()
+        keys = {w.key for w in at.number_input} | {w.key for w in at.radio}
+        assert "p_freq" not in keys and "p_sipamt" not in keys                      # SIP No skips frequency and amount
+
+def test_profile_card_saves_sip_and_rejects_low_target_only_where_a_target_exists():
+    at = _profile_app_at_goal_step("Retirement")
+    at.radio(key="p_sip").set_value("Yes").run()
+    at.number_input(key="p_target").set_value(500); at.number_input(key="p_start").set_value(1000).run()
+    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    assert at.session_state.step == 1 and "bigger" in at.error[0].value                # blocked: target <= start
+    at.number_input(key="p_target").set_value(8000); at.radio(key="p_freq").set_value("Annual")
+    at.number_input(key="p_sipamt").set_value(1200).run()
+    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    p = at.session_state.profile
+    assert at.session_state.step == 2 and p["sip_frequency"] == "Annual" and p["sip_amount"] == 1200.0 and p["target_amount"] == 8000.0
+    at = _profile_app_at_goal_step("Not sure yet")
+    at.number_input(key="p_start").set_value(5000).run()                               # high start, but no target: allowed
+    next(b for b in at.button if b.label.startswith("Next: the 10")).click().run()
+    p = at.session_state.profile
+    assert at.session_state.step == 2 and "target_amount" not in p and p["goal"] == "Not sure yet"
+
+def test_planner_is_skipped_with_a_note_when_there_is_no_target():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Building general savings", 1000, True, "Monthly", 100)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    assert not at.exception
+    assert any("no target amount" in i.value for i in at.info)
+    assert not [n for n in at.number_input if n.key == "plan_target"]
+    at.session_state["profile"] = {**at.session_state["profile"], **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.run()
+    assert not at.exception and [n for n in at.number_input if n.key == "plan_target"]   # a target goal runs the planner

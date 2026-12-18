@@ -28,7 +28,7 @@ TOUR_STEPS = [
              "your portfolio."},
     {"title": "My portfolio", "target": ".st-key-nav_portfolio",
      "text": "Your risk level, cash buffer and split across 9 sector groups, why the mix looks that way, how "
-             "long your target might take, and a chat with the AI about it."},
+             "long a target might take (for goals that have one), and a chat with the AI about it."},
     {"title": "Portfolio manager", "target": ".st-key-nav_manager",
      "text": "Download your example portfolio as a file, load it later and see how it has drifted, with "
              "examples of how to get back on track."},
@@ -41,7 +41,7 @@ TOUR_STEPS = [
     {"title": "Reviews & updates", "target": ".st-key-nav_reviews",
      "text": "Tell us what works and what doesn't, and see what the developers changed."},
     {"title": "Your profile", "target": ".st-key-nav_me",
-     "text": "Change your details, target value or monthly amount here at any time. Everything updates straight away."},
+     "text": "Change your details, goal, target (if your goal has one) or regular plan here at any time. Everything updates straight away."},
     {"title": "Light or dark", "target": ".st-key-nav_theme",
      "text": "Switch between light and dark mode whenever you like."},
     {"title": "Ready?", "target": ".st-key-home_card_profile",

@@ -13,6 +13,7 @@ from utils.manager import (drift_table, make_record, parse_upload, prices_at, re
                            record_to_csv, record_to_json, top_up_plan)
 from utils.news import NewsUnavailable
 from utils.portfolio import DataUnavailable, build_portfolio, group_returns, monthly_returns
+from utils.profile_options import top_up_default
 from utils.ui import cached_prices, cached_quotes, disclaimer
 
 ss = st.session_state
@@ -139,7 +140,7 @@ with opt1:
 with opt2:
     with st.container(border=True):
         st.markdown("**Option 2: top up with new money instead (no selling)**")
-        default_new = float((ss.profile or {}).get("monthly") or 100)
+        default_new = top_up_default(ss.profile)
         new_money = st.number_input("New money to add (€)", min_value=0, step=25, value=int(default_new))
         plan = top_up_plan(df, float(new_money))
         if plan.empty:

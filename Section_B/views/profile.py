@@ -1,24 +1,22 @@
 """
 Build my profile: step-by-step cards instead of one long form.
 
-Steps:  0 = About you,  1 = Your goal and amounts,  2-11 = the 10 questions (one per card),
+Steps:  0 = About you,  1 = Your goal, target (some goals only), start amount and SIP,  2-11 = the 10 questions (one per card),
         12 = piggy bank full -> unlock the portfolio.
 The piggy bank at the top gains a coin for every question answered.
 """
-
-from datetime import date
 
 import streamlit as st
 
 from utils.config import RISK_LEVELS
 from utils.questionnaire import EXPLANATIONS, INTRO_TEXT, PART_TITLES, QUESTIONS, score_answers
-from utils.ui import disclaimer, piggy_bank
+from utils.ui import disclaimer, goal_inputs, piggy_bank, read_goal_inputs
 
 ss = st.session_state
 PROFILE_STEPS = 2
 UNLOCK_STEP = PROFILE_STEPS + len(QUESTIONS)
 
-from utils.profile_options import GENDERS, GOALS, OCCUPATIONS  # noqa: E402  (shared with "My profile")
+from utils.profile_options import GENDERS, OCCUPATIONS, merge_goal  # noqa: E402  (shared with "My profile")
 
 
 # ----------------------------------------------------------------------------
@@ -51,13 +49,12 @@ def save_about():
 
 
 def save_goal():
-    if ss.p_target <= ss.p_start:
-        ss.profile_error = "Your target should be bigger than the amount you start with."
+    fields, error = read_goal_inputs("p_")
+    if error:
+        ss.profile_error = error
         return
     ss.profile_error = None
-    ss.profile.update({"goal": ss.p_goal, "target_amount": float(ss.p_target),
-                       "target_year": int(ss.p_year), "start_amount": float(ss.p_start),
-                       "monthly": float(ss.p_monthly)})
+    ss.profile = merge_goal(ss.profile, fields)
     ss.step = PROFILE_STEPS
 
 
@@ -113,25 +110,7 @@ with middle:
         # ---------------- Card 2: goal and amounts ----------------
         elif step == 1:
             st.subheader(":material/flag: Your goal")
-            this_year = date.today().year
-            st.selectbox("What are you investing for?", GOALS, index=_index(GOALS, saved.get("goal")),
-                         key="p_goal", help="Your reason for investing. It helps the AI make its explanation relevant to you.")
-            c1, c2 = st.columns(2)
-            with c1:
-                st.number_input("Target portfolio value (€)", min_value=100, max_value=10_000_000, step=500,
-                                value=int(saved.get("target_amount", 10_000)), key="p_target",
-                                help="The amount you'd like your portfolio to reach. We'll estimate how long it "
-                                     "might take. You can change it any time under My profile at the top of the page.")
-                st.number_input("How much could you invest to start? (€)", min_value=0, max_value=10_000_000,
-                                step=100, value=int(saved.get("start_amount", 1_000)), key="p_start",
-                                help="A one-off amount you could put in today. It can be €0.")
-            with c2:
-                st.number_input("Target year", min_value=this_year + 1, max_value=this_year + 50,
-                                value=int(saved.get("target_year", this_year + 5)), key="p_year",
-                                help="When you'd like to reach the target. We'll show the chance of getting there by then.")
-                st.number_input("How much could you invest every month? (€)", min_value=0, max_value=100_000,
-                                step=25, value=int(saved.get("monthly", 100)), key="p_monthly",
-                                help="A regular monthly amount you could add. Only include money you won't need for bills.")
+            goal_inputs("p_", saved)
             b1, b2 = st.columns(2)
             b1.button("← Back", on_click=go_to, args=(0,), width="stretch")
             b2.button("Next: the 10 questions →", type="primary", on_click=save_goal, width="stretch")

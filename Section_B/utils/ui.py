@@ -434,7 +434,65 @@ def theme_controls():
 
 
 PROFILE_WIDGET_KEYS = ("p_name", "p_age", "p_gender", "p_occupation", "p_goal", "p_target", "p_year",
-                       "p_start", "p_monthly", "plan_target", "plan_start", "plan_monthly")
+                       "p_start", "p_sip", "p_freq", "p_sipamt",
+                       "pe_name", "pe_age", "pe_gender", "pe_occupation", "pe_goal", "pe_target", "pe_year", "pe_start", "pe_sip", "pe_freq", "pe_sipamt",
+                       "plan_target", "plan_start", "plan_sipamt")
+
+
+def goal_inputs(prefix: str, saved: dict) -> None:
+    """
+    The goal questions, the same for the profile card ("p_") and the My profile pop-up ("pe_"):
+    goal; target value and year only for goals that have a target; then the starting amount, the
+    regular plan (SIP) yes/no, and (only for Yes) how often and how much. Not in a form, so the
+    questions below the goal change as soon as the goal changes.
+    """
+    from datetime import date
+    from utils.profile_options import (GOALS, SIP_FREQUENCIES, current_goal, goal_has_target, index_of,
+                                       sip_settings)
+    this_year = date.today().year
+    goal = st.selectbox("What are you investing for?", GOALS, index=index_of(GOALS, current_goal(saved)),
+                        key=f"{prefix}goal",
+                        help="Your reason for investing. It helps the AI make its explanation relevant to you.")
+    if goal_has_target(goal):
+        c1, c2 = st.columns(2)
+        c1.number_input("Target portfolio value (€)", min_value=100, max_value=10_000_000, step=500,
+                        value=int(saved.get("target_amount") or 10_000), key=f"{prefix}target",
+                        help="The amount you'd like your portfolio to reach. We'll estimate how long it might take.")
+        c2.number_input("Target year", min_value=this_year + 1, max_value=this_year + 50,
+                        value=int(saved.get("target_year") or this_year + 5), key=f"{prefix}year",
+                        help="When you'd like to reach the target. We'll show the chance of getting there by then.")
+    else:
+        st.caption("This goal has no target amount, so there is no target planner for it. "
+                   "Pick House or rent deposit, Further education or Retirement if you want one.")
+    plan = sip_settings(saved)
+    st.number_input("How much could you invest to start? (€)", min_value=0, max_value=10_000_000, step=100,
+                    value=int(saved.get("start_amount", 1_000)), key=f"{prefix}start",
+                    help="A one-off amount you could put in today. It can be €0.")
+    sip = st.radio("Would you like to follow a systematic investment plan (SIP)?", ["Yes", "No"], horizontal=True,
+                   index=0 if plan["sip"] else 1, key=f"{prefix}sip",
+                   help="A SIP means adding a fixed amount on a regular schedule, whatever the market is doing.")
+    if sip == "Yes":
+        c3, c4 = st.columns(2)
+        c3.radio("How often?", SIP_FREQUENCIES, horizontal=True, index=index_of(SIP_FREQUENCIES, plan["frequency"]),
+                 key=f"{prefix}freq")
+        c4.number_input("How much each time? (€)", min_value=0, max_value=1_000_000, step=25,
+                        value=int(plan["amount"] or 100), key=f"{prefix}sipamt",
+                        help="Only include money you won't need for bills.")
+
+
+def read_goal_inputs(prefix: str):
+    """(fields, error) from the goal widgets drawn by goal_inputs; fields is the goal part of a profile."""
+    from utils.profile_options import goal_error, goal_fields, goal_has_target
+    ss = st.session_state
+    goal = ss[f"{prefix}goal"]
+    has_target = goal_has_target(goal)
+    target = float(ss[f"{prefix}target"]) if has_target else None
+    start = float(ss[f"{prefix}start"])
+    error = goal_error(goal, start, target)
+    sip = ss[f"{prefix}sip"] == "Yes"
+    fields = goal_fields(goal, start, sip, ss.get(f"{prefix}freq", "Monthly"), ss.get(f"{prefix}sipamt", 0),
+                         target, ss[f"{prefix}year"] if has_target else None)
+    return fields, error
 
 
 def save_profile_changes(changes: dict) -> None:
@@ -443,15 +501,19 @@ def save_profile_changes(changes: dict) -> None:
     profile value (the profile cards and the target planner) are reset so they read the new value.
     Everything else (sidebar, charts, AI facts, files) reads st.session_state.profile on every run.
     """
-    st.session_state.profile = {**(st.session_state.profile or {}), **changes}
+    from utils.profile_options import merge_goal
+    old = st.session_state.profile or {}
+    if "goal" in changes:                      # new goal fields replace the old ones (no stale target or SIP)
+        st.session_state.profile = merge_goal(old, changes)
+    else:
+        st.session_state.profile = {**old, **changes}
     for key in PROFILE_WIDGET_KEYS:
         st.session_state.pop(key, None)
 
 
 def profile_editor():
     """The "My profile" pop-up in the top bar: view and change the profile from any page (v1.5)."""
-    from datetime import date
-    from utils.profile_options import GENDERS, GOALS, OCCUPATIONS, index_of
+    from utils.profile_options import GENDERS, OCCUPATIONS, index_of
 
     ss = st.session_state
     profile = ss.profile
@@ -462,35 +524,24 @@ def profile_editor():
             if st.button(":material/savings: Build my profile", key="pe_build", type="primary", width="stretch"):
                 st.switch_page("views/profile.py")
             return
-        with st.form("profile_edit_form", border=False):
-            st.markdown("**My profile** · changes apply everywhere straight away")
-            name = st.text_input("First name", value=profile.get("name", ""), max_chars=40)
-            c1, c2 = st.columns(2)
-            age = c1.number_input("Age", 18, 100, int(profile.get("age", 25)))
-            gender = c2.selectbox("Gender (optional)", GENDERS, index=index_of(GENDERS, profile.get("gender")))
-            occupation = st.selectbox("Occupation", OCCUPATIONS, index=index_of(OCCUPATIONS, profile.get("occupation")))
-            goal = st.selectbox("Investing for", GOALS, index=index_of(GOALS, profile.get("goal")))
-            this_year = date.today().year
-            c3, c4 = st.columns(2)
-            target = c3.number_input("Target portfolio value (€)", 100, 10_000_000, step=500,
-                                     value=int(profile.get("target_amount", 10_000)))
-            year = c4.number_input("Target year", this_year + 1, this_year + 50,
-                                   int(profile.get("target_year", this_year + 5)))
-            c5, c6 = st.columns(2)
-            start = c5.number_input("Starting amount (€)", 0, 10_000_000, step=100,
-                                    value=int(profile.get("start_amount", 1_000)))
-            monthly = c6.number_input("Every month (€)", 0, 100_000, step=25, value=int(profile.get("monthly", 100)))
-            saved = st.form_submit_button("Save changes", type="primary", width="stretch")
-        if saved:
+        st.markdown("**My profile** · changes apply everywhere straight away")
+        name = st.text_input("First name", value=profile.get("name", ""), max_chars=40, key="pe_name")
+        c1, c2 = st.columns(2)
+        age = c1.number_input("Age", 18, 100, int(profile.get("age", 25)), key="pe_age")
+        gender = c2.selectbox("Gender (optional)", GENDERS, index=index_of(GENDERS, profile.get("gender")),
+                              key="pe_gender")
+        occupation = st.selectbox("Occupation", OCCUPATIONS, index=index_of(OCCUPATIONS, profile.get("occupation")),
+                                  key="pe_occupation")
+        goal_inputs("pe_", profile)
+        if st.button("Save changes", type="primary", width="stretch", key="pe_save"):
+            fields, error = read_goal_inputs("pe_")
             if not name.strip():
                 st.error("Please enter a first name.")
-            elif target <= start:
-                st.error("The target should be bigger than the starting amount.")
+            elif error:
+                st.error(error)
             else:
                 save_profile_changes({"name": name.strip(), "age": int(age), "gender": gender,
-                                      "occupation": occupation, "goal": goal, "target_amount": float(target),
-                                      "target_year": int(year), "start_amount": float(start),
-                                      "monthly": float(monthly)})
+                                      "occupation": occupation, **fields})
                 st.toast("Profile updated everywhere", icon=":material/check_circle:")
                 st.rerun()
         if st.button(":material/edit: Change my questionnaire answers", key="pe_answers", width="stretch"):

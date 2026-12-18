@@ -15,6 +15,7 @@ import json
 import time
 
 from utils.config import GEMINI_MODEL, SECTOR_NAMES, get_gemini_key
+from utils.profile_options import profile_has_target, sip_settings
 
 # ----------------------------------------------------------------------------
 # System messages
@@ -153,10 +154,12 @@ def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name
         "age": profile.get("age"),
         "occupation": profile.get("occupation"),
         "goal": profile.get("goal"),
-        "target_year": profile.get("target_year"),
-        "target_amount": f"€{profile.get('target_amount', 0):,.0f}",
+        **({"target_year": profile.get("target_year"),
+            "target_amount": f"€{profile.get('target_amount', 0):,.0f}"} if profile_has_target(profile)
+           else {"target": "none (this goal has no target amount)"}),
         "amount_to_start": f"€{profile.get('start_amount', 0):,.0f}",
-        "monthly_amount": f"€{profile.get('monthly', 0):,.0f}",
+        "regular_plan": (f"€{sip['amount']:,.0f} {sip['frequency'].lower()}" if (sip := sip_settings(profile))["sip"]
+                         else "none"),
         "key_answers": {
             "needs the money in": answers.get("q1"),
             "emergency savings cover": answers.get("q2"),

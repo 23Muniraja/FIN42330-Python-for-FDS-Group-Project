@@ -18,13 +18,14 @@ from utils.portfolio import (DataUnavailable, backtest, build_portfolio, compare
                              performance_stats)
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
+from utils.profile_options import current_goal, monthly_equivalent, profile_has_target, sip_settings
 from utils.ui import AVATARS, cached_prices, cached_quotes, cached_returns, disclaimer
 
 ss = st.session_state
 st.title(":material/bar_chart: My example portfolio")
 
 result, profile = ss.result, ss.profile
-if not result or not profile or "target_amount" not in profile:
+if not result or not profile or "goal" not in profile:
     st.info("Fill your piggy bank first: build your profile and answer the 10 questions.")
     if st.button(":material/savings: Build my profile →", type="primary"):
         st.switch_page("views/profile.py")
@@ -137,34 +138,45 @@ st.caption("Past figures from the same back-test as below (in-sample, not a pred
 # ----------------------------------------------------------------------------
 st.divider()
 st.header(":material/flag: How long might it take to reach your target?")
-p1, p2, p3, p4 = st.columns(4)
-# These three are linked to the profile: changing them here updates the profile everywhere,
-# and changing the profile (My profile at the top) resets them, so old values never linger.
-for key, field in (("plan_target", "target_amount"), ("plan_start", "start_amount"), ("plan_monthly", "monthly")):
-    if key not in ss:
-        ss[key] = int(profile[field])
-
-
-def _sync_plan_to_profile():
-    ss.profile.update(target_amount=float(ss.plan_target), start_amount=float(ss.plan_start),
-                      monthly=float(ss.plan_monthly))
-
-
-target = p1.number_input("Target portfolio value (€)", min_value=100, step=500, key="plan_target",
-                         on_change=_sync_plan_to_profile)
-start = p2.number_input("Starting amount (€)", min_value=0, step=100, key="plan_start",
-                        on_change=_sync_plan_to_profile)
-monthly = p3.number_input("Every month (€)", min_value=0, step=25, key="plan_monthly",
-                          on_change=_sync_plan_to_profile)
-assumption = p4.selectbox("Future returns", ["Cautious (half the past average)", "Same as the past average"],
-                          help="2018 onwards was a strong period for shares. The cautious setting assumes "
-                               "only half the past average return, with the same ups and downs.")
-scale = 0.5 if assumption.startswith("Cautious") else 1.0
-
-if target <= start:
-    st.success("Your starting amount already covers this target.")
+sip = sip_settings(profile)
+if not profile_has_target(profile):
+    st.info(f"Your goal, **{current_goal(profile)}**, has no target amount, so there is nothing to time. "
+            "To use the target planner, choose House or rent deposit, Further education or Retirement "
+            "under **My profile** at the top of the page.")
     plan_facts = None
 else:
+    p1, p2, p3, p4 = st.columns(4)
+    # Target and starting amount are linked to the profile: changing them here updates the profile everywhere,
+    # and changing the profile (My profile at the top) resets them, so old values never linger.
+    for key, initial in (("plan_target", profile["target_amount"]), ("plan_start", profile["start_amount"]),
+                         ("plan_sipamt", sip["amount"])):
+        if key not in ss:
+            ss[key] = int(initial)
+
+    def _sync_plan_to_profile():
+        ss.profile.update(target_amount=float(ss.plan_target), start_amount=float(ss.plan_start))
+        if sip["sip"]:
+            ss.profile.update(sip="Yes", sip_frequency=sip["frequency"], sip_amount=float(ss.plan_sipamt))
+
+    target = p1.number_input("Target portfolio value (€)", min_value=100, step=500, key="plan_target",
+                             on_change=_sync_plan_to_profile)
+    start = p2.number_input("Starting amount (€)", min_value=0, step=100, key="plan_start",
+                            on_change=_sync_plan_to_profile)
+    if sip["sip"]:
+        p3.number_input(f"{sip['frequency']} amount (€)", min_value=0, step=25, key="plan_sipamt",
+                        on_change=_sync_plan_to_profile)
+    else:
+        p3.caption("No regular plan (SIP). You can add one under My profile.")
+    monthly = monthly_equivalent(profile)
+    assumption = p4.selectbox("Future returns", ["Cautious (half the past average)", "Same as the past average"],
+                              help="2018 onwards was a strong period for shares. The cautious setting assumes "
+                                   "only half the past average return, with the same ups and downs.")
+    scale = 0.5 if assumption.startswith("Cautious") else 1.0
+    plan_facts = None
+
+if profile_has_target(profile) and target <= start:
+    st.success("Your starting amount already covers this target.")
+elif profile_has_target(profile):
     port_ret = portfolio_monthly_returns(portfolio, returns)
     target_months = (profile["target_year"] - date.today().year) * 12
     sim = simulate_values(port_ret, start, monthly, return_scale=scale)
@@ -181,11 +193,13 @@ else:
     st.caption(
         f"How this works: we take this portfolio's real monthly returns ({returns.index[0]:%b %Y}–"
         f"{returns.index[-1]:%b %Y}), {'halve the average return, ' if scale < 1 else ''}then create 2,000 "
-        "possible futures by re-drawing past months at random, adding your monthly amount each month. "
+        "possible futures by re-drawing past months at random, adding your regular amount each month "
+        "(an annual amount is spread over 12 months). "
         "It ignores fees, taxes and inflation. **This is a simulation of possibilities, not a forecast.**"
     )
     plan_facts = {
-        "target": f"€{target:,.0f}", "start": f"€{start:,.0f}", "monthly": f"€{monthly:,.0f}",
+        "target": f"€{target:,.0f}", "start": f"€{start:,.0f}",
+        "regular_plan": (f"€{sip['amount']:,.0f} {sip['frequency'].lower()}" if sip["sip"] else "none"),
         "assumption": assumption,
         "typical_time": describe_months(plan["typical"]),
         "fast_case_1_in_10": describe_months(plan["fast"]),
@@ -228,7 +242,7 @@ except NewsUnavailable:
     prices_df, _ = cached_prices()
     start_prices = prices_df.iloc[-1].to_dict()
     price_note = f"the latest month-end prices ({prices_df.index[-1]:%b %Y})"
-invest_amount = max(float(start), 1.0)
+invest_amount = max(float(profile.get("start_amount") or 0), 1.0)
 record = make_record(portfolio, level, invest_amount, start_prices)
 e1, e2, e3 = st.columns([1, 1, 2])
 e1.download_button(":material/download: Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
@@ -250,7 +264,7 @@ facts = build_portfolio_facts(profile, ss.answers, result, settings["name"], por
 facts["why_this_mix"] = reasons_for_ai(why)
 EXPLAIN = "Explain my example portfolio"
 SUGGESTIONS = [EXPLAIN, "Why did some sectors get only 2%?", "What does defensive vs cyclical mean?",
-               "How realistic is my target?"]
+               "How realistic is my target?" if profile_has_target(profile) else "What does a regular plan (SIP) do?"]
 picked = None
 for col, text in zip(st.columns(len(SUGGESTIONS)), SUGGESTIONS):
     if col.button(text, width="stretch", key=f"sugg_{text}"):
