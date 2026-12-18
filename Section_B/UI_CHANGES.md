@@ -250,3 +250,13 @@ Status: **Home built in v1.8; the palette applied to the whole site in v1.10 (18
 - [ ] Navigation, focus ring, primary button and tour still point at the right elements (the tour uses the `.st-key-*` keys, so check them after renaming).
 - [ ] No emoji, no shadows on inline elements, disclaimer last.
 - [ ] `python -m pytest tests -q` passes.
+
+---
+
+# Part D: v1.13 Learn page (photo cards, examples, quiz)
+
+- Learn Basics view = banner photo, advice note, progress line, grid of 11 photo cards (keys `learn_card_<slug>`, `learn_go_<slug>`).
+- Detail view = back button, topic photo, text, "Try it" example (topics 4, 5, 7, 8, 11), sources, `st.form` quiz, previous and next.
+- Progress words, not colour alone: "✓ Read", "✓ Quiz 2/3". Session state keys: `learn_topic`, `learn_read`, `learn_scores`.
+- Files: `views/learn.py`, `utils/learn_activities.py`, `utils/education.py`, `utils/ui.py` (shared card helpers), `views/home.py` (uses them).
+- Checked in dark mode only so far; light mode and phone width remain to be checked.

@@ -458,3 +458,77 @@ def test_updates_page_shows_five_and_the_rest_in_a_closed_expander():
     inside = " ".join(m.value for m in box.markdown); outside = " ".join(m.value for m in at.markdown)
     assert f"v{UPDATES[-1]['version']} " in inside and f"v{UPDATES[0]['version']} " in outside
     assert f"v{UPDATES[0]['version']} " not in inside
+
+
+# ---------------------------------------------------------------------------------------------
+# v1.13: Learn page photo cards, examples and quizzes
+# ---------------------------------------------------------------------------------------------
+def test_learn_topics_have_photo_alt_hook_source_and_a_three_question_quiz():
+    from utils.education import LEARN_BANNER, QUIZ_IMAGE, TOPICS
+    from utils.photos import IMAGES_DIR
+    assert len(TOPICS) == 11 and len({t["slug"] for t in TOPICS}) == 11
+    for t in TOPICS:
+        assert (IMAGES_DIR / t["image"]).exists(), t["image"]                      # the generated photo is in assets/images/learn/
+        assert (IMAGES_DIR / t["image"]).stat().st_size < 2_000_000
+        assert len(t["alt"]) > 25 and 10 < len(t["hook"]) < 100 and t["source_line"].startswith("Source")
+        assert len(t["quiz"]) == 3
+        for q in t["quiz"]:
+            assert 3 <= len(q["options"]) <= 4 and len(set(q["options"])) == len(q["options"]) and len(q["why"]) > 15
+    for extra in (LEARN_BANNER, QUIZ_IMAGE):
+        assert (IMAGES_DIR / extra["image"]).exists() and len(extra["alt"]) > 25
+
+def test_quiz_options_are_shuffled_the_same_way_every_time_and_marking_works():
+    from utils.education import TOPICS
+    from utils.learn_activities import quiz_options, score_quiz
+    t = TOPICS[3]
+    q = t["quiz"][0]
+    shown = quiz_options(t["slug"], 0, q)
+    assert sorted(shown) == sorted(q["options"]) and shown == quiz_options(t["slug"], 0, q)   # same options, stable order
+    first_positions = {quiz_options(x["slug"], n, qq).index(qq["options"][0]) for x in TOPICS for n, qq in enumerate(x["quiz"])}
+    assert len(first_positions) > 1                                                           # the right answer is not always first
+    right = [q["options"][0] for q in t["quiz"]]
+    assert score_quiz(t["quiz"], right)["score"] == 3
+    assert score_quiz(t["quiz"], [right[0], "wrong", None])["score"] == 1
+
+def test_learn_example_maths():
+    from utils.learn_activities import (cash_after_inflation, diversification_point, drift_example, score_flags,
+                                        sector_facts)
+    curve = pd.DataFrame({"Number of sectors": [1, 2, 3], "Average yearly volatility": [0.20, 0.15, 0.12]})
+    p = diversification_point(curve, 3)
+    assert p["risk"] == 0.12 and abs(p["fall"] - 0.4) < 1e-9 and diversification_point(curve, 99)["n"] == 3
+    c = cash_after_inflation(10_000, 0.01, 0.03, 10)
+    assert c["real"] < c["nominal"] and abs(c["nominal"] - 10_000 * 1.01 ** 10) < 1e-6 and c["lost"] > 0
+    assert abs(cash_after_inflation(10_000, 0.03, 0.03, 5)["real"] - 10_000) < 1e-6            # interest = inflation: no change
+    d = drift_example(10_000, 0.6, 0.20, 0.0)
+    assert abs(d["shares"] - 7_200) < 1e-9 and abs(d["shares_pct_now"] - 7_200 / 11_200) < 1e-9
+    assert abs(d["shares"] - d["move_to_cash"] - 0.6 * d["total"]) < 1e-6 and d["move_to_cash"] > 0   # moving it restores 60%
+    assert drift_example(10_000, 0.6, -0.2, 0.0)["move_to_cash"] < 0                           # shares fell: move cash to shares
+    r = score_flags([0, 1, 3], [0, 1, 2])
+    assert r["found"] == [0, 1] and r["missed"] == [2] and r["extra"] == [3] and not r["perfect"]
+    assert score_flags([], [])["perfect"]
+    table = pd.DataFrame({"Sector": ["A", "B"], "Style": ["Defensive", "Cyclical"],
+                          "Yearly volatility": [0.1, 0.2], "Average yearly return": [0.05, 0.08]})
+    assert sector_facts(table, "B")["most_volatile"] and not sector_facts(table, "A")["most_volatile"]
+
+def test_scam_practice_offers_are_consistent():
+    from utils.education import SCAM_FLAGS, SCAM_OFFERS
+    assert len(SCAM_OFFERS) == 3 and any(o["flags"] == [] for o in SCAM_OFFERS)                # one honest offer in the set
+    assert all(set(o["flags"]) <= set(range(len(SCAM_FLAGS))) and len(o["why"]) > 20 for o in SCAM_OFFERS)
+
+def test_learn_page_open_a_topic_take_the_quiz_and_see_progress():
+    from streamlit.testing.v1 import AppTest
+    from utils.education import TOPICS
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=90).run()
+    at.switch_page("views/learn.py").run()
+    assert not at.exception and len([b for b in at.button if (b.key or "").startswith("learn_go_")]) == 11
+    next(b for b in at.button if b.key == "learn_go_time-horizon").click().run()               # open a topic
+    assert at.session_state.learn_topic == "time-horizon" and "time-horizon" in at.session_state.learn_read
+    assert len(at.radio) == 3
+    topic = next(t for t in TOPICS if t["slug"] == "time-horizon")
+    for radio, q in zip(at.radio, topic["quiz"]):
+        radio.set_value(q["options"][0])                                                       # the correct answer
+    next(b for b in at.button if b.label == "Check my answers").click().run()
+    assert at.session_state.learn_scores["time-horizon"]["score"] == 3 and not at.exception
+    next(b for b in at.button if b.key == "learn_back").click().run()                          # back to the grid
+    assert at.session_state.learn_topic is None
+    assert any("Quiz 3/3" in h.proto.body for h in at.get("html"))                                  # the card shows the result

@@ -36,7 +36,7 @@ Section_B/
 │   ├── portfolio.py          portfolio, planner, back-test, chat
 │   ├── manager.py            portfolio files, drift, rebalancing
 │   ├── sentiment.py          Market mood
-│   ├── learn.py              Investing basics + Ask AI
+│   ├── learn.py              Learn: photo-card topics, examples, quizzes + Ask AI
 │   └── reviews.py            reviews + update log
 ├── utils/                    all the logic (testable without the website)
 │   ├── config.py             settings, API keys, sectors, risk levels, colours, APP_VERSION
@@ -47,7 +47,8 @@ Section_B/
 │   ├── manager.py            portfolio files, drift, rebalancing maths
 │   ├── llm.py                every Gemini call and system message
 │   ├── news.py               Finnhub requests and sentiment summary
-│   ├── education.py          Learn page text and sources
+│   ├── learn_activities.py   Learn examples and quiz marking (maths)
+│   ├── education.py          Learn page text, quizzes and sources
 │   ├── charts.py             Altair and Matplotlib charts (light and dark)
 │   ├── reviews.py            saving/loading reviews, the update log
 │   ├── preload.py            loads data in the background so pages open faster
@@ -55,8 +56,8 @@ Section_B/
 │   ├── tour.py               guided tour steps
 │   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
 │   └── profile_options.py    choices for the profile fields
-├── tests/test_logic.py       52 automated tests
-├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos)
+├── tests/test_logic.py       57 automated tests
+├── assets/                   logo.svg, logo_dark.svg; images/ (Home card photos), images/learn/ (Learn topic photos)
 ├── data/                     saved copies: prices, news, quotes, mood history (CSV), legacy reviews.json
 ├── reviews/                  one JSON file per review (+ README.md)
 ├── .streamlit/config.toml    light and dark theme
@@ -191,7 +192,7 @@ Run from `Section_B/`, in this order:
 
 | Check | Expected result |
 |---|---|
-| `python -m pytest tests -q` | `52 passed` |
+| `python -m pytest tests -q` | `57 passed` |
 | `python refresh_data.py` | `Sector prices: <n> months saved (...)` (about 100 months), then news and quotes lines if a Finnhub key is set |
 | `streamlit run app.py` | Browser opens the DAMM Hub home page at http://localhost:8501 |
 | Sidebar, "Service status" | `✔ Gemini AI key found` and `✔ Finnhub news key found` |

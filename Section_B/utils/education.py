@@ -171,6 +171,255 @@ TOPICS = [
     },
 ]
 
+# ----------------------------------------------------------------------------------------------
+# v1.13: photo cards, "check yourself" quizzes and examples for the Learn page.
+# All hand-written, like the topics above. For every quiz question the FIRST option is the correct one
+# (the page shuffles the order, see utils/learn_activities.py). Each answer's explanation restates the
+# topic text, so it rests on the same sources.
+# ----------------------------------------------------------------------------------------------
+SOURCE_SHORT = {
+    "sec_guide": "SEC", "sec_alloc": "SEC", "ccpc_thinking": "CCPC",
+    "ccpc_types": "CCPC", "ccpc_scams": "CCPC", "markowitz": "Markowitz (1952)",
+    "bkm": "Bodie, Kane & Marcus", "tetlock": "Tetlock (2007)",
+}
+
+LEARN_BANNER = {
+    "image": "learn/learn-header.png",
+    "alt": "An open notebook and a cup of tea on a wooden desk beside a window that looks out on a harbour",
+}
+QUIZ_IMAGE = {
+    "image": "learn/check-yourself.png",
+    "alt": "Flat stepping stones crossing a shallow, clear stream, one stone warm in the sunlight",
+}
+
+_TOPIC_EXTRAS = {
+    "what-is-investing": {
+        "hook": "Why value can go down as well as up.",
+        "alt": "A young green seedling in a terracotta pot on a sunlit windowsill, next to a glass jar of coins",
+        "quiz": [
+            {"q": "Compared with a savings account, the value of an investment can...",
+             "options": ["Go down as well as up", "Only ever go up", "Stay exactly the same",
+                         "Be guaranteed by the company"],
+             "why": "Investments can lose value, and there is no guaranteed return."},
+            {"q": "In general, an investment that might earn more usually also...",
+             "options": ["Carries a bigger chance of losing money", "Has no risk at all", "Costs nothing to hold",
+                         "Is only for experts"],
+             "why": "That trade-off between risk and return is the starting point for every decision on this site."},
+            {"q": "Investing means putting money into something, such as shares in companies...",
+             "options": ["In the hope that it grows over time", "To get a guaranteed prize",
+                         "To be sure you can never lose it", "Only if you are an expert"],
+             "why": "The hope is growth over time, but nothing is guaranteed."},
+        ],
+    },
+    "time-horizon": {
+        "hook": "Why it matters when you need the money.",
+        "alt": "A glass hourglass beside a small potted sapling on a wooden desk, with rolling hills seen through a window",
+        "quiz": [
+            {"q": "Your time horizon is...",
+             "options": ["How long until you need the money", "How old you are", "How much you earn",
+                         "The date of the next market fall"],
+             "why": "It is how long until you need the money."},
+            {"q": "Money you need within a few years usually belongs in...",
+             "options": ["Safer places", "The riskiest shares", "A single company", "Wherever the news is best"],
+             "why": "Markets can fall sharply and take time to recover, and money needed soon has little time to do so."},
+            {"q": "Why does this site lower your risk level if you need the money soon, even if you are comfortable with risk?",
+             "options": ["A fall may not have time to recover", "Short horizons always earn more",
+                         "The law says so", "Cash always beats shares"],
+             "why": "Short horizons leave little time to recover from a fall."},
+        ],
+    },
+    "risk-tolerance": {
+        "hook": "What you can afford, and what you are comfortable with.",
+        "alt": "A meadow where a gentle grassy footpath and a steeper rocky trail split in two directions",
+        "quiz": [
+            {"q": "Risk capacity is...",
+             "options": ["How much loss you can afford", "How comfortable you feel with ups and downs",
+                         "How much you know about shares", "Your favourite sector"],
+             "why": "It depends on your savings, income and when you need the money."},
+            {"q": "Risk willingness (attitude to risk) is...",
+             "options": ["How much ups and downs you are comfortable with", "How much loss you can afford",
+                         "How much you earn", "How old your investments are"],
+             "why": "It is shaped by your personality, past experience and what you know about investing."},
+            {"q": "When capacity and willingness disagree, this site follows the...",
+             "options": ["Lower one", "Higher one", "Average of the two", "One the AI picks"],
+             "why": "The safer choice is to follow the lower one."},
+        ],
+    },
+    "diversification": {
+        "hook": "Spread your money so one result can't sink it all.",
+        "alt": "Several small wicker baskets spread across a linen cloth, each holding a few brown eggs",
+        "quiz": [
+            {"q": "Diversification means...",
+             "options": ["Spreading money across different investments", "Putting everything in the best sector",
+                         "Moving everything into cash", "Trading as often as possible"],
+             "why": "Spreading across many companies, sectors or countries lowers the risk."},
+            {"q": "Diversification works because investments...",
+             "options": ["Do not all move together", "Always move together", "Never change in value",
+                         "Are all insured"],
+             "why": "Because they do not all move together, one bad result does not sink the whole portfolio."},
+            {"q": "A limit of diversification is that...",
+             "options": ["In a market crash most sectors tend to fall together", "It removes all risk",
+                         "It only works with one company", "It guarantees a profit"],
+             "why": "Diversification lowers risk but cannot remove it."},
+        ],
+    },
+    "sectors": {
+        "hook": "Why some sectors move more than others.",
+        "alt": "A sturdy stone cottage beside a harbour, with a small sailboat whose full sail catches the wind",
+        "quiz": [
+            {"q": "Which of these is a defensive sector?",
+             "options": ["Health care", "Technology", "Energy", "Financials"],
+             "why": "Health care, consumer staples and utilities are the defensive sectors."},
+            {"q": "Cyclical sectors tend to...",
+             "options": ["Rise more in good times and fall more in bad times", "Never move",
+                         "Move the opposite way to the economy", "Pay a guaranteed income"],
+             "why": "They are closely tied to how the economy is doing."},
+            {"q": "Why do defensive sectors tend to move less?",
+             "options": ["People keep buying medicine, food and electricity in hard times",
+                         "The government guarantees them", "They contain no companies", "They are always the cheapest"],
+             "why": "They sell things people keep buying in hard times."},
+        ],
+    },
+    "what-is-an-etf": {
+        "hook": "One basket that holds many investments.",
+        "alt": "A large woven basket on a market table, full of a varied mix of fruit and vegetables",
+        "quiz": [
+            {"q": "An ETF is...",
+             "options": ["A basket of many investments traded like a single share", "A type of savings account",
+                         "A loan from a bank", "A single company"],
+             "why": "An exchange-traded fund can be bought and sold on a stock exchange like one share."},
+            {"q": "A sector ETF holds...",
+             "options": ["Many companies from that sector", "One company", "Only cash", "Only loans"],
+             "why": "That makes it diversified within the sector."},
+            {"q": "On this site the ETFs are used as...",
+             "options": ["An example of how a portfolio can be split, not a recommendation",
+                         "A shopping list to follow", "Guaranteed winners", "Tax advice"],
+             "why": "The example portfolio is educational and does not suggest you hold them."},
+        ],
+    },
+    "cash-and-inflation": {
+        "hook": "Your safety buffer, and what inflation does to it.",
+        "alt": "A ceramic jar of coins on a hall table, with a closed umbrella leaning beside it in soft window light",
+        "quiz": [
+            {"q": "Cash (a savings account) is the safest place for...",
+             "options": ["Money you will need soon", "Money you will not need for decades",
+                         "Money you want to double", "Every cent you own, always"],
+             "why": "It is the safest place for money you will need soon."},
+            {"q": "Inflation means...",
+             "options": ["Prices rise, so cash buys less over time", "Interest rates always fall",
+                         "Shares always rise", "Banks pay you more"],
+             "why": "When prices rise faster than the interest you earn, your cash buys less."},
+            {"q": "Before investing, it is wise to keep...",
+             "options": ["An emergency fund", "No cash at all", "Only one share", "A loan"],
+             "why": "An emergency fund comes first, then investing."},
+        ],
+    },
+    "rebalancing": {
+        "hook": "Keep your mix on track as it drifts.",
+        "alt": "A brass balance scale holding smooth pebbles on both pans, one side slightly lower, on a pale wooden table",
+        "quiz": [
+            {"q": "Rebalancing means...",
+             "options": ["Moving money back towards your original mix", "Cashing out everything",
+                         "Adding a new sector every month", "Ignoring any change"],
+             "why": "You occasionally move money back to the mix you chose, for example once a year."},
+            {"q": "Why does a mix drift over time?",
+             "options": ["Some investments grow faster than others", "The bank changes it", "Taxes change it",
+                         "It never does"],
+             "why": "Faster-growing investments take a bigger share of the mix."},
+            {"q": "If your mix drifts and you do nothing, your risk...",
+             "options": ["Changes with it", "Stays exactly the same", "Always falls", "Always rises"],
+             "why": "The risk of the mix changes as the mix changes."},
+        ],
+    },
+    "how-we-build": {
+        "hook": "How your answers become an example portfolio.",
+        "alt": "A drafting desk with blank graph paper, a ruler, a compass and coloured pencils seen from above",
+        "quiz": [
+            {"q": "Your risk level on this site is...",
+             "options": ["The lower of your capacity and willingness (capped if you need the money soon)",
+                         "The higher of the two", "Your age divided by ten", "Picked by the AI"],
+             "why": "The lower of the two scores, capped if you need the money soon."},
+            {"q": "Who chooses the sector weights?",
+             "options": ["Python, using the mean-variance method", "The AI", "A random draw", "You, by dragging sliders"],
+             "why": "Python balances expected return against risk for your risk-aversion number."},
+            {"q": "What does the AI do on this site?",
+             "options": ["Explains the result in plain English; it does not choose the numbers",
+                         "Picks the weights", "Predicts future prices", "Gives you personal advice"],
+             "why": "The AI only explains numbers it is given."},
+        ],
+    },
+    "market-sentiment": {
+        "hook": "What the news mood can and can't tell you.",
+        "alt": "A green and cream striped windsock on a wooden pole in an open field under a soft sky",
+        "quiz": [
+            {"q": "News mood is best described as...",
+             "options": ["A picture of today, not a forecast", "A forecast of next week",
+                         "A guarantee about prices", "A signal to act"],
+             "why": "It is a useful picture of today but not a forecast."},
+            {"q": "Tetlock (2007) found that very negative news coverage was followed by...",
+             "options": ["Short-term pressure on prices, which tended to reverse later", "Permanent falls",
+                         "Prices always rising", "No link at all"],
+             "why": "The pressure on prices was short-term and tended to reverse."},
+            {"q": "A long-term investor usually should not...",
+             "options": ["Change their plan because of one day's headlines", "Ever read the news",
+                         "Keep any cash", "Diversify"],
+             "why": "One day's headlines are a weak reason to change a long-term plan."},
+        ],
+    },
+    "red-flags": {
+        "hook": "Spot the warning signs of a scam.",
+        "alt": "A shiny fishing lure with a hook floating just under the surface of clear, calm water",
+        "quiz": [
+            {"q": "Which of these is a red flag?",
+             "options": ["High returns promised with little or no risk", "A firm listed on the Central Bank register",
+                         "Clear written terms", "Time to think it over"],
+             "why": "Promises of high returns with little or no risk are a classic warning sign."},
+            {"q": "Someone pressures you to decide quickly. This is...",
+             "options": ["A red flag", "Normal practice", "A sign of a good deal", "Required by law"],
+             "why": "Pressure to decide quickly is a warning sign."},
+            {"q": "In Ireland, before investing you should check that the firm is...",
+             "options": ["Authorised on the Central Bank of Ireland's register", "Popular on social media",
+                         "Offering the highest return", "The one that contacted you first"],
+             "why": "Check the Central Bank of Ireland's register."},
+        ],
+    },
+}
+
+_SLUGS = ["what-is-investing", "time-horizon", "risk-tolerance", "diversification", "sectors", "what-is-an-etf",
+          "cash-and-inflation", "rebalancing", "how-we-build", "market-sentiment", "red-flags"]
+_SHORT_TITLES = ["What is investing?", "Your time horizon", "Risk tolerance", "Diversification", "Defensive vs cyclical",
+                 "What is an ETF?", "Cash and inflation", "Rebalancing", "How we build it",
+                 "Market sentiment", "Spotting scams"]
+for _topic, _slug, _short_title in zip(TOPICS, _SLUGS, _SHORT_TITLES):
+    _topic.update(short_title=_short_title, slug=_slug, image=f"learn/{_slug}.png", **_TOPIC_EXTRAS[_slug])
+    _short = []
+    for _key in _topic["sources"]:
+        if SOURCE_SHORT[_key] not in _short:
+            _short.append(SOURCE_SHORT[_key])
+    _topic["source_line"] = ("Sources: " if len(_short) > 1 else "Source: ") + ", ".join(_short)
+
+# "Spot the red flag" practice for the last topic: invented offers (not real firms or people).
+SCAM_FLAGS = ["Promises high returns with little or no risk", "Pressures you to decide quickly",
+              "Contacted you out of the blue", "Asks for all your savings in one thing"]
+SCAM_OFFERS = [
+    {"text": "A message on a chat app from someone you have never met: \"I turned 500 euro into 5,000 in two weeks "
+             "with CoinRocket. It's guaranteed. Only 3 places left, so pay today!\"",
+     "flags": [0, 1, 2],
+     "why": "A guarantee of huge returns, a countdown to pay today, and a stranger contacting you are all red flags."},
+    {"text": "An email you asked for after your own research: \"We are on the Central Bank of Ireland register (number "
+             "on our website). The fund follows a broad index, fees are on page 2, and you can withdraw at any time. "
+             "Take your time.\"",
+     "flags": [],
+     "why": "No pressure, no promise of high returns, clear fees and a register number you can check yourself. Still "
+            "check the register before you invest."},
+    {"text": "A phone call out of the blue: \"Your savings earn almost nothing. Move all of it into our new energy "
+             "bond today: 18% a year, no risk, and the offer ends tonight.\"",
+     "flags": [0, 1, 2, 3],
+     "why": "High returns with no risk, pressure to act tonight, an unexpected call and all your savings in one thing: "
+            "all four red flags."},
+]
+
+
 ADVICE_VS_INFO = (
     "**General information vs. personal advice**  \n"
     "Everything on this page is *general information*: it's the same for everyone. "

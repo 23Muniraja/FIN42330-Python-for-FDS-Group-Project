@@ -1,39 +1,26 @@
 """
 Home page, photo-led cards (v1.8, DESIGN.md "photo-led cards"): a headline and three photo cards
-(profile, market mood, Learn & Ask AI); the profile card is the way in, so there is no separate start button. Views only draw the screen; card text and alt text are in
-utils/education.py (HOME_CARDS) and the photo helper is utils/photos.py.
+(profile, market mood, Learn & Ask AI); the profile card is the way in, so there is no separate start
+button. Views only draw the screen; card text and alt text are in utils/education.py (HOME_CARDS); the card
+look is shared with the Learn page (photo_card_css / photo_card_html in utils/ui.py).
 """
-
-from html import escape
 
 import streamlit as st
 
 from utils.config import APP_TAGLINE, MARKET_NOTE
 from utils.education import HOME_CARDS
-from utils.photos import photo_data_uri
-from utils.ui import disclaimer, ld
+from utils.ui import disclaimer, ld, photo_card_css, photo_card_html
 
 # Page styles for the Home page only; colours come from the site-wide theme (utils/config.py)
 st.html(f"""
 <style>
 [data-testid="stMainBlockContainer"] {{ max-width: 1040px; }}
 
-/* Photo cards: flat, 12px corners, 0.5px outline, no shadow */
-[class*="st-key-home_card_"] {{
-    background: light-dark(#ffffff, #18272b); border: 0.5px solid {ld('card_border')}; border-radius: 12px;
-    overflow: hidden; gap: 0; height: 100%;
-}}
-[class*="st-key-home_card_"] > div {{ width: 100%; }}
-[class*="st-key-home_go_"] button {{
-    color: {ld('action')}; font-size: 15px; font-weight: 500; padding: 0 18px 18px; min-height: 0;
-    justify-content: flex-start; background: transparent; border: none;
-}}
-[class*="st-key-home_go_"] button, [class*="st-key-home_go_"] button > div {{ width: 100%; justify-content: flex-start; text-align: left; }}
-[class*="st-key-home_go_"] button:hover {{ background: transparent; text-decoration: underline; color: {ld('action')}; }}
+{photo_card_css("home_card_", "home_go_")}
 @media (max-width: 760px) {{ .home-h1 {{ font-size: 30px !important; }} }}
 </style>
 <div style="font-family:inherit;margin-bottom:30px">
-  <div style="font-size:13px;color:{ld('eyebrow')};margin-bottom:8px">{escape(APP_TAGLINE)}</div>
+  <div style="font-size:13px;color:{ld('eyebrow')};margin-bottom:8px">{APP_TAGLINE}</div>
   <h1 class="home-h1" style="margin:0 0 12px;font-size:40px;font-weight:500;line-height:1.15;max-width:640px;
              color:{ld('ink')}">Learn to invest, one friendly step at a time.</h1>
   <p style="margin:0;font-size:18px;line-height:1.5;color:{ld('muted')};max-width:600px">
@@ -43,22 +30,7 @@ st.html(f"""
 
 for col, card in zip(st.columns(3, gap="medium"), HOME_CARDS):
     with col, st.container(key=f"home_card_{card['key']}"):
-        uri = photo_data_uri(card["image"])
-        if uri:   # photo, 190px tall, cropped to fit
-            photo = (f'<img src="{uri}" alt="{escape(card["alt"], quote=True)}" '
-                     f'style="display:block;width:100%;height:190px;object-fit:cover">')
-        else:     # fallback: flat block in the border colour, with the title
-            photo = (f'<div role="img" aria-label="{escape(card["alt"], quote=True)}" style="height:190px;'
-                     f'background:{ld("card_border")};color:{ld("ink")};display:flex;align-items:center;'
-                     f'justify-content:center;font-weight:500">{escape(card["title"])}</div>')
-        st.html(f"""
-        <div style="font-family:inherit">{photo}
-          <div style="padding:16px 18px 6px">
-            <h2 style="margin:0 0 6px;font-size:19px;font-weight:500;color:{ld('ink')};letter-spacing:0">
-              {escape(card['title'])}</h2>
-            <p style="margin:0;font-size:15px;line-height:1.45;color:{ld('muted')}">{escape(card['text'])}</p>
-          </div>
-        </div>""")
+        st.html(photo_card_html(card["image"], card["alt"], card["title"], card["text"]))
         if st.button("Get started →", key=f"home_go_{card['key']}", type="tertiary"):
             st.switch_page(card["page"])
 

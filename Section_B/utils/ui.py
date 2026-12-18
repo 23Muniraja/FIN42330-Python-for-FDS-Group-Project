@@ -13,6 +13,7 @@ import streamlit as st
 from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DARK_COLOURS, DISCLAIMER, RISK_LEVELS, SURFACE,
                           get_finnhub_key, get_gemini_key)
 from utils import preload
+from utils.photos import photo_data_uri
 from utils.portfolio import group_returns, monthly_returns
 from utils.tour import restart_tour
 
@@ -24,6 +25,9 @@ SESSION_DEFAULTS = {
     "prev_coins": 0,        # piggy-bank coins last time (for the fill animation)
     "portfolio_chat": [],   # chat about the user's portfolio [{"role", "content"}]
     "chat": [],             # Ask AI chat on the Learn page
+    "learn_topic": None,    # slug of the Learn topic being read (None = the card grid)
+    "learn_read": [],       # slugs of topics opened this visit
+    "learn_scores": {},     # slug -> {"score", "total", "picks"} from the "Check yourself" quizzes
 }
 
 
@@ -45,6 +49,52 @@ def clear_my_data():
 def ld(key: str) -> str:
     """CSS colour that follows the theme: light-dark(<light value>, <dark value>)."""
     return f"light-dark({COLOURS[key]}, {DARK_COLOURS[key]})"
+
+
+def photo_card_css(card_prefix: str, link_prefix: str) -> str:
+    """CSS for the photo cards used on Home and Learn: flat, 12px corners, 0.5px outline, no shadow.
+    `card_prefix` / `link_prefix` are the start of the Streamlit container and link-button keys."""
+    return f"""
+[class*="st-key-{card_prefix}"] {{
+    background: light-dark(#ffffff, #18272b); border: 0.5px solid {ld('card_border')}; border-radius: 12px;
+    overflow: hidden; gap: 0; height: 100%;
+}}
+[class*="st-key-{card_prefix}"] > div {{ width: 100%; }}
+[class*="st-key-{link_prefix}"] button {{
+    color: {ld('action')}; font-size: 15px; font-weight: 500; padding: 0 18px 18px; min-height: 0;
+    justify-content: flex-start; background: transparent; border: none;
+}}
+[class*="st-key-{link_prefix}"] button, [class*="st-key-{link_prefix}"] button > div {{
+    width: 100%; justify-content: flex-start; text-align: left; }}
+[class*="st-key-{link_prefix}"] button:hover {{ background: transparent; text-decoration: underline; color: {ld('action')}; }}
+"""
+
+
+def photo_card_html(image: str, alt: str, title: str, text: str, note: str = "", height: int = 190,
+                    lines: tuple[int, int, int] = (0, 0, 0)) -> str:
+    """The picture and words of one photo card. If the photo is missing, a flat block with the title shows.
+    `lines` = (title, text, note) lines to reserve, so cards in one row end at the same height."""
+    from html import escape
+    uri = photo_data_uri(image)
+    if uri:
+        photo = (f'<img src="{uri}" alt="{escape(alt, quote=True)}" '
+                 f'style="display:block;width:100%;height:{height}px;object-fit:cover">')
+    else:
+        photo = (f'<div role="img" aria-label="{escape(alt, quote=True)}" style="height:{height}px;'
+                 f'background:{ld("card_border")};color:{ld("ink")};display:flex;align-items:center;'
+                 f'justify-content:center;font-weight:500">{escape(title)}</div>')
+    t_min, x_min, n_min = (f"min-height:{round(lines[0] * 24.7)}px;", f"min-height:{round(lines[1] * 21.7)}px;",
+                           f"min-height:{round(lines[2] * 18.2)}px;")
+    note_html = (f'<p style="margin:8px 0 0;font-size:13px;line-height:1.4;{n_min}color:{ld("eyebrow")}">'
+                 f'{escape(note)}</p>' if note else "")
+    return f"""
+        <div style="font-family:inherit">{photo}
+          <div style="padding:16px 18px 6px">
+            <h2 style="margin:0 0 6px;{t_min}font-size:19px;line-height:1.3;font-weight:500;color:{ld('ink')};letter-spacing:0">
+              {escape(title)}</h2>
+            <p style="margin:0;{x_min}font-size:15px;line-height:1.45;color:{ld('muted')}">{escape(text)}</p>{note_html}
+          </div>
+        </div>"""
 
 
 def inject_css():

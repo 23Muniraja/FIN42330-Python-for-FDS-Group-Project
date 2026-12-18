@@ -1,5 +1,26 @@
 # DAMM Hub – changelog
 
+## v1.13 – 18 Dec 2026
+The Learn page is now a grid of photo cards with live examples and a short quiz on every topic (Option B).
+The Ask AI chat tab, the topic text and the sources are unchanged.
+- **Photo-card grid.** A wide header photo, the "general information vs. personal advice" note, a progress line
+  ("Opened X of 11 topics · quiz taken on Y") and 11 cards, three per row. Each card has a photo, a short title, a
+  one-line hook, a short source line and a "Read →" link. The photos are in `assets/images/learn/` (alt text in
+  `utils/education.py`); a missing photo shows a flat block. The Home and Learn cards share one look
+  (`photo_card_css` and `photo_card_html` in `utils/ui.py`; Home was changed to use them).
+- **Open a topic.** The topic opens as its own screen with "← All topics", the photo, the text and the sources,
+  and "previous / next topic" buttons.
+- **Try it (live examples).** Diversification: pick 1 to 9 sectors and see the typical yearly risk fall (real sector
+  data). Sectors: pick a sector and see its style, volatility and past average return. Cash and inflation: set cash,
+  interest, inflation and years, and see what the money buys. Rebalancing: let a shares and cash mix drift for a year
+  and see how much to move back. Spotting scams: tick the red flags in three invented offers. The maths is in
+  `utils/learn_activities.py`; the old two charts now sit inside the Diversification and Sectors topics.
+- **Check yourself.** Three questions per topic, marked on the spot with a one-line reason for each answer. The
+  options are shuffled the same way every time. There are no points, streaks or badges: a card only says
+  "✓ Read" or "✓ Quiz 2/3". Progress lives in the browser tab and is removed by "Clear my data".
+- 5 new tests (57 in total).
+
+
 ## v1.12 – 18 Dec 2026
 - **Steadier AI.** Checked on 18 Dec: the "ServerError" on Market mood was Google answering
   "503 UNAVAILABLE: this model is currently experiencing high demand". It comes and goes (in a test about half of

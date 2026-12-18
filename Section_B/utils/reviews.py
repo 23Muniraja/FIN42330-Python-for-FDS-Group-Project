@@ -22,6 +22,14 @@ REVIEWS_DIR = BASE_DIR / "reviews"
 # Developer updates shown on the Reviews & updates page (newest first)
 UPDATES = [
     {
+        "date": "18 Dec 2026", "version": "1.13",
+        "title": "A friendlier Learn page",
+        "notes": [
+            "Learn now shows the 11 topics as photo cards. Open one to read it, try a live example and check yourself with 3 questions.",
+            "Your progress (topics read, quiz scores) is only kept in your browser tab, and there are no points or streaks.",
+        ],
+    },
+    {
         "date": "18 Dec 2026", "version": "1.12",
         "title": "Steadier AI and a shorter update list",
         "notes": [
