@@ -146,6 +146,11 @@ def sofr_monthly(daily: pd.Series) -> pd.Series:
     return out
 
 
+def mean_rf(return_index: pd.Index, rf_monthly: pd.Series) -> float:
+    """The average monthly risk-free return over the months of a return table (for the optimiser)."""
+    return float(align_rf(return_index, rf_monthly).mean())
+
+
 def align_rf(return_index: pd.Index, rf_monthly: pd.Series) -> pd.Series:
     """The risk-free return for each return date; months after the last known SOFR use the last known value."""
     return rf_monthly.reindex(return_index.union(rf_monthly.index)).ffill().reindex(return_index)
@@ -207,29 +212,42 @@ def fetch_fundamentals(ticker: str) -> dict:
 
 
 def load_fundamentals(tickers: list[str], cache=None, fetcher=fetch_fundamentals, today: date | None = None,
-                      pause: float = 0.3, sleep=time.sleep) -> tuple[pd.DataFrame, str]:
+                      pause: float = 0.05, sleep=time.sleep, workers: int = 8) -> tuple[pd.DataFrame, str]:
     """
     A table (index = ticker; columns pe, debt_to_equity, roe; NaN = not available). Saved rows younger than a week
-    are reused; others are fetched (a short pause between stocks keeps within rate limits). If a fetch fails, the
+    are reused; others are fetched side by side (8 at a time, with a short pause). If a fetch fails, the
     older saved row is kept and the note says so.
     """
     cache = cache or FUNDAMENTALS_CACHE
     today = today or date.today()
     saved = pd.read_csv(cache, index_col=0, parse_dates=["fetched"]) if cache.exists() else pd.DataFrame(
         columns=[*FUND_COLUMNS, "fetched"])
-    failed, fetched_any = [], False
+    todo = []
     for t in tickers:
         row = saved.loc[t] if t in saved.index else None
-        if row is not None and (pd.Timestamp(today) - row["fetched"]).days < FUNDAMENTALS_MAX_AGE_DAYS:
-            continue
+        if row is None or (pd.Timestamp(today) - row["fetched"]).days >= FUNDAMENTALS_MAX_AGE_DAYS:
+            todo.append(t)
+
+    def one(t):
         try:
             values = fetcher(t)
+            sleep(pause)                      # a short pause per stock keeps within the rate limit
+            return t, values, None
+        except Exception as err:
+            return t, None, err
+
+    failed, fetched_any = [], False
+    if todo:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            results = list(pool.map(one, todo))
+        for t, values, err in results:         # written one by one here, so the table is only touched by this thread
+            if err is not None:
+                failed.append(t)
+                continue
             saved.loc[t, FUND_COLUMNS] = [values.get(c) if values.get(c) is not None else np.nan for c in FUND_COLUMNS]
             saved.loc[t, "fetched"] = pd.Timestamp(today)
             fetched_any = True
-            sleep(pause)
-        except Exception:
-            failed.append(t)
     if fetched_any:
         saved.to_csv(cache)
     have = [t for t in tickers if t in saved.index]

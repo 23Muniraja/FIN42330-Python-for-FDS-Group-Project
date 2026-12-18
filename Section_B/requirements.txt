@@ -15,6 +15,7 @@ yfinance>=0.2.50          # tested 1.8.0  – monthly sector ETF prices
 
 # APIs (keys go in .env, never in code)
 google-genai>=1.0         # tested 3.11.0 – Gemini LLM
+lxml>=5.0               # tested 6.1.0  – reads the Wikipedia constituent tables (pandas.read_html)
 requests>=2.31            # tested 2.34.2 – Finnhub news and quotes
 python-dotenv>=1.0        # tested 1.2.3  – reads the .env file
 

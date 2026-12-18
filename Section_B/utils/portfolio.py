@@ -118,14 +118,93 @@ def optimise_weights(mu: np.ndarray, sigma: np.ndarray, risk_aversion: float,
     return weights / weights.sum()
 
 
-def build_portfolio(level: int, returns: pd.DataFrame) -> pd.DataFrame:
+# ----------------------------------------------------------------------------
+# v2: three ways to choose the sector weights (same cash share, 25% cap and 2% floor for all three)
+# ----------------------------------------------------------------------------
+PORTFOLIO_KINDS = {
+    "risk": "Risk-level mix",
+    "sharpe": "Highest Sharpe ratio",
+    "treynor": "Highest Treynor ratio",
+}
+
+
+def _ratio(excess: float, denominator: float) -> float:
+    """excess / denominator for a positive excess return. A negative excess is scaled the other way
+    (excess x denominator), so the optimiser always prefers 'less negative' and the curve has no jump at 0."""
+    if denominator <= 1e-12:
+        return -1e6
+    return excess / denominator if excess > 0 else excess * denominator
+
+
+def optimise_ratio(mu: np.ndarray, sigma: np.ndarray, cash: float, rf: float, kind: str,
+                   betas: np.ndarray | None = None, max_weight: float = MAX_SECTOR_WEIGHT,
+                   min_weight: float = MIN_SECTOR_WEIGHT) -> np.ndarray:
+    """
+    Sector weights (adding to 1 inside the shares part) that give the highest Sharpe or Treynor ratio of the WHOLE
+    portfolio, with the same rules as optimise_weights: no short selling, every group between the floor and the cap,
+    and the cash share of the risk level (cash earns 0%, as in the back-test). `rf` is the monthly risk-free rate (SOFR).
+        Sharpe  = (portfolio return - rf) / portfolio volatility
+        Treynor = (portfolio return - rf) / portfolio beta           (beta against the S&P 500)
+    """
+    if kind not in ("sharpe", "treynor"):
+        raise ValueError(f"Unknown portfolio kind '{kind}'.")
+    if kind == "treynor" and betas is None:
+        raise ValueError("Treynor needs the betas of the sector groups.")
+    n, k = len(mu), 1 - cash
+
+    def negative_ratio(w):
+        excess = k * float(w @ mu) - rf
+        denominator = k * float(np.sqrt(max(w @ sigma @ w, 0.0))) if kind == "sharpe" else k * float(w @ betas)
+        return -_ratio(excess, denominator)
+
+    best = None
+    for start in (np.full(n, 1 / n), optimise_weights(mu, sigma, 4.0, max_weight, min_weight)):
+        result = minimize(negative_ratio, x0=start, bounds=[(min_weight, max_weight)] * n,
+                          constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}], method="SLSQP")
+        if result.success and (best is None or result.fun < best.fun):
+            best = result
+    if best is None:
+        return np.full(n, 1 / n)
+    weights = np.clip(best.x, 0, None)
+    return weights / weights.sum()
+
+
+def portfolio_ratio(weights: np.ndarray, mu: np.ndarray, sigma: np.ndarray, cash: float, rf: float, kind: str,
+                    betas: np.ndarray | None = None):
+    """The yearly Sharpe or Treynor ratio of the whole portfolio for these sector weights (None if it cannot be worked out)."""
+    k = 1 - cash
+    excess = (k * float(weights @ mu) - rf) * 12
+    denominator = (k * float(np.sqrt(max(weights @ sigma @ weights, 0.0))) * np.sqrt(12) if kind == "sharpe"
+                   else k * float(weights @ betas))
+    return excess / denominator if denominator > 1e-12 else None
+
+
+def group_betas(returns: pd.DataFrame, market: pd.Series, months: int = 60) -> np.ndarray:
+    """Beta of each sector group (equal-weight mix of its ETFs) against the S&P 500, from the last `months` months."""
+    both = pd.concat([returns, market.rename("_m")], axis=1, join="inner").dropna().tail(months)
+    var = both["_m"].var()
+    return np.array([both[c].cov(both["_m"]) / var for c in returns.columns])
+
+
+def sector_weights(level: int, returns: pd.DataFrame, kind: str = "risk", rf: float = 0.0,
+                   betas: np.ndarray | None = None) -> np.ndarray:
+    """The weights inside the shares part for one of the three kinds of portfolio."""
+    settings = RISK_LEVELS[level]
+    mu, sigma = estimate_inputs(returns)
+    if kind == "risk":
+        return optimise_weights(mu, sigma, settings["lambda"])
+    return optimise_ratio(mu, sigma, settings["cash"], rf, kind, betas)
+
+
+def build_portfolio(level: int, returns: pd.DataFrame, kind: str = "risk", rf: float = 0.0,
+                    betas: np.ndarray | None = None) -> pd.DataFrame:
     """
     Full example portfolio for a risk level: cash share + sector weights.
     Weights in the table are shares of the WHOLE portfolio (they add up to 100%).
+    kind: "risk" (mean-variance, the default), "sharpe" or "treynor" (see optimise_ratio).
     """
     settings = RISK_LEVELS[level]
-    mu, sigma = estimate_inputs(returns)
-    equity_w = optimise_weights(mu, sigma, settings["lambda"])
+    equity_w = sector_weights(level, returns, kind, rf, betas)
     equity_share = 1 - settings["cash"]
 
     rows = [{"Ticker": gid, "ETFs": " + ".join(GROUPS[gid]["etfs"]), "Sector": GROUPS[gid]["sector"],
@@ -152,6 +231,24 @@ def backtest(portfolio: pd.DataFrame, returns: pd.DataFrame, start_value: float 
     value = start_value * (1 + port_ret).cumprod()
     first = pd.Series([start_value], index=[returns.index[0] - pd.offsets.MonthEnd(1)])
     return pd.concat([first, value])
+
+
+def ratio_stats(portfolio_returns: pd.Series, market: pd.Series, rf: pd.Series) -> dict:
+    """
+    Sharpe and Treynor ratio of a portfolio's monthly returns over the months where all three series exist.
+    Yearly numbers: (average monthly return - rf) x 12, divided by yearly volatility (Sharpe) or beta (Treynor).
+    A value is None when it cannot be worked out (too few months, no variation, beta near zero).
+    """
+    both = pd.concat([portfolio_returns.rename("p"), market.rename("m"), rf.rename("rf")], axis=1, join="inner").dropna()
+    if len(both) < 12:
+        return {"Sharpe ratio": None, "Treynor ratio": None, "Beta": None}
+    excess = float((both["p"] - both["rf"]).mean() * 12)
+    vol = float(both["p"].std() * np.sqrt(12))
+    var_m = float(both["m"].var())
+    beta = float(both["p"].cov(both["m"]) / var_m) if var_m > 0 else None
+    return {"Sharpe ratio": excess / vol if vol > 0 else None,
+            "Treynor ratio": excess / beta if beta is not None and beta > 0.1 else None,
+            "Beta": beta}
 
 
 def performance_stats(value: pd.Series) -> dict:

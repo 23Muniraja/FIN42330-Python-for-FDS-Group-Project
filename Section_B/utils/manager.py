@@ -10,7 +10,9 @@ How drift works:
   * Later, value now = units x today's price (cash stays the same). Holdings that rose now make up
     more of the portfolio than planned, so the mix has "drifted".
   * Rebalancing = moving money back to the target weights. We show two ways: selling/buying, or
-    putting new money only into the sectors that are below target.
+    putting new money only into the holdings that are below target.
+v2: a file now lists individual stocks (from the S&P 500 and S&P SmallCap 600 lists) and CASH. Files made by
+earlier versions (sector ETFs) still load. Each stock is its own row; ETFs of one sector group are shown together.
 Prices are in US dollars; amounts are shown in euro and currency changes are ignored (a simplification).
 """
 
@@ -22,38 +24,45 @@ import pandas as pd
 
 from utils.config import APP_NAME, APP_VERSION, ETF_TO_GROUP, GROUPS, RISK_LEVELS, SECTORS
 
-CSV_COLUMNS = ["created", "risk_level", "risk_level_name", "invested", "ticker", "sector", "style",
-               "target_weight", "price_at_start", "units"]
+REQUIRED_CSV_COLUMNS = ["created", "risk_level", "risk_level_name", "invested", "ticker", "sector", "style",
+                        "target_weight", "price_at_start", "units"]
+CSV_COLUMNS = REQUIRED_CSV_COLUMNS + ["company", "portfolio_kind"]      # the last two are new in v2 and optional when loading
 
 
 # ----------------------------------------------------------------------------
 # Making and saving a record
 # ----------------------------------------------------------------------------
 def make_record(portfolio: pd.DataFrame, level: int, invested: float, prices: dict[str, float],
-                created: date | None = None) -> dict:
+                created: date | None = None, kind: str = "risk") -> dict:
     """
     Turn an example portfolio into a record of holdings (units bought at the given prices).
-    The portfolio is built on 9 sector groups; each group's share is split equally between its
-    ETFs (e.g. Technology & Communication -> half XLK, half XLC), so the file lists real ETFs.
+    A stock-level portfolio (v2) lists its stocks and CASH. A sector-level portfolio (a row whose ticker is a
+    sector group) is split equally between the group's ETFs, as before (e.g. Technology & Communication ->
+    half XLK, half XLC). `kind` is "risk", "sharpe" or "treynor" (which of the three portfolios it is).
     """
     holdings = []
     for row in portfolio.itertuples():
+        name = getattr(row, "Name", "")
         if row.Ticker == "CASH":
-            parts = [("CASH", "Cash", "Cash", float(row.Weight), 1.0)]
-        else:
+            parts = [("CASH", "Cash", "Cash", "Cash", float(row.Weight), 1.0)]
+        elif row.Ticker in GROUPS:
             etfs = GROUPS[row.Ticker]["etfs"]
-            parts = [(etf, row.Sector, row.Style, float(row.Weight) / len(etfs), float(prices[etf]))
+            parts = [(etf, row.Sector, row.Style, etf, float(row.Weight) / len(etfs), float(prices[etf]))
                      for etf in etfs]
-        for ticker, sector, style, weight, price in parts:
+        else:
+            if row.Ticker not in prices or not float(prices[row.Ticker]) > 0:
+                raise ValueError(f"No price for {row.Ticker}, so it can't be put in the file.")
+            parts = [(row.Ticker, row.Sector, row.Style, name or row.Ticker, float(row.Weight), float(prices[row.Ticker]))]
+        for ticker, sector, style, label, weight, price in parts:
             holdings.append({
-                "ticker": ticker, "sector": sector, "style": style,
+                "ticker": ticker, "sector": sector, "style": style, "company": label,
                 "target_weight": round(weight, 6), "price_at_start": round(price, 4),
                 "units": round(invested * weight / price, 6),
             })
     return {
         "app": APP_NAME, "version": APP_VERSION,
         "created": (created or date.today()).isoformat(),
-        "risk_level": int(level), "risk_level_name": RISK_LEVELS[level]["name"],
+        "risk_level": int(level), "risk_level_name": RISK_LEVELS[level]["name"], "portfolio_kind": kind,
         "invested": float(invested), "holdings": holdings,
         "note": "Educational example portfolio from DAMM Hub, not financial advice. Prices in US$.",
     }
@@ -64,8 +73,8 @@ def record_to_json(record: dict) -> str:
 
 
 def record_to_csv(record: dict) -> str:
-    rows = [{**{k: record[k] for k in ("created", "risk_level", "risk_level_name", "invested")}, **h}
-            for h in record["holdings"]]
+    rows = [{**{k: record[k] for k in ("created", "risk_level", "risk_level_name", "invested")},
+             "portfolio_kind": record.get("portfolio_kind", "risk"), **h} for h in record["holdings"]]
     return pd.DataFrame(rows, columns=CSV_COLUMNS).to_csv(index=False)
 
 
@@ -82,14 +91,15 @@ def parse_upload(filename: str, data: bytes) -> dict:
                 raise ValueError("This JSON file couldn't be read. Is it the file DAMM Hub gave you?") from err
         elif filename.lower().endswith(".csv"):
             df = pd.read_csv(io.BytesIO(data))
-            missing = [c for c in CSV_COLUMNS if c not in df.columns]
+            missing = [c for c in REQUIRED_CSV_COLUMNS if c not in df.columns]
             if missing:
                 raise ValueError(f"The CSV is missing these columns: {', '.join(missing)}.")
             first = df.iloc[0]
             record = {"created": str(first["created"]), "risk_level": int(first["risk_level"]),
                       "risk_level_name": str(first["risk_level_name"]), "invested": float(first["invested"]),
-                      "holdings": df[["ticker", "sector", "style", "target_weight", "price_at_start",
-                                      "units"]].to_dict("records")}
+                      "portfolio_kind": str(first["portfolio_kind"]) if "portfolio_kind" in df.columns else "risk",
+                      "holdings": df[[c for c in ["ticker", "sector", "style", "company", "target_weight",
+                                                  "price_at_start", "units"] if c in df.columns]].to_dict("records")}
         else:
             raise ValueError("Please upload the .json or .csv file you downloaded from DAMM Hub.")
     except ValueError:
@@ -99,23 +109,45 @@ def parse_upload(filename: str, data: bytes) -> dict:
     return validate_record(record)
 
 
-def validate_record(record: dict) -> dict:
+def known_stocks() -> dict[str, tuple[str, str]]:
+    """ticker -> (sector group name, style) for the stocks in the saved S&P 500 and S&P SmallCap 600 lists."""
+    try:
+        from utils.universe import load_constituents
+        companies, _ = load_constituents()
+    except Exception:
+        return {}
+    # "CASH" is reserved for the cash holding (a real company, Pathward Financial, also trades under that ticker)
+    return {r.ticker: (GROUPS[r.group_id]["sector"], GROUPS[r.group_id]["style"]) for r in companies.itertuples()
+            if r.group_id in GROUPS and r.ticker != "CASH"}
+
+
+def validate_record(record: dict, stocks: dict | None = None) -> dict:
+    """`stocks` = ticker -> (sector, style) of the stocks that are allowed (default: the saved index lists)."""
     if not isinstance(record, dict) or not record.get("holdings"):
         raise ValueError("No holdings found in this file. Is it a DAMM Hub portfolio file?")
+    stocks = known_stocks() if stocks is None else stocks
     clean = []
     for h in record["holdings"]:
         ticker = str(h.get("ticker", "")).upper()
-        if ticker != "CASH" and ticker not in SECTORS:
-            raise ValueError(f"Unknown holding '{ticker}'. Only DAMM Hub's 11 sector ETFs and CASH are supported.")
+        if ticker != "CASH" and ticker not in SECTORS and ticker not in stocks:
+            raise ValueError(f"Unknown holding '{ticker}'. Only stocks from DAMM Hub's S&P 500 and S&P SmallCap 600 "
+                             "lists, its 11 sector ETFs and CASH are supported.")
         try:
             weight, price, units = float(h["target_weight"]), float(h["price_at_start"]), float(h["units"])
         except (KeyError, TypeError, ValueError) as err:
             raise ValueError(f"Holding {ticker} has a missing or non-numeric value.") from err
         if weight < 0 or price <= 0 or units < 0:
             raise ValueError(f"Holding {ticker} has a negative or zero value.")
-        info = (GROUPS[ETF_TO_GROUP[ticker]] if ticker in ETF_TO_GROUP  # sector group of this ETF
-                else {"sector": "Cash", "style": "Cash"})
+        if ticker == "CASH":
+            info = {"sector": "Cash", "style": "Cash"}
+        elif ticker in ETF_TO_GROUP:                     # an ETF from an earlier version: its sector group
+            info = GROUPS[ETF_TO_GROUP[ticker]]
+        elif ticker in stocks:
+            info = {"sector": stocks[ticker][0], "style": stocks[ticker][1]}
+        else:
+            info = {"sector": "Cash", "style": "Cash"}
         clean.append({"ticker": ticker, "sector": info["sector"], "style": info["style"],
+                      "company": str(h.get("company") or ticker),
                       "target_weight": weight, "price_at_start": price, "units": units})
     total = sum(h["target_weight"] for h in clean)
     if abs(total - 1) > 0.02:
@@ -124,7 +156,9 @@ def validate_record(record: dict) -> dict:
         created = date.fromisoformat(str(record.get("created"))[:10])
     except ValueError:
         created = None
-    return {**record, "created": created.isoformat() if created else "unknown", "holdings": clean}
+    kind = record.get("portfolio_kind", "risk")
+    return {**record, "created": created.isoformat() if created else "unknown",
+            "portfolio_kind": kind if kind in ("risk", "sharpe", "treynor") else "risk", "holdings": clean}
 
 
 # ----------------------------------------------------------------------------
@@ -135,13 +169,15 @@ def drift_table(record: dict, prices_now: dict[str, float]) -> pd.DataFrame:
     rows = []
     for h in record["holdings"]:
         price_now = 1.0 if h["ticker"] == "CASH" else float(prices_now.get(h["ticker"], h["price_at_start"]))
-        rows.append({"Ticker": h["ticker"], "Sector": h["sector"], "Style": h["style"],
+        is_etf = h["ticker"] in SECTORS or h["ticker"] == "CASH"
+        label = h["sector"] if is_etf else f"{h['ticker']} ({h['sector']})"       # ETFs of one group are shown together
+        rows.append({"Ticker": h["ticker"], "Sector": label, "Style": h["style"],
                      "Target weight": h["target_weight"],
                      "Value at start": h["units"] * h["price_at_start"],
                      "Value now": h["units"] * price_now,
                      "Price change": price_now / h["price_at_start"] - 1})
     df = pd.DataFrame(rows)
-    # Show one row per sector group (e.g. XLK + XLC together), as on the My portfolio page
+    # Show one row per sector group for ETFs (e.g. XLK + XLC together) and one row per stock
     df = (df.groupby(["Sector", "Style"], as_index=False)
             .agg(Ticker=("Ticker", " + ".join), **{"Target weight": ("Target weight", "sum"),
                  "Value at start": ("Value at start", "sum"), "Value now": ("Value now", "sum")}))

@@ -11,11 +11,15 @@ used if a live download fails, so the site keeps working offline.
 from utils.config import get_finnhub_key
 from utils.news import load_news, load_quotes
 from utils.portfolio import load_prices
+from utils.universe import refresh_constituents
 
 
 def main():
     prices, source = load_prices()
     print(f"Sector prices: {len(prices)} months saved ({source})")
+
+    companies, sources = refresh_constituents()
+    print(f"Stock lists: {len(companies)} companies saved in reference_data/ (Wikipedia, CC BY-SA 4.0)")
 
     key = get_finnhub_key()
     if not key:

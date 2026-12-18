@@ -18,8 +18,16 @@ MAX_YEARS = 40
 N_PATHS = 2000
 
 
-def portfolio_monthly_returns(portfolio: pd.DataFrame, returns: pd.DataFrame) -> pd.Series:
-    """Monthly return of the whole example portfolio (cash earns 0%)."""
+def portfolio_monthly_returns(portfolio: pd.DataFrame, returns: pd.DataFrame,
+                              stock_returns: pd.DataFrame | None = None) -> pd.Series:
+    """
+    Monthly return of the whole example portfolio (cash earns 0%). With `stock_returns` (v2) the portfolio holds
+    individual stocks, so the stocks' own past returns are used (over the months where every stock has one); a
+    sector row without stocks uses its sector group's return from `returns`.
+    """
+    if stock_returns is not None:
+        from utils.stockportfolio import portfolio_returns
+        return portfolio_returns(portfolio, stock_returns, returns)
     weights = portfolio.set_index("Ticker")["Weight"]
     sector_w = weights.drop("CASH", errors="ignore").reindex(returns.columns).fillna(0)
     return returns @ sector_w

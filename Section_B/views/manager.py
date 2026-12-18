@@ -8,20 +8,22 @@ from datetime import date
 import streamlit as st
 
 from utils import charts
-from utils.config import get_finnhub_key
+from utils.config import SECTORS, get_finnhub_key
 from utils.manager import (drift_table, make_record, parse_upload, prices_at, rebalance_trades,
                            record_to_csv, record_to_json, top_up_plan)
 from utils.news import NewsUnavailable
 from utils.portfolio import DataUnavailable, build_portfolio, group_returns, monthly_returns
 from utils.profile_options import top_up_default
-from utils.ui import cached_prices, cached_quotes, disclaimer
+from utils.portfolio import PORTFOLIO_KINDS
+from utils.stockportfolio import build_mixes
+from utils.ui import cached_prices, cached_quotes, cached_returns, cached_stock_bundle, disclaimer
 
 ss = st.session_state
 st.title(":material/tune: Portfolio manager")
 st.markdown("Load a portfolio file you downloaded from **My portfolio** to see how it has changed since you "
             "saved it, and what keeping it on track (rebalancing) would involve. Your file stays with you: "
-            "DAMM Hub doesn't store it. The file lists **sample ETFs** that stand in for each sector group: they "
-            "are examples, not recommendations.")
+            "DAMM Hub doesn't store it. The file lists the **example stocks** (and cash) of the portfolio you chose: they "
+            "are examples worked out from past data, not advice. Files from earlier versions, with sector ETFs, still work.")
 
 # ----------------------------------------------------------------------------
 # 1. Load a portfolio (upload, or a demo built from the user's example portfolio)
@@ -47,12 +49,22 @@ with demo_col:
         months = st.slider("Invested this many months ago", 3, 36, 12, step=3)
         if st.button("Create demo portfolio", disabled=ss.result is None, width="stretch"):
             try:
-                prices_df, _ = cached_prices()
-                past_prices, when = prices_at(prices_df, months)
                 level = ss.result["level"]
                 amount = float((ss.profile or {}).get("start_amount") or 1000) or 1000.0
-                ss.loaded_record = make_record(build_portfolio(level, group_returns(monthly_returns(prices_df))),
-                                               level, amount, past_prices, created=when.date())
+                try:                       # v2: the demo holds stocks (the risk-level mix), priced months ago
+                    bundle = cached_stock_bundle()
+                    returns, _source = cached_returns()
+                    stock_prices = bundle["prices"].ffill()
+                    past_prices, when = prices_at(stock_prices, months)
+                    mix = build_mixes(level, returns, bundle)["risk"]["stocks"]
+                    held = mix[(mix["Ticker"] == "CASH") | mix["Ticker"].isin([t for t, p in past_prices.items() if p == p and p > 0])]
+                    held = held.assign(Weight=held["Weight"] / held["Weight"].sum())      # drop a stock with no price back then
+                    ss.loaded_record = make_record(held, level, amount, past_prices, created=when.date(), kind="risk")
+                except Exception:          # no stock data: the older demo with sector ETFs
+                    prices_df, _ = cached_prices()
+                    past_prices, when = prices_at(prices_df, months)
+                    ss.loaded_record = make_record(build_portfolio(level, group_returns(monthly_returns(prices_df))),
+                                                   level, amount, past_prices, created=when.date())
             except DataUnavailable as err:
                 st.error(str(err))
         if ss.result is None:
@@ -67,18 +79,30 @@ if not record:
 # ----------------------------------------------------------------------------
 # 2. Today's prices: live Finnhub quotes if possible, otherwise the latest month-end prices
 # ----------------------------------------------------------------------------
-try:
-    quotes, quote_source = cached_quotes(get_finnhub_key())
-    prices_now = dict(zip(quotes["Ticker"], quotes["Price ($)"]))
-    price_note = quote_source
-except NewsUnavailable:
+holds_stocks = any(h["ticker"] not in SECTORS and h["ticker"] != "CASH" for h in record["holdings"])
+prices_now, price_note = None, ""
+if holds_stocks:                           # stock holdings: the latest month-end prices (live quotes are for the ETFs)
     try:
-        prices_df, _ = cached_prices()
-        prices_now = prices_df.iloc[-1].to_dict()
-        price_note = f"latest month-end prices ({prices_df.index[-1]:%b %Y}); live prices unavailable"
-    except DataUnavailable as err:
-        st.error(f"No current prices available, so drift can't be calculated. {err}")
+        bundle = cached_stock_bundle()
+        latest = bundle["prices"].ffill().iloc[-1]
+        prices_now = {k: v for k, v in latest.items() if v == v}
+        price_note = f"latest month-end prices ({bundle['prices'].index[-1]:%b %Y})"
+    except Exception as err:
+        st.error(f"No current stock prices available, so drift can't be calculated. {err}")
         st.stop()
+else:
+    try:
+        quotes, quote_source = cached_quotes(get_finnhub_key())
+        prices_now = dict(zip(quotes["Ticker"], quotes["Price ($)"]))
+        price_note = quote_source
+    except NewsUnavailable:
+        try:
+            prices_df, _ = cached_prices()
+            prices_now = prices_df.iloc[-1].to_dict()
+            price_note = f"latest month-end prices ({prices_df.index[-1]:%b %Y}); live prices unavailable"
+        except DataUnavailable as err:
+            st.error(f"No current prices available, so drift can't be calculated. {err}")
+            st.stop()
 
 df = drift_table(record, prices_now)
 value_start, value_now = df["Value at start"].sum(), df["Value now"].sum()
@@ -87,14 +111,15 @@ value_start, value_now = df["Value at start"].sum(), df["Value now"].sum()
 # 3. Summary and drift
 # ----------------------------------------------------------------------------
 st.divider()
-st.header(f"Level {record['risk_level']} – {record['risk_level_name']} portfolio")
+st.header(f"Level {record['risk_level']} – {record['risk_level_name']} · "
+          f"{PORTFOLIO_KINDS.get(record.get('portfolio_kind', 'risk'), 'Risk-level mix')}")
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Saved on", record["created"])
 k2.metric("Value then", f"€{value_start:,.0f}")
 k3.metric("Value now", f"€{value_now:,.0f}", f"{value_now / value_start - 1:+.1%}")
 k4.metric("Largest drift", f"{df['Drift (points)'].abs().max():.1f} points",
           help="How far the holding furthest from its target has moved, in percentage points.")
-st.caption(f"Prices now: {price_note}. ETF prices are in US$; amounts are shown in € and currency changes are "
+st.caption(f"Prices now: {price_note}. Prices are in US$; amounts are shown in € and currency changes are "
            "ignored. No fees or taxes. Past changes don't predict future ones.")
 
 left, right = st.columns([1.3, 1])

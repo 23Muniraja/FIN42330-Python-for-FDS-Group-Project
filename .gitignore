@@ -1,1 +1,7 @@
 Section_B/.env
+
+# v2 saved copies of downloaded stock data (rebuilt by the site; never commit)
+Section_B/data/stock_prices_monthly.csv
+Section_B/data/sofr_daily.csv
+Section_B/data/fundamentals_cache.csv
+Section_B/data/stock_sentiment.csv

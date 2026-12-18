@@ -5,21 +5,26 @@ about the portfolio (question box fixed at the bottom, conversation scrolls).
 
 from datetime import date
 
+import pandas as pd
 import streamlit as st
 
 from utils import charts
 from utils.config import MIN_SECTOR_WEIGHT, RISK_LEVELS, get_finnhub_key
-from utils.explain import reasons_for_ai, why_this_mix
+from utils.explain import reasons_for_ai, stock_reasons, why_this_mix
 from utils.manager import make_record, record_to_csv, record_to_json
 from utils.news import NewsUnavailable
 from utils.llm import (build_portfolio_facts, fallback_explanation, gemini_available,
                        portfolio_chat_reply)
-from utils.portfolio import (DataUnavailable, backtest, build_portfolio, compare_levels,
-                             performance_stats)
+from utils import stockdata as sd
+from utils.portfolio import (PORTFOLIO_KINDS, DataUnavailable, compare_levels, group_betas, performance_stats,
+                             ratio_stats)
+from utils.stockportfolio import (apply_weight_edits, backtest_value, build_mixes, contribution_split,
+                                  portfolio_returns)
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
                               simulate_values, summarise)
 from utils.profile_options import current_goal, monthly_equivalent, profile_has_target, sip_settings
-from utils.ui import AVATARS, reset_editor_widgets, cached_prices, cached_quotes, cached_returns, disclaimer
+from utils.ui import (AVATARS, cached_prices, cached_quotes, cached_returns, cached_stock_bundle, disclaimer,
+                      reset_editor_widgets)
 
 ss = st.session_state
 st.title(":material/bar_chart: My example portfolio")
@@ -64,51 +69,130 @@ except DataUnavailable as err:
     st.error(str(err))
     st.stop()
 
-portfolio = build_portfolio(level, returns)
-value = backtest(portfolio, returns)
-stats = performance_stats(value)
+try:
+    bundle = cached_stock_bundle()
+except Exception as err:      # no connection and no saved copy, or the saved list is missing
+    bundle = None
+    st.warning(f"Stock data isn't available right now ({err}), so only the sector-level portfolio is shown.",
+               icon=":material/cloud_off:")
+mixes = build_mixes(level, returns, bundle, ss.stock_edits)
+kinds = list(mixes)
+rf = sd.mean_rf(returns.index, bundle["rf_monthly"]) if bundle else 0.0
+betas = group_betas(returns, bundle["market"]) if bundle else None
+scored = bundle["scored"] if bundle else None
 
-st.altair_chart(charts.alt_style_split(portfolio), width="stretch", theme=None)
-c1, c2 = st.columns([1.4, 1])
-with c1:
-    st.altair_chart(charts.alt_allocation(portfolio), width="stretch", theme=None)
-with c2:
-    st.markdown("**The holdings**")
-    table = portfolio.copy()
-    table["Weight"] = table["Weight"].map("{:.1%}".format)
-    st.dataframe(table, hide_index=True, width="stretch")
-    st.caption("**Defensive** sectors sell everyday essentials and tend to move less. **Cyclical** sectors "
-               f"move more with the economy. Every sector keeps at least {MIN_SECTOR_WEIGHT:.0%} and none gets "
-               "more than 25% of the shares part. "
-               "Tickers are US sector ETFs, used here only as examples. Hover over the charts to see values.")
+st.caption("Three ways to choose the sector weights, each with the same cash share and the same "
+           f"{MIN_SECTOR_WEIGHT:.0%}–25% limits: the **risk-level mix** (balances return against risk for your λ), "
+           "the mix with the **highest Sharpe ratio** (most extra return per unit of ups and downs) and the mix "
+           "with the **highest Treynor ratio** (most extra return per unit of market risk). Both ratios use SOFR "
+           "as the risk-free rate. Inside each sector the best stocks by our score share the weight equally; you "
+           "can change any stock's weight. These are examples worked out from past data, not advice.")
 
-# ----------------------------------------------------------------------------
-# Why this mix? (rule-based reasons, always consistent with the numbers)
-# ----------------------------------------------------------------------------
-st.divider()
-st.header(":material/lightbulb: Why this mix?")
-why = why_this_mix(level, returns)
-for line in why["short_summary"]:
-    st.markdown(f"- {line}")
-why_table = why["table"][["Sector", "Share of portfolio", "In short", "Yearly volatility", "Expected return used"]]
-st.dataframe(
-    why_table, hide_index=True, width="stretch",
-    column_config={
-        "Sector": "Sector group",
-        "Share of portfolio": st.column_config.NumberColumn("Share", format="percent"),
-        "In short": st.column_config.TextColumn(
-            "Why it got this share", width="medium",
-            help="The short version. Open 'Detailed reasons' below for each group's full explanation."),
-        "Yearly volatility": st.column_config.NumberColumn("Risk (a year)", format="percent",
-                                                           help="How much it moved up and down in the past."),
-        "Expected return used": st.column_config.NumberColumn("Expected return", format="percent",
-                                                              help="Smoothed past average used by the optimiser."),
-    },
-)
-with st.expander(":material/menu_book: Detailed reasons"):
-    for r in why["table"].to_dict("records"):
-        st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
+
+def draw_mix(kind: str):
+    """One portfolio: charts, sectors, stocks with editable weights, and the reasons."""
+    mix = mixes[kind]
+    view, stocks = mix["view"], mix["stocks"]
+    st.altair_chart(charts.alt_style_split(view), width="stretch", theme=None)
+    c1, c2 = st.columns([1.4, 1])
+    with c1:
+        st.altair_chart(charts.alt_allocation(view), width="stretch", theme=None)
+    with c2:
+        st.markdown("**The sectors**")
+        sector_table = view[["Sector", "Style", "Weight"]].copy()
+        sector_table["Weight"] = sector_table["Weight"].map("{:.1%}".format)
+        st.dataframe(sector_table, hide_index=True, width="stretch")
+        st.caption("**Defensive** sectors provide everyday essentials and tend to move less. **Cyclical** sectors "
+                   "move more with the economy. Hover over the charts to see values.")
+
+    st.markdown("**The stocks**")
+    holdings = stocks[stocks["Ticker"] != "CASH"]
+    cash = float(stocks.loc[stocks["Ticker"] == "CASH", "Weight"].sum())
+    frame = pd.DataFrame({
+        "Stock": holdings["Name"].to_numpy(), "Ticker": holdings["Ticker"].to_numpy(),
+        "Sector": holdings["Sector"].to_numpy(),
+        "Score": [float(scored.loc[t, "score"]) if scored is not None and t in scored.index else None
+                  for t in holdings["Ticker"]],
+        "Weight (%)": (holdings["Weight"] * 100).to_numpy()})
+    st.dataframe(frame, hide_index=True, width="stretch", height=300, column_config={
+        "Score": st.column_config.NumberColumn("Score (0-100)", format="%.0f",
+                                               help="How the stock ranks in its sector on past data. See below."),
+        "Weight (%)": st.column_config.NumberColumn("Weight (%)", format="%.2f")})
+    rev = ss.stock_edit_rev.get(kind, 0)
+    with st.container(border=True, key=f"weight_edit_{kind}"):
+        st.markdown("**Change a weight**")
+        e1, e2, e3 = st.columns([2, 1, 1])
+        labels = {t: f"{n} ({t})" for t, n in zip(holdings["Ticker"], holdings["Name"])}
+        pick = e1.selectbox("Stock", list(labels), format_func=labels.get, key=f"pick_{kind}_{rev}")
+        current = float(holdings.loc[holdings["Ticker"] == pick, "Weight"].iloc[0]) * 100
+        new = e2.number_input("New weight (%)", min_value=0.0, max_value=100.0, value=round(current, 2), step=0.1,
+                              key=f"new_{kind}_{pick}_{rev}")
+        e3.write("")
+        if e3.button("Change weight", key=f"apply_{kind}", width="stretch"):
+            ss.stock_edits = {**ss.stock_edits, kind: {**ss.stock_edits.get(kind, {}), pick: new / 100}}
+            ss.stock_edit_rev = {**ss.stock_edit_rev, kind: rev + 1}
+            st.rerun()
+    if mix["error"]:
+        st.error(f"{mix['error']} Your last change was not used.")
+        ss.stock_edits = {**ss.stock_edits, kind: {}}
+    total = stocks["Weight"].sum()
+    st.caption(f"Total {total:.1%} (cash {cash:.1%} + stocks {total - cash:.1%}). When you change one weight, the "
+               "others move in proportion so the total stays at 100%.")
+    if ss.stock_edits.get(kind):
+        if st.button(":material/restart_alt: Back to the calculated weights", key=f"reset_{kind}"):
+            ss.stock_edits = {**ss.stock_edits, kind: {}}
+            ss.stock_edit_rev = {**ss.stock_edit_rev, kind: rev + 1}
+            st.rerun()
+
+    st.markdown("**Why this mix?**")
+    why = why_this_mix(level, returns, kind, rf, betas)
+    for line in why["short_summary"]:
+        st.markdown(f"- {line}")
+    why_table = why["table"][["Sector", "Share of portfolio", "In short", "Yearly volatility", "Expected return used"]]
+    st.dataframe(
+        why_table, hide_index=True, width="stretch",
+        column_config={
+            "Sector": "Sector group",
+            "Share of portfolio": st.column_config.NumberColumn("Share", format="percent"),
+            "In short": st.column_config.TextColumn("Why it got this share", width="medium"),
+            "Yearly volatility": st.column_config.NumberColumn("Risk (a year)", format="percent"),
+            "Expected return used": st.column_config.NumberColumn("Expected return", format="percent"),
+        },
+    )
+    with st.expander(":material/menu_book: Detailed reasons for the sectors"):
+        for r in why["table"].to_dict("records"):
+            st.markdown(f"**{r['Sector']}** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
+    if scored is not None:
+        with st.expander(":material/lightbulb: Why these stocks?"):
+            st.caption("The best stocks of each sector group by our score (an equal-weight average of ranks from 0 to "
+                       "100 on Treynor ratio, beta, P/E, returns against the sector, quality and news). Numbers that "
+                       "are missing are skipped and named. The score orders stocks on past data; it does not "
+                       "predict anything.")
+            for r in stock_reasons(stocks, scored).to_dict("records"):
+                st.markdown(f"**{r['Name']} ({r['Ticker']})** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
+
+
+tabs = st.tabs([PORTFOLIO_KINDS[k] for k in kinds])
+for tab, kind in zip(tabs, kinds):
+    with tab:
+        draw_mix(kind)
 st.caption("Worked out in Python from the optimiser's own numbers, so the reasons always match the weights.")
+
+chosen = kinds[0]
+if len(kinds) > 1:
+    chosen = st.segmented_control("Use this portfolio below (planner, past behaviour, file and chat)", kinds,
+                                  default="risk", format_func=PORTFOLIO_KINDS.get, key="chosen_portfolio") or "risk"
+portfolio = mixes[chosen]["stocks"]           # one row per stock (and CASH)
+sector_table = mixes[chosen]["view"]          # the same portfolio summed by sector
+if bundle:
+    port_ret = portfolio_returns(portfolio, bundle["returns"], returns)
+else:
+    port_ret = returns @ sector_table.set_index("Ticker")["Weight"].drop("CASH", errors="ignore").reindex(
+        returns.columns).fillna(0)
+value = backtest_value(port_ret)
+stats = performance_stats(value)
+ratios = (ratio_stats(port_ret, bundle["market"], sd.align_rf(port_ret.index, bundle["rf_monthly"]))
+          if bundle else {})
 
 # ----------------------------------------------------------------------------
 # Compare with the levels either side (sample portfolios)
@@ -178,9 +262,9 @@ else:
 if profile_has_target(profile) and target <= start:
     st.success("Your starting amount already covers this target.")
 elif profile_has_target(profile):
-    port_ret = portfolio_monthly_returns(portfolio, returns)
+    plan_ret = portfolio_monthly_returns(portfolio, returns, bundle["returns"] if bundle else None)
     target_months = (profile["target_year"] - date.today().year) * 12
-    sim = simulate_values(port_ret, start, monthly, return_scale=scale)
+    sim = simulate_values(plan_ret, start, monthly, return_scale=scale)
     plan = summarise(sim, target, start, monthly, target_months)
 
     k1, k2, k3, k4 = st.columns(4)
@@ -208,6 +292,16 @@ elif profile_has_target(profile):
         f"chance_by_{profile['target_year']}": f"{plan['chance_by_target']:.0%}",
     }
 
+if sip["sip"] and sip["amount"] > 0:
+    with st.expander(f":material/call_split: How your {sip['frequency'].lower()} amount is split"):
+        split = contribution_split(sip["amount"], portfolio)
+        st.dataframe(split[["Name", "Sector", "Weight", "Amount (€)"]], hide_index=True, width="stretch",
+                     column_config={"Weight": st.column_config.NumberColumn("Weight", format="percent"),
+                                    "Amount (€)": st.column_config.NumberColumn(f"Each {sip['frequency'].lower()} (€)",
+                                                                                 format="€%.2f")})
+        st.caption("Each regular amount is shared out by the portfolio weights above, so the mix stays close to its "
+                   "weights as you add money. If you change a weight, this split changes with it.")
+
 # ----------------------------------------------------------------------------
 # Past back-test
 # ----------------------------------------------------------------------------
@@ -219,10 +313,21 @@ s1.metric("Average yearly return", f"{stats['Average yearly return']:.1%}")
 s2.metric("Yearly ups and downs (volatility)", f"{stats['Yearly volatility']:.1%}")
 s3.metric("Worst single month", f"{stats['Worst month']:.1%}")
 s4.metric("Biggest fall from a peak", f"{stats['Biggest fall from a peak']:.1%}")
+if ratios:
+    r1, r2, r3 = st.columns(3)
+    r1.metric("Sharpe ratio (SOFR)", f"{ratios['Sharpe ratio']:.2f}" if ratios["Sharpe ratio"] is not None else "not available",
+              help="Extra return over SOFR (the risk-free rate) per unit of yearly volatility, over the same months.")
+    r2.metric("Treynor ratio (SOFR)", f"{ratios['Treynor ratio']:.2f}" if ratios["Treynor ratio"] is not None else "not available",
+              help="Extra return over SOFR per unit of beta (how much the portfolio moves with the S&P 500).")
+    r3.metric("Beta vs the S&P 500", f"{ratios['Beta']:.2f}" if ratios["Beta"] is not None else "not available")
 st.caption(
-    f"Monthly data from {returns.index[0]:%b %Y} to {returns.index[-1]:%b %Y}; source: {source}. "
-    "Rebalanced monthly, cash assumed to earn 0%, no fees or taxes. The weights were chosen using this same "
-    "data, so the past results look better than a real investor would have seen. "
+    f"Monthly data from {value.index[1]:%b %Y} to {value.index[-1]:%b %Y}"
+    + (" (the months when every stock in the mix has a price)" if bundle else "") + f"; source: {source}. "
+    "Rebalanced monthly, cash assumed to earn 0%, no fees or taxes. "
+    + (f"Risk-free rate: {bundle['sources']['sofr']}. " if bundle else "")
+    + "**This is an in-sample back-test:** the sectors and stocks were chosen using this same past data, so the "
+    "past results look better than a real investor would have seen. Stocks that did well in the past do not "
+    "necessarily do well in the future, and the stock choices here use past data and are not recommendations. "
     "**Past performance does not predict future returns.**"
 )
 
@@ -232,19 +337,24 @@ st.caption(
 st.divider()
 st.header(":material/save: Keep this portfolio")
 st.caption("Download your example portfolio and load it on the **Portfolio manager** page later to see how it "
-           "has drifted. The file stays with you; DAMM Hub doesn't store it. It lists **sample stock-market funds "
-           "(ETFs)**, one or two per sector group (e.g. XLK and XLC for Technology & Communication). They only "
-           "stand in for each sector so price moves can be tracked: they are examples, not recommendations.")
-try:
-    quotes, quote_source = cached_quotes(get_finnhub_key())
-    start_prices = dict(zip(quotes["Ticker"], quotes["Price ($)"]))
-    price_note = f"today's prices ({quote_source})"
-except NewsUnavailable:
-    prices_df, _ = cached_prices()
-    start_prices = prices_df.iloc[-1].to_dict()
-    price_note = f"the latest month-end prices ({prices_df.index[-1]:%b %Y})"
+           "has drifted. The file stays with you; DAMM Hub doesn't store it. It lists the **example stocks** and the "
+           "cash share of the portfolio you chose above, with the weights you see now. The stocks are examples "
+           "worked out from past data: they are not advice.")
+if bundle:
+    latest = bundle["prices"].iloc[-1].dropna()
+    start_prices = latest.to_dict()
+    price_note = f"the latest month-end prices ({bundle['prices'].index[-1]:%b %Y})"
+else:
+    try:
+        quotes, quote_source = cached_quotes(get_finnhub_key())
+        start_prices = dict(zip(quotes["Ticker"], quotes["Price ($)"]))
+        price_note = f"today's prices ({quote_source})"
+    except NewsUnavailable:
+        prices_df, _ = cached_prices()
+        start_prices = prices_df.iloc[-1].to_dict()
+        price_note = f"the latest month-end prices ({prices_df.index[-1]:%b %Y})"
 invest_amount = max(float(profile.get("start_amount") or 0), 1.0)
-record = make_record(portfolio, level, invest_amount, start_prices)
+record = make_record(portfolio, level, invest_amount, start_prices, kind=chosen)
 e1, e2, e3 = st.columns([1, 1, 2])
 e1.download_button(":material/download: Download (JSON)", record_to_json(record), file_name="damm_hub_portfolio.json",
                    mime="application/json", width="stretch")
@@ -261,8 +371,12 @@ st.header(":material/auto_awesome: Explain it to me")
 st.caption("Ask anything about your example portfolio. The AI explains the numbers above; it doesn't choose "
            "them, and it never sees your name or gender.")
 
-facts = build_portfolio_facts(profile, ss.answers, result, settings["name"], portfolio, stats, plan_facts)
-facts["why_this_mix"] = reasons_for_ai(why)
+extra = ({"type": PORTFOLIO_KINDS[chosen],
+          "holdings": {f"{r.Name} ({r.Ticker})": f"{r.Weight:.1%}" for r in portfolio.itertuples() if r.Ticker != "CASH"},
+          "ratios": {k: (f"{v:.2f}" if v is not None else "not available") for k, v in ratios.items()}}
+         if bundle else None)
+facts = build_portfolio_facts(profile, ss.answers, result, settings["name"], sector_table, stats, plan_facts, extra)
+facts["why_this_mix"] = reasons_for_ai(why_this_mix(level, returns, chosen, rf, betas))
 EXPLAIN = "Explain my example portfolio"
 SUGGESTIONS = [EXPLAIN, "Why did some sectors get only 2%?", "What does defensive vs cyclical mean?",
                "How realistic is my target?" if profile_has_target(profile) else "What does a regular plan (SIP) do?"]
@@ -295,7 +409,7 @@ if question:
                 answer, error = portfolio_chat_reply(facts, ss.portfolio_chat)
             if error and question == EXPLAIN:
                 answer = f"*{error}* Here's a simple explanation instead.\n\n" + \
-                         fallback_explanation(result, settings["name"], portfolio)
+                         fallback_explanation(result, settings["name"], sector_table)
             elif error:
                 answer = f"Sorry, I can't answer right now: {error}"
             st.markdown(answer)

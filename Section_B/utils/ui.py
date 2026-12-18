@@ -25,6 +25,8 @@ SESSION_DEFAULTS = {
     "prev_coins": 0,        # piggy-bank coins last time (for the fill animation)
     "portfolio_chat": [],   # chat about the user's portfolio [{"role", "content"}]
     "chat": [],             # Ask AI chat on the Learn page
+    "stock_edits": {},      # {portfolio kind: {ticker: weight the user typed}} (v2 weight editing)
+    "stock_edit_rev": {},   # {portfolio kind: number}, makes the weight table start fresh after each edit
     "profile_rev": 0,       # bumped whenever the profile changes elsewhere, so the My profile pop-up draws fresh widgets
     "learn_topic": None,    # slug of the Learn topic being read (None = the card grid)
     "learn_read": [],       # slugs of topics opened this visit
@@ -610,6 +612,12 @@ def cached_returns():
 def cached_prices():
     """Month-end prices (used by the portfolio manager)."""
     return preload.prices()
+
+
+@st.cache_resource(ttl=6 * 3600, show_spinner="Loading stock data (the first time takes about half a minute)…")
+def cached_stock_bundle():
+    """Stock scores, picks, prices and SOFR (see utils/stockscore.py). Shared by every visitor; not copied on each run."""
+    return preload.stocks()
 
 
 @st.cache_data(ttl=15 * 60, show_spinner="Fetching the latest market news…")

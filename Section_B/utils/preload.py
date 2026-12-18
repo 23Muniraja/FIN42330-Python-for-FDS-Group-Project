@@ -18,7 +18,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 
 from utils.llm import gemini_available, score_headlines
 from utils.news import load_news, load_quotes
-from utils.portfolio import load_prices
+from utils.portfolio import group_returns, load_prices, monthly_returns
 
 _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="damm-preload")
 
@@ -62,6 +62,22 @@ _news = _Slot(load_news, ttl=15 * 60)
 _scores = _Slot(lambda headlines: score_headlines(list(headlines)), ttl=15 * 60, usable=lambda r: r[0] is not None)
 
 
+def _stock_bundle(_unused):
+    """Stock prices, SOFR, fundamentals and the stock scores (utils/stockscore.py). Slow the first time (about half a
+    minute), then quick because every download has a saved copy in data/."""
+    from utils.stockscore import load_bundle
+    sector_prices, _source = _prices.get("")
+    return load_bundle(group_returns(monthly_returns(sector_prices)))
+
+
+_stocks = _Slot(_stock_bundle, ttl=6 * 3600)
+
+
+def stocks():
+    """The stock bundle (scores, picks, prices, SOFR, sources). Raises DataUnavailable / FileNotFoundError if it can't be built."""
+    return _stocks.get("")
+
+
 def quotes(key: str):
     """(quotes table, source text) for today's sector moves."""
     return _quotes.get(key)
@@ -84,7 +100,7 @@ def scores(headlines: tuple):
 
 def clear():
     """Forget everything (the Refresh button on the Market mood page)."""
-    for slot in (_quotes, _prices, _news, _scores):
+    for slot in (_quotes, _prices, _news, _scores, _stocks):
         slot.clear()
 
 
@@ -104,6 +120,7 @@ def warm(key: str) -> bool:
             try:
                 _quotes.start(key)                       # these three download side by side
                 _prices.start("")
+                _stocks.start("")                        # waits for the sector prices inside its own job
                 table, _source = _news.get(key)
                 if gemini_available():
                     _scores.get(tuple(table["headline"]))

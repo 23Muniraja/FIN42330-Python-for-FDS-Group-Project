@@ -144,11 +144,13 @@ def ask_gemini(system: str, contents, temperature: float = 0.3,
 # Job 1: explain the portfolio
 # ----------------------------------------------------------------------------
 def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name: str,
-                          portfolio, stats: dict, plan: dict | None = None) -> dict:
+                          portfolio, stats: dict, plan: dict | None = None, extra: dict | None = None) -> dict:
     """
     Collect the facts the LLM is allowed to use.
     Name and gender are deliberately left out: they are not needed and must not
     influence the explanation.
+    `portfolio` is the sector table; `extra` (v2) adds which of the three portfolios it is, its stock weights and
+    its Sharpe / Treynor ratios, all worked out in Python.
     """
     return {
         "age": profile.get("age"),
@@ -173,6 +175,8 @@ def build_portfolio_facts(profile: dict, answers: dict, result: dict, level_name
         "reasons_for_adjustment": result["reasons"],
         "portfolio_weights": {f"{r.Sector} ({r.Style})": f"{r.Weight:.0%}"
                               for r in portfolio.itertuples()},
+        **({"portfolio_type": extra["type"], "stock_holdings": extra["holdings"], "past_ratios_with_sofr": extra["ratios"]}
+           if extra else {}),
         "historical_backtest": {k: (f"{v:.1%}" if k != "Final value" else f"€{v:,.0f} from €1,000")
                                 for k, v in stats.items()},
         "target_planner_simulation": plan or "not calculated",

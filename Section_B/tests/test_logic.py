@@ -198,7 +198,7 @@ def test_rebalance_trades_balance():
     t = df["Value now"].sum() * df["Target weight"] - df["Value now"]
     assert abs(t.sum()) < 1e-6                    # money sold = money bought
     plan = manager.top_up_plan(df, 150); assert abs(plan["Add (€)"].sum() - 150) < 0.01
-@pytest.mark.parametrize("bad", [b"hello", b'{"holdings":[{"ticker":"AAPL","target_weight":1,"price_at_start":1,"units":1}]}',
+@pytest.mark.parametrize("bad", [b"hello", b'{"holdings":[{"ticker":"ZZZNOTASTOCK","target_weight":1,"price_at_start":1,"units":1}]}',
                                  b'{"holdings":[{"ticker":"XLK","target_weight":0.5,"price_at_start":1,"units":1}]}'])
 def test_bad_files_rejected(bad):
     with pytest.raises(ValueError): manager.parse_upload("x.json", bad)
@@ -848,12 +848,19 @@ def test_fundamentals_and_prices_use_the_saved_copy_offline(tmp_path):
 import re
 BANNED_WORDS = re.compile(r"\b(buy|buys|buying|sell|sells|selling|recommend\w*|should|guarantee\w*)\b", re.I)
 
+NEGATED_DISCLAIMER = re.compile(r"\b(not|no|never|isn't|aren't|nor)\s+(a\s+|an\s+)?recommend\w*", re.I)
+
 def banned_hits(texts):
-    """Every banned word found in the strings (educational framing: no buy, sell, recommend, should wording)."""
-    return [(t[:60], m.group(0)) for t in texts for m in BANNED_WORDS.finditer(t)]
+    """
+    Every banned word found in the strings (educational framing: no buy, sell, recommend, should wording).
+    The only thing allowed is a disclaimer that denies it ("not a recommendation", "are not recommendations").
+    """
+    return [(t[:60], m.group(0)) for t in texts for m in BANNED_WORDS.finditer(NEGATED_DISCLAIMER.sub("", t))]
 
 def test_banned_word_scan_finds_words_and_the_questions_are_clean():
     assert banned_hits(["You should buy this", "We recommend it", "Sell now"])        # the scan itself works
+    assert not banned_hits(["These are not recommendations", "this is not a recommendation"])    # only a denial is allowed
+    assert banned_hits(["A strong recommendation"])
     assert not banned_hits(["Leave it and wait", "Keep to my plan"])
     from utils.questionnaire import EXPLANATIONS, INTRO_TEXT
     texts = [INTRO_TEXT]
@@ -882,3 +889,255 @@ def test_profile_page_shows_only_the_questions_on_the_path():
     assert any("Unlock my example portfolio" in b.label for b in at.button) and not at.exception
     next(b for b in at.button if "Unlock my example portfolio" in b.label).click().run()
     assert at.session_state.result["level"] == 1 and at.session_state.result["path"] == ["horizon", "loss", "income_savings"]
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M3: stock portfolio, three portfolios, weight editing (offline: a made-up stock universe)
+# ---------------------------------------------------------------------------------------------
+import ast
+from utils import explain, stockportfolio as spf, stockscore as sscore
+from utils.portfolio import PORTFOLIO_KINDS, group_betas, optimise_ratio, portfolio_ratio, ratio_stats, sector_weights
+
+def fake_bundle(per_group=7, seed=0):
+    """100 months of made-up returns for per_group stocks in each of the 9 groups (betas from 0.4 upwards)."""
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2018-07-01", periods=100, freq="MS")
+    market = pd.Series(rng.normal(0.008, 0.04, 100), index=idx)
+    rets, rows = {"^GSPC": market}, []
+    for gid in GROUPS:
+        for i in range(per_group):
+            t = f"{gid}{i}"
+            rets[t] = (0.4 + 0.25 * i) * market + rng.normal(0.002, 0.02, 100)
+            rows.append({"ticker": t, "name": f"{gid} Company {i}", "group_id": gid})
+    returns = pd.DataFrame(rets)
+    prices = 100 * (1 + returns).cumprod()
+    companies = pd.DataFrame(rows)
+    tick = list(companies["ticker"])
+    funda = pd.DataFrame({"pe": rng.uniform(8, 40, len(tick)), "debt_to_equity": rng.uniform(10, 200, len(tick)),
+                          "roe": rng.uniform(0.02, 0.4, len(tick))}, index=tick)
+    funda.loc["TECH0", ["pe", "roe"]] = np.nan                      # a stock with a missing P/E and ROE
+    rf = pd.Series(0.003, index=idx)
+    return sscore.build_bundle(companies, prices, rf, funda, R)
+
+FAKE = fake_bundle()
+
+@pytest.fixture(autouse=True)
+def offline_stock_bundle():
+    """The portfolio page asks for the stock bundle: give it the made-up one (no downloads in tests)."""
+    import streamlit as st
+    st.cache_resource.clear()
+    with mock.patch("utils.preload.stocks", return_value=FAKE):
+        yield
+    st.cache_resource.clear()
+
+def test_stock_score_uses_equal_weights_and_skips_missing_metrics():
+    sc = FAKE["scored"]
+    t = sc.loc["TECH0"]                                               # P/E, ROE (then D/E fallback) and sentiment: P/E missing
+    assert "P/E" in t["missing"] and "News sentiment" in t["missing"] and "Return on equity" not in t["missing"]
+    ranks = [t[f"rank_{m}"] for m in sscore.METRICS if pd.notna(t[f"rank_{m}"])]
+    assert abs(t["score"] - np.mean(ranks)) < 1e-9 and t["n_metrics"] == len(ranks)             # plain average of the ranks that exist
+    assert len(ranks) == 5                                           # 7 metrics - P/E - news sentiment
+    assert sc["score"].between(0, 100).all() and sc["rank_in_group"].min() == 1
+
+def test_beta_preference_follows_the_sector_style():
+    sc = FAKE["scored"]
+    hlth, tech = sc[sc["group_id"] == "HLTH"], sc[sc["group_id"] == "TECH"]
+    assert GROUPS["HLTH"]["style"] == "Defensive" and GROUPS["TECH"]["style"] == "Cyclical"
+    assert hlth["rank_beta"].corr(-hlth["beta"]) > 0.99               # Defensive: lower beta ranks better
+    assert tech["rank_beta"].corr(tech["beta"]) > 0.99                # Cyclical: higher beta ranks better
+
+def test_a_stock_with_under_three_years_of_prices_is_not_ranked_or_picked():
+    b = fake_bundle()
+    prices = b["prices"].copy(); prices.loc[prices.index[:-20], "HLTH3"] = np.nan                 # only 20 months of data
+    rebuilt = sscore.build_bundle(pd.DataFrame({"ticker": [c for c in prices.columns if c != "^GSPC"],
+                                                "name": "x", "group_id": [c[:-1] if c[:-1] in GROUPS else c[:4] for c in prices.columns if c != "^GSPC"]}),
+                                  prices, b["rf_monthly"], pd.DataFrame(columns=["pe", "debt_to_equity", "roe"]), R)
+    assert not rebuilt["scored"].loc["HLTH3", "eligible"] and "HLTH3" not in rebuilt["picks"]["HLTH"]
+    assert all(len(v) == 5 for v in FAKE["picks"].values())            # DEFAULT: 5 per sector group
+    for gid, picks in FAKE["picks"].items():                          # best score first
+        s = FAKE["scored"].loc[picks, "score"].tolist(); assert s == sorted(s, reverse=True)
+
+def test_sharpe_and_treynor_with_sofr_on_a_hand_built_example():
+    mu, sigma = np.array([0.01, 0.02]), np.diag([0.0004, 0.0016])
+    w, rf = np.array([0.5, 0.5]), 0.002
+    expected_sharpe = (0.015 - rf) * 12 / (np.sqrt(0.5 ** 2 * 0.0004 + 0.5 ** 2 * 0.0016) * np.sqrt(12))
+    assert abs(portfolio_ratio(w, mu, sigma, 0.0, rf, "sharpe") - expected_sharpe) < 1e-9
+    assert abs(portfolio_ratio(w, mu, sigma, 0.0, rf, "treynor", np.array([1.0, 2.0])) - (0.015 - rf) * 12 / 1.5) < 1e-9
+    k = 0.8                                                           # 20% cash earning 0%: the shares part counts for 80%
+    assert abs(portfolio_ratio(w, mu, sigma, 0.2, rf, "treynor", np.array([1.0, 2.0])) - (k * 0.015 - rf) * 12 / (k * 1.5)) < 1e-9
+    m = pd.Series(np.sin(np.arange(60)) * 0.03, index=_months(60)); p = 2 * m + 0.002; r = pd.Series(0.001, index=m.index)
+    s = ratio_stats(p, m, r)
+    assert abs(s["Beta"] - 2.0) < 1e-9
+    assert abs(s["Treynor ratio"] - ((p.mean() - 0.001) * 12) / 2.0) < 1e-9
+    assert abs(s["Sharpe ratio"] - ((p.mean() - 0.001) * 12) / (p.std() * np.sqrt(12))) < 1e-9
+    assert ratio_stats(p.head(5), m.head(5), r.head(5))["Sharpe ratio"] is None                  # too few months
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_max_sharpe_and_max_treynor_respect_the_constraints(level):
+    rf, betas = 0.003, group_betas(R, R.mean(axis=1))                    # the average of the sectors stands in for the market
+    mu, sigma = estimate_inputs(R)
+    for kind in ("sharpe", "treynor"):
+        w = sector_weights(level, R, kind, rf, betas)
+        assert abs(w.sum() - 1) < 1e-9 and w.min() >= MIN_SECTOR_WEIGHT - 1e-9 and w.max() <= MAX_SECTOR_WEIGHT + 1e-9
+        p = build_portfolio(level, R, kind, rf, betas)
+        assert abs(p["Weight"].sum() - 1) < 1e-9
+        assert abs(p.loc[p["Ticker"] == "CASH", "Weight"].sum() - RISK_LEVELS[level]["cash"]) < 1e-9   # same cash share as the risk-level mix
+        mine = portfolio_ratio(w, mu, sigma, RISK_LEVELS[level]["cash"], rf, kind, betas)
+        base = portfolio_ratio(sector_weights(level, R, "risk"), mu, sigma, RISK_LEVELS[level]["cash"], rf, kind, betas)
+        assert mine >= base - 1e-6                                     # it is at least as good as the risk-level mix on its own measure
+    with pytest.raises(ValueError): optimise_ratio(mu, sigma, 0.1, rf, "treynor")                 # needs betas
+    with pytest.raises(ValueError): optimise_ratio(mu, sigma, 0.1, rf, "nonsense")
+
+def test_the_three_portfolios_are_built_separately_with_five_stocks_per_sector():
+    mixes = spf.build_mixes(3, R, FAKE)
+    assert list(mixes) == list(PORTFOLIO_KINDS) == ["risk", "sharpe", "treynor"]
+    sector_weights_by_kind = {k: tuple(m["view"].set_index("Ticker")["Weight"].round(4).sort_index()) for k, m in mixes.items()}
+    assert len(set(sector_weights_by_kind.values())) == 3             # three different mixes
+    for kind, m in mixes.items():
+        st_ = m["stocks"]
+        assert abs(st_["Weight"].sum() - 1) < 1e-9
+        assert (st_[st_["Ticker"] != "CASH"].groupby("Group").size() <= 5).all()
+        view = m["view"].set_index("Ticker")["Weight"]
+        for gid, part in st_[st_["Ticker"] != "CASH"].groupby("Group"):   # a sector's stocks add up to its sector weight
+            assert abs(part["Weight"].sum() - view[gid]) < 1e-9 and part["Weight"].nunique() == 1   # shared equally
+    assert list(spf.build_mixes(3, R, None)) == ["risk"]              # no stock data: sector-level portfolio only
+
+def test_changing_a_weight_keeps_the_total_at_100_percent():
+    port = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    first = port[port["Ticker"] != "CASH"].iloc[0]
+    edited = spf.apply_weight_edits(port, {first["Ticker"]: 0.10})
+    assert abs(edited["Weight"].sum() - 1) < 1e-9 and abs(edited.set_index("Ticker").loc[first["Ticker"], "Weight"] - 0.10) < 1e-12
+    assert abs(edited.loc[edited["Ticker"] == "CASH", "Weight"].sum() - port.loc[port["Ticker"] == "CASH", "Weight"].sum()) < 1e-12
+    others = port.set_index("Ticker")["Weight"].drop([first["Ticker"], "CASH"]); new_others = edited.set_index("Ticker")["Weight"].drop([first["Ticker"], "CASH"])
+    assert ((new_others / others) - (new_others / others).iloc[0]).abs().max() < 1e-9           # the others moved in proportion
+    two = spf.apply_weight_edits(port, {first["Ticker"]: 0.10, port["Ticker"].iloc[-1]: 0.05})
+    assert abs(two["Weight"].sum() - 1) < 1e-9
+    assert abs(spf.apply_weight_edits(port, {})["Weight"].sum() - 1) < 1e-12
+    with pytest.raises(ValueError): spf.apply_weight_edits(port, {first["Ticker"]: -0.1})
+    with pytest.raises(ValueError): spf.apply_weight_edits(port, {first["Ticker"]: 1.5})          # more than is available
+    mixes = spf.build_mixes(3, R, FAKE, {"risk": {first["Ticker"]: 1.5}})
+    assert mixes["risk"]["error"] and abs(mixes["risk"]["stocks"]["Weight"].sum() - 1) < 1e-9       # a bad edit is reported and ignored
+
+def test_regular_amount_is_split_by_the_weights():
+    port = spf.build_mixes(4, R, FAKE)["sharpe"]["stocks"]
+    split = spf.contribution_split(120.0, port)
+    assert abs(split["Amount (€)"].sum() - 120) < 1e-9
+    assert (split["Amount (€)"] / 120 - split["Weight"]).abs().max() < 1e-12
+
+def test_stock_portfolio_returns_and_backtest():
+    port = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    pr = spf.portfolio_returns(port, FAKE["returns"], R)
+    w = port[port["Ticker"] != "CASH"].set_index("Ticker")["Weight"]
+    both = FAKE["returns"][list(w.index)].dropna()
+    assert abs(pr.iloc[5] - (both.iloc[5] * w).sum()) < 1e-12 and len(pr) == len(both)
+    value = spf.backtest_value(pr)
+    assert abs(value.iloc[0] - 1000) < 1e-9 and abs(value.iloc[-1] - 1000 * (1 + pr).prod()) < 1e-6
+
+def test_stock_file_round_trips_and_drift_works_per_stock():
+    port = spf.build_mixes(3, R, FAKE)["treynor"]["stocks"]
+    prices = {t: 50.0 + i for i, t in enumerate(port["Ticker"]) if t != "CASH"}
+    rec = manager.make_record(port, 3, 5000, prices, kind="treynor")
+    known = {t: ("Health Care", "Defensive") for t in prices}
+    with mock.patch.object(manager, "known_stocks", return_value=known):
+        back_json = manager.parse_upload("p.json", manager.record_to_json(rec).encode())
+        back_csv = manager.parse_upload("p.csv", manager.record_to_csv(rec).encode())
+    for back in (back_json, back_csv):
+        assert back["portfolio_kind"] == "treynor" and back["risk_level"] == 3
+        w = {h["ticker"]: h["target_weight"] for h in back["holdings"]}
+        assert abs(sum(w.values()) - 1) < 0.001 and set(w) == set(port["Ticker"])
+        assert all(abs(w[t] - float(x)) < 1e-6 for t, x in zip(port["Ticker"], port["Weight"]))
+        units = {h["ticker"]: h["units"] for h in back["holdings"]}
+        assert abs(units[port["Ticker"].iloc[0]] * (1.0 if port["Ticker"].iloc[0] == "CASH" else prices[port["Ticker"].iloc[0]]) - 5000 * float(port["Weight"].iloc[0])) < 0.01
+    df = manager.drift_table(back_json, {t: p * 1.1 for t, p in prices.items()})
+    assert len(df) == len(port) and abs(df["Current weight"].sum() - 1) < 1e-9 and abs(df["Target weight"].sum() - 1) < 1e-9
+    with pytest.raises(ValueError): manager.make_record(port, 3, 5000, {})                           # a stock without a price can't be saved
+
+def test_old_etf_file_still_loads_and_groups_etfs():
+    rec = manager.make_record(build_portfolio(3, R), 3, 1000, {e: 100.0 for e in SECTORS})
+    back = manager.parse_upload("x.json", manager.record_to_json(rec).encode())
+    assert {h["ticker"] for h in back["holdings"]} <= set(SECTORS) | {"CASH"}
+    assert len(manager.drift_table(back, {e: 100.0 for e in SECTORS})) == 10                         # 9 sector groups + cash
+
+def _strings_of(path):
+    """Every sentence-like string in a source file (docstrings excluded): what a user could read on screen."""
+    tree = ast.parse(Path(path).read_text())
+    docstrings = {id(n.body[0].value) for n in ast.walk(tree)
+                  if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body
+                  and isinstance(n.body[0], ast.Expr) and isinstance(getattr(n.body[0], "value", None), ast.Constant)}
+    return [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings and " " in n.value]
+
+def test_no_buy_sell_recommend_or_should_wording_in_the_new_stock_text():
+    texts = []
+    for kind in PORTFOLIO_KINDS:
+        why = explain.why_this_mix(3, R, kind, 0.003, group_betas(R, R.mean(axis=1)))
+        texts += why["summary"] + why["short_summary"] + list(why["table"]["Why"]) + list(why["table"]["In short"])
+    port = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    texts += list(explain.stock_reasons(port, FAKE["scored"])["Why"])
+    base = Path(__file__).resolve().parent.parent
+    for f in ("views/portfolio.py", "utils/stockportfolio.py", "utils/stockscore.py", "utils/universe.py", "utils/stockdata.py", "utils/explain.py"):
+        texts += _strings_of(base / f)
+    hits = banned_hits(texts)
+    assert hits == [], hits
+
+def test_portfolio_page_shows_three_portfolios_and_the_stock_tables():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["Risk-level mix", "Highest Sharpe ratio", "Highest Treynor ratio"]
+    assert any(m.label == "Sharpe ratio (SOFR)" for m in at.metric) and any(m.label == "Treynor ratio (SOFR)" for m in at.metric)
+    at.session_state["chosen_portfolio"] = "treynor"; at.run()
+    assert not at.exception and at.session_state["chosen_portfolio"] == "treynor"
+
+
+def test_cash_is_a_reserved_ticker():
+    """Pathward Financial really trades as CASH: it must never be mistaken for the cash holding."""
+    scored = FAKE["scored"].copy()
+    scored.loc["CASH"] = scored[scored["group_id"] == "FIN"].iloc[0]          # a company called CASH with the best score
+    scored.loc["CASH", ["score", "eligible"]] = [1e6, True]
+    assert "CASH" in scored.index and scored.loc["CASH", "score"] == scored["score"].max()
+    assert "CASH" not in sscore.top_picks(scored)["FIN"] and len(sscore.top_picks(scored)["FIN"]) == 5
+    with mock.patch("utils.universe.load_constituents", return_value=(pd.DataFrame({"ticker": ["CASH", "AAA"], "group_id": ["FIN", "FIN"]}), None)):
+        assert "CASH" not in manager.known_stocks() and "AAA" in manager.known_stocks()
+
+def test_manager_page_demo_holds_stocks_and_shows_drift():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/manager.py").run()
+    next(b for b in at.button if b.label == "Create demo portfolio").click().run()
+    assert not at.exception
+    rec = at.session_state["loaded_record"]
+    tickers = {h["ticker"] for h in rec["holdings"]}
+    assert tickers & set(FAKE["picks"]["HLTH"]) and not (tickers & set(SECTORS))                # stocks, not sector ETFs
+    assert abs(sum(h["target_weight"] for h in rec["holdings"]) - 1) < 1e-3
+    assert any("Level" in h.value for h in at.header) and any("Drift" in str(m.label) or "drift" in str(m.label) for m in at.metric)
+
+def test_changing_a_stock_weight_on_the_portfolio_page():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    assert not at.exception
+    pick = next(s for s in at.selectbox if s.key == "pick_risk_0")
+    ticker = pick.options[0] if isinstance(pick.options[0], str) else pick.value
+    pick.set_value(pick.value).run()
+    new = next(n for n in at.number_input if n.key and n.key.startswith("new_risk_"))
+    new.set_value(12.0).run()
+    next(b for b in at.button if b.key == "apply_risk").click().run()
+    assert not at.exception
+    edits = at.session_state["stock_edits"]["risk"]; assert list(edits.values()) == [0.12]
+    mixes = spf.build_mixes(score_answers(HIGHEST)["level"], R, FAKE, at.session_state["stock_edits"])
+    stocks = mixes["risk"]["stocks"]
+    assert abs(stocks["Weight"].sum() - 1) < 1e-9 and abs(stocks.set_index("Ticker").loc[list(edits)[0], "Weight"] - 0.12) < 1e-9
+    assert any(b.key == "reset_risk" for b in at.button)                                         # a way back to the calculated weights
+    next(b for b in at.button if b.key == "reset_risk").click().run()
+    assert at.session_state["stock_edits"]["risk"] == {}
