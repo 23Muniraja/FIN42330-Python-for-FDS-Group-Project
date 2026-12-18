@@ -153,8 +153,12 @@ def reasons_for_ai(why: dict) -> dict:
     }
 
 
-def stock_reasons(portfolio: pd.DataFrame, scored: pd.DataFrame) -> pd.DataFrame:
-    """One reason per stock in the portfolio: its rank and score in its sector group and the numbers behind them."""
+def stock_reasons(portfolio: pd.DataFrame, scored: pd.DataFrame, replaced: dict[str, str] | None = None) -> pd.DataFrame:
+    """
+    One reason per stock in the portfolio: its rank and score in its sector group and the numbers behind them.
+    `replaced` = {old ticker: new ticker}: a stock the user chose from the ranked list is described as such.
+    """
+    chosen = {new: old for old, new in (replaced or {}).items()}
     rows = []
     sizes = scored[scored["eligible"]].groupby("group_id").size().to_dict()
     for r in portfolio.itertuples():
@@ -178,7 +182,9 @@ def stock_reasons(portfolio: pd.DataFrame, scored: pd.DataFrame) -> pd.DataFrame
             bits.append(f"debt-to-equity {m['debt_to_equity'] / 100:.2f}")
         skipped = f" Not available, so left out of the score: {m['missing']}." if m["missing"] else ""
         rank = f"{int(m['rank_in_group'])} of {sizes.get(m['group_id'], 0)}" if pd.notna(m["rank_in_group"]) else "not ranked"
-        why = (f"Ranked {rank} in {r.Sector} on past data, with a score of {m['score']:.0f} out of 100 "
+        mine = (f"You chose this stock from the ranked list to replace {scored.loc[chosen[r.Ticker], 'name'] if chosen[r.Ticker] in scored.index else chosen[r.Ticker]}. "
+                if r.Ticker in chosen else "")
+        why = (f"{mine}Ranked {rank} in {r.Sector} on past data, with a score of {m['score']:.0f} out of 100 "
                f"({'; '.join(bits)}).{skipped} The score only orders stocks by past numbers; it is not a forecast.")
         rows.append({"Ticker": r.Ticker, "Name": r.Name, "Sector": r.Sector, "Share of portfolio": r.Weight,
                      "Rank in sector": rank, "Score": float(m["score"]), "Why": why})

@@ -38,6 +38,46 @@ def expand_to_stocks(sector_table: pd.DataFrame, picks: dict[str, list[str]], na
     return pd.DataFrame(rows).sort_values(["Weight", "Ticker"], ascending=[False, True]).reset_index(drop=True)
 
 
+def check_weights(portfolio: pd.DataFrame) -> None:
+    """Raise ValueError unless every weight is 0 or more and the weights add up to 100%."""
+    if (portfolio["Weight"] < -TOLERANCE).any():
+        raise ValueError("A weight is negative.")
+    if abs(float(portfolio["Weight"].sum()) - 1) > 1e-6:
+        raise ValueError(f"The weights add up to {portfolio['Weight'].sum():.1%}, not 100%.")
+
+
+def replace_stock(portfolio: pd.DataFrame, old: str, new: str, names: dict[str, str],
+                  group_of: dict[str, str]) -> pd.DataFrame:
+    """
+    Swap one stock for another from the same sector group. The new stock takes the old one's weight, so the sector
+    weight and the total do not change. Raises ValueError for CASH, a stock that is not held, a stock that is already
+    held, or a stock from another sector group.
+    """
+    if old == "CASH" or new == "CASH":
+        raise ValueError("Cash can't be replaced.")
+    held = set(portfolio["Ticker"])
+    if old not in held:
+        raise ValueError(f"{old} is not in this portfolio.")
+    if new in held:
+        raise ValueError(f"{new} is already in this portfolio.")
+    group = portfolio.loc[portfolio["Ticker"] == old, "Group"].iloc[0]
+    if group_of.get(new) != group:
+        raise ValueError(f"{new} is not in the same sector group as {old}.")
+    out = portfolio.copy()
+    out.loc[out["Ticker"] == old, ["Name", "Ticker"]] = [names.get(new, new), new]
+    check_weights(out)
+    return out
+
+
+def apply_replacements(portfolio: pd.DataFrame, swaps: dict[str, str], names: dict[str, str],
+                       group_of: dict[str, str]) -> pd.DataFrame:
+    """Apply the user's replacements one after the other ({old ticker: new ticker})."""
+    out = portfolio
+    for old, new in swaps.items():
+        out = replace_stock(out, old, new, names, group_of)
+    return out
+
+
 def apply_weight_edits(portfolio: pd.DataFrame, new_weights: dict[str, float]) -> pd.DataFrame:
     """
     The user types new weights for some holdings (shares of the whole portfolio, 0-1). Those weights are kept;
@@ -122,12 +162,15 @@ def sector_view(portfolio: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("Weight", ascending=False).reset_index(drop=True)
 
 
-def build_mixes(level: int, returns: pd.DataFrame, bundle: dict | None, edits: dict | None = None) -> dict:
+def build_mixes(level: int, returns: pd.DataFrame, bundle: dict | None, edits: dict | None = None,
+                swaps: dict | None = None) -> dict:
     """
     The example portfolios for a risk level. With stock data (a bundle from utils/stockscore.py) there are three:
     "risk" (mean-variance), "sharpe" and "treynor", each with its stocks. Without it, only the sector-level "risk" mix.
     Returns {kind: {"sectors": sector table, "stocks": stock table, "view": sector_view(stocks), "error": text or None}}.
+    `swaps` = {kind: {old ticker: new ticker}}: stocks the user replaced from the ranked list (applied first).
     `edits` = {kind: {ticker: weight}}: the weights the user typed (a bad edit is ignored and reported in "error").
+    After every change the weights are checked: they must be 0 or more and add up to 100%.
     """
     from utils import stockdata as sd
     from utils.portfolio import PORTFOLIO_KINDS, build_portfolio, group_betas
@@ -141,10 +184,15 @@ def build_mixes(level: int, returns: pd.DataFrame, bundle: dict | None, edits: d
     for kind in PORTFOLIO_KINDS:
         sec = build_portfolio(level, returns, kind, rf, betas)
         stocks, error = expand_to_stocks(sec, bundle["picks"], bundle["names"]), None
-        if edits and edits.get(kind):
-            try:
+        group_of = dict(zip(bundle["scored"].index, bundle["scored"]["group_id"]))
+        try:
+            if swaps and swaps.get(kind):
+                stocks = apply_replacements(stocks, swaps[kind], bundle["names"], group_of)
+            if edits and edits.get(kind):
                 stocks = apply_weight_edits(stocks, edits[kind])
-            except ValueError as err:
-                error = str(err)
+            check_weights(stocks)
+        except ValueError as err:
+            error = str(err)
+            stocks = expand_to_stocks(sec, bundle["picks"], bundle["names"])     # fall back to the calculated mix
         out[kind] = {"sectors": sec, "stocks": stocks, "view": sector_view(stocks), "error": error}
     return out

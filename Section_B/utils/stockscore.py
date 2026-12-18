@@ -118,6 +118,36 @@ def top_picks(scored: pd.DataFrame, n: int = PICKS_PER_GROUP) -> dict[str, list[
             for gid in GROUPS}     # "CASH" is reserved for the cash holding (it is also a real company's ticker)
 
 
+def screen_table(scored: pd.DataFrame, group_id: str, held: set | None = None) -> pd.DataFrame:
+    """
+    The ranked screen of one sector group as text for the page: every number with its 0-100 rank in brackets, for
+    example "2.46 (rank 12)". A number that is missing reads "not available". Stocks that could not be ranked come last.
+    """
+    held = held or set()
+    part = ranked_screen(scored, group_id)
+    kinds = {"treynor": "number", "beta": "number", "pe": "pe", "return_1y": "pct", "return_3y": "pct"}
+    rows = []
+    for t, m in part.iterrows():
+        row = {"Rank": int(m["rank_in_group"]) if pd.notna(m["rank_in_group"]) else "not ranked", "Ticker": t,
+               "Company": m["name"], "Score": f"{m['score']:.0f}" if pd.notna(m["score"]) else sd.NOT_AVAILABLE,
+               "In your mix": "yes" if t in held else ""}
+        for key, kind in kinds.items():
+            value = sd.format_metric(m[key] if pd.notna(m[key]) else None, kind)
+            row[METRIC_LABELS[key]] = value if value == sd.NOT_AVAILABLE or pd.isna(m[f"rank_{key}"]) \
+                else f"{value} (rank {m[f'rank_{key}']:.0f})"
+        if pd.notna(m["roe"]):
+            quality = f"{sd.format_metric(m['roe'], 'pct')} (rank {m['rank_quality']:.0f})"
+        elif pd.notna(m["debt_to_equity"]):
+            quality = f"debt-to-equity {m['debt_to_equity'] / 100:.2f} (rank {m['rank_quality']:.0f})"
+        else:
+            quality = sd.NOT_AVAILABLE
+        row[METRIC_LABELS["quality"]] = quality
+        row[METRIC_LABELS["sentiment"]] = (sd.format_metric(m["sentiment"], "number") + f" (rank {m['rank_sentiment']:.0f})"
+                                           if pd.notna(m["sentiment"]) and pd.notna(m["rank_sentiment"]) else sd.NOT_AVAILABLE)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 # ----------------------------------------------------------------------------
 # Putting the data together
 # ----------------------------------------------------------------------------

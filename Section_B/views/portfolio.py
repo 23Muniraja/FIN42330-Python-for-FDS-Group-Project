@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from utils import charts
-from utils.config import MIN_SECTOR_WEIGHT, RISK_LEVELS, get_finnhub_key
+from utils.config import GROUPS, MIN_SECTOR_WEIGHT, RISK_LEVELS, get_finnhub_key
 from utils.explain import reasons_for_ai, stock_reasons, why_this_mix
 from utils.manager import make_record, record_to_csv, record_to_json
 from utils.news import NewsUnavailable
@@ -18,6 +18,7 @@ from utils.llm import (build_portfolio_facts, fallback_explanation, gemini_avail
 from utils import stockdata as sd
 from utils.portfolio import (PORTFOLIO_KINDS, DataUnavailable, compare_levels, group_betas, performance_stats,
                              ratio_stats)
+from utils.stockscore import ranked_screen, screen_table
 from utils.stockportfolio import (apply_weight_edits, backtest_value, build_mixes, contribution_split,
                                   portfolio_returns)
 from utils.projection import (date_after, describe_months, portfolio_monthly_returns,
@@ -75,7 +76,7 @@ except Exception as err:      # no connection and no saved copy, or the saved li
     bundle = None
     st.warning(f"Stock data isn't available right now ({err}), so only the sector-level portfolio is shown.",
                icon=":material/cloud_off:")
-mixes = build_mixes(level, returns, bundle, ss.stock_edits)
+mixes = build_mixes(level, returns, bundle, ss.stock_edits, ss.stock_swaps)
 kinds = list(mixes)
 rf = sd.mean_rf(returns.index, bundle["rf_monthly"]) if bundle else 0.0
 betas = group_betas(returns, bundle["market"]) if bundle else None
@@ -133,14 +134,47 @@ def draw_mix(kind: str):
             ss.stock_edit_rev = {**ss.stock_edit_rev, kind: rev + 1}
             st.rerun()
     if mix["error"]:
-        st.error(f"{mix['error']} Your last change was not used.")
+        st.error(f"{mix['error']} Your changes were not used, so the calculated mix is shown.")
         ss.stock_edits = {**ss.stock_edits, kind: {}}
+        ss.stock_swaps = {**ss.stock_swaps, kind: {}}
     total = stocks["Weight"].sum()
     st.caption(f"Total {total:.1%} (cash {cash:.1%} + stocks {total - cash:.1%}). When you change one weight, the "
                "others move in proportion so the total stays at 100%.")
-    if ss.stock_edits.get(kind):
-        if st.button(":material/restart_alt: Back to the calculated weights", key=f"reset_{kind}"):
+    if scored is not None:
+        with st.expander(":material/swap_horiz: Ranked screen and replacing a stock"):
+            in_mix = [g for g in stocks["Group"].unique() if g in GROUPS]
+            gid = st.selectbox("Sector group", in_mix, format_func=lambda g: GROUPS[g]["sector"], key=f"screen_group_{kind}")
+            held = set(stocks["Ticker"])
+            st.caption("Every S&P 500 stock of this sector group, best score first. Each number is shown with its rank "
+                       "from 0 to 100 in the group (100 = best). A number that is missing is skipped in the score and "
+                       "reads \"not available\". Past data only.")
+            st.dataframe(screen_table(scored, gid, held), hide_index=True, width="stretch", height=320)
+            mine = stocks[stocks["Group"] == gid]
+            if mine.empty or mine["Ticker"].isin(["CASH"]).all():
+                st.info("No stock could be ranked for this sector group, so there is nothing to replace.")
+            else:
+                st.markdown("**Replace a stock**")
+                names_here = {t: f"{n} ({t})" for t, n in zip(mine["Ticker"], mine["Name"])}
+                r1, r2, r3 = st.columns([1, 1.4, 0.8])
+                old = r1.selectbox("Stock to replace", list(names_here), format_func=names_here.get,
+                                   key=f"swap_old_{kind}_{gid}_{rev}")
+                order = ranked_screen(scored, gid)
+                options = [t for t in order.index if scored.loc[t, "eligible"] and t not in held and t != "CASH"][:50]
+                new = r2.selectbox("Replace it with (best score first)", options,
+                                   format_func=lambda t: f"#{int(scored.loc[t, 'rank_in_group'])} {scored.loc[t, 'name']} ({t}), "
+                                                         f"score {scored.loc[t, 'score']:.0f}", key=f"swap_new_{kind}_{gid}_{rev}")
+                r3.write("")
+                if r3.button("Replace stock", key=f"swap_btn_{kind}", width="stretch") and new:
+                    ss.stock_swaps = {**ss.stock_swaps, kind: {**ss.stock_swaps.get(kind, {}), old: new}}
+                    ss.stock_edits = {**ss.stock_edits, kind: {t: w for t, w in ss.stock_edits.get(kind, {}).items() if t != old}}
+                    ss.stock_edit_rev = {**ss.stock_edit_rev, kind: rev + 1}
+                    st.rerun()
+                st.caption("The new stock takes the old one's weight, the weights are checked to still add up to 100%, "
+                           "and the reasons below are updated.")
+    if ss.stock_edits.get(kind) or ss.stock_swaps.get(kind):
+        if st.button(":material/restart_alt: Back to the calculated mix", key=f"reset_{kind}"):
             ss.stock_edits = {**ss.stock_edits, kind: {}}
+            ss.stock_swaps = {**ss.stock_swaps, kind: {}}
             ss.stock_edit_rev = {**ss.stock_edit_rev, kind: rev + 1}
             st.rerun()
 
@@ -168,7 +202,7 @@ def draw_mix(kind: str):
                        "100 on Treynor ratio, beta, P/E, returns against the sector, quality and news). Numbers that "
                        "are missing are skipped and named. The score orders stocks on past data; it does not "
                        "predict anything.")
-            for r in stock_reasons(stocks, scored).to_dict("records"):
+            for r in stock_reasons(stocks, scored, ss.stock_swaps.get(kind)).to_dict("records"):
                 st.markdown(f"**{r['Name']} ({r['Ticker']})** · {r['Share of portfolio']:.1%}  \n{r['Why']}")
 
 

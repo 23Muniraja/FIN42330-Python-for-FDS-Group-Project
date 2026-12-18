@@ -26,6 +26,7 @@ SESSION_DEFAULTS = {
     "portfolio_chat": [],   # chat about the user's portfolio [{"role", "content"}]
     "chat": [],             # Ask AI chat on the Learn page
     "stock_edits": {},      # {portfolio kind: {ticker: weight the user typed}} (v2 weight editing)
+    "stock_swaps": {},      # {portfolio kind: {old ticker: new ticker}} stocks the user replaced (v2)
     "stock_edit_rev": {},   # {portfolio kind: number}, makes the weight table start fresh after each edit
     "profile_rev": 0,       # bumped whenever the profile changes elsewhere, so the My profile pop-up draws fresh widgets
     "learn_topic": None,    # slug of the Learn topic being read (None = the card grid)

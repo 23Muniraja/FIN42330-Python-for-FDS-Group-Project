@@ -1213,3 +1213,71 @@ def test_a_missing_number_on_the_markets_screen_reads_not_available():
     assert shown.loc[0, "P/E"] == "not available" and shown.loc[1, "Treynor ratio"] == "not available"
     assert shown.loc[2, "P/E"] != "not available" and shown.loc[2, "Score"] == f"{top.loc[2, 'Score']:.0f}"
     assert "None" not in shown.astype(str).to_numpy()
+
+
+# ---------------------------------------------------------------------------------------------
+# v2 M5: ranked screen and replacing a stock
+# ---------------------------------------------------------------------------------------------
+def test_ranked_screen_shows_every_number_with_its_rank_and_names_what_is_missing():
+    sc = FAKE["scored"]
+    screen = sscore.screen_table(sc, "TECH", held={"TECH1"})
+    assert len(screen) == 7 and list(screen["Rank"]) == list(range(1, 8))                    # best score first
+    best = screen.iloc[0]
+    assert best["Ticker"] == sc[sc["group_id"] == "TECH"]["score"].idxmax()
+    for col in ("Treynor ratio", "Beta", "P/E", "1-year return vs sector", "3-year return vs sector", "Return on equity"):
+        assert "(rank " in best[col] or best[col] == "not available", (col, best[col])      # every number has its rank
+    assert (screen["News sentiment"] == "not available").all()                              # no news scores yet
+    row = screen[screen["Ticker"] == "TECH0"].iloc[0]                                         # TECH0 has no P/E and no ROE
+    assert row["P/E"] == "not available"
+    assert screen.loc[screen["Ticker"] == "TECH1", "In your mix"].iloc[0] == "yes" and (screen["In your mix"] == "yes").sum() == 1
+
+def test_replacing_a_stock_keeps_the_weights_at_100_percent_and_the_same_sector():
+    mix = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    group_of = dict(zip(FAKE["scored"].index, FAKE["scored"]["group_id"]))
+    held = set(mix["Ticker"]); old = mix[mix["Group"] == "HLTH"]["Ticker"].iloc[0]
+    new = next(t for t in FAKE["scored"].index[FAKE["scored"]["group_id"] == "HLTH"] if t not in held)
+    out = spf.replace_stock(mix, old, new, FAKE["names"], group_of)
+    assert old not in set(out["Ticker"]) and new in set(out["Ticker"])
+    assert abs(out["Weight"].sum() - 1) < 1e-9 and abs(out.set_index("Ticker").loc[new, "Weight"] - mix.set_index("Ticker").loc[old, "Weight"]) < 1e-12
+    assert out.set_index("Ticker").loc[new, "Name"] == FAKE["names"][new] and len(out) == len(mix)
+    other = next(t for t in FAKE["scored"].index[FAKE["scored"]["group_id"] == "UTIL"] if t not in held)
+    for bad_old, bad_new in ((old, other), (old, old), ("CASH", new), ("NOPE", new), (old, "CASH")):
+        with pytest.raises(ValueError): spf.replace_stock(mix, bad_old, bad_new, FAKE["names"], group_of)
+    bad = mix.copy(); bad.loc[0, "Weight"] += 0.2
+    with pytest.raises(ValueError): spf.check_weights(bad)
+    spf.check_weights(mix)
+
+def test_build_mixes_applies_replacements_then_weight_changes_and_recovers_from_a_bad_one():
+    base = spf.build_mixes(3, R, FAKE)["risk"]["stocks"]
+    held = set(base["Ticker"]); old = base[base["Group"] == "TECH"]["Ticker"].iloc[0]
+    new = next(t for t in FAKE["scored"].index[FAKE["scored"]["group_id"] == "TECH"] if t not in held)
+    m = spf.build_mixes(3, R, FAKE, {"risk": {base[base["Group"] == "UTIL"]["Ticker"].iloc[0]: 0.08}}, {"risk": {old: new}})["risk"]
+    assert m["error"] is None and new in set(m["stocks"]["Ticker"]) and old not in set(m["stocks"]["Ticker"])
+    assert abs(m["stocks"]["Weight"].sum() - 1) < 1e-9
+    bad = spf.build_mixes(3, R, FAKE, None, {"risk": {old: "UTIL0"}})["risk"]                  # a replacement from another sector
+    assert bad["error"] and set(bad["stocks"]["Ticker"]) == held                                # the calculated mix is shown instead
+    why = explain.stock_reasons(m["stocks"], FAKE["scored"], {old: new})
+    row = why[why["Ticker"] == new].iloc[0]
+    assert "You chose this stock" in row["Why"] and FAKE["scored"].loc[old, "name"] in row["Why"]   # the explanation is updated
+    assert not banned_hits(list(why["Why"]))
+
+def test_replacing_a_stock_on_the_portfolio_page():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/portfolio.py").run()
+    assert not at.exception
+    group = next(s for s in at.selectbox if s.key == "screen_group_risk"); gid = group.value
+    old = next(s for s in at.selectbox if s.key and s.key.startswith("swap_old_risk_")); old_ticker = old.value
+    new = next(s for s in at.selectbox if s.key and s.key.startswith("swap_new_risk_")); new_ticker = new.value
+    assert new_ticker not in set(old.options) and new_ticker != old_ticker
+    next(b for b in at.button if b.key == "swap_btn_risk").click().run()
+    assert not at.exception and at.session_state["stock_swaps"]["risk"] == {old_ticker: new_ticker}
+    held = [t for tab in at.tabs[:1] for t in []]
+    stocks = spf.build_mixes(score_answers(HIGHEST)["level"], R, FAKE, at.session_state["stock_edits"], at.session_state["stock_swaps"])["risk"]["stocks"]
+    assert new_ticker in set(stocks["Ticker"]) and old_ticker not in set(stocks["Ticker"]) and abs(stocks["Weight"].sum() - 1) < 1e-9
+    assert any("Back to the calculated mix" in b.label for b in at.button)
+    next(b for b in at.button if b.key == "reset_risk").click().run()
+    assert at.session_state["stock_swaps"]["risk"] == {} and not at.exception
