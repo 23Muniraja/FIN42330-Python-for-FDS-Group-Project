@@ -43,7 +43,6 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 │   ├── Risk-free_rate_of_return.xlsx
 │   └── PredictorData2023.xlsx
 ├── FIN42330 Group Project.pdf        the project brief
-├── LICENSE                           MIT License
 ├── Claude Docs/                      three Markdown notes on the project and the Section A merge
 ├── Section_B/                        Pennywise (Streamlit)
 │   ├── app.py                        entry point: page style, top navigation, tour
@@ -270,7 +269,7 @@ More detail (user journey, manual test checklist, design decisions) is in `Secti
 
 ---
 
-## 6. Contributors and license
+## 6. Contributors
 
 **Contributing**
 - Work on a branch or pull before you push (`git pull`), and do not commit `Section_B/.env` or other secrets.
@@ -288,7 +287,3 @@ More detail (user journey, manual test checklist, design decisions) is in `Secti
 | Anirudh Seshagiri | [`Spaceyy-y`](https://github.com/Spaceyy-y) |
 
 <!-- TODO: add the group number (it is not stored in the repository). -->
-
-**License**
-
-Released under the [MIT License](LICENSE), copyright 2026 Muniraja Meenatchi Sundaram, David Fernandes, Malavika P Ranjith and Anirudh Seshagiri.

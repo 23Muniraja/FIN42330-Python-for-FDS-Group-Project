@@ -242,10 +242,8 @@ There is no sign-up. Everything a user enters stays in the browser session (`st.
 
 ---
 
-## 7. Contributors and license
+## 7. Contributors
 
 **Contributors:** Muniraja Meenatchi Sundaram, David Fernandes, Malavika P Ranjith, Anirudh Seshagiri.
 
 **Contributing:** pull before you push, never commit `.env`, run `python -m pytest tests -q` before pushing code, and follow the steps in §0 of `section-b-decisions.md` (version number, `CHANGELOG.md`, update list, log).
-
-**License:** [MIT](../LICENSE).
