@@ -74,16 +74,21 @@ def logo_data_uri(theme: str, height: int) -> tuple[str, float] | None:
 
 
 @lru_cache(maxsize=4)
-def logo_icon(theme: str, size: int = 64):
-    """A square tab icon (PIL image) made from the emblem at the top of the logo, on the logo's own background colour.
-    None if the file is missing or unreadable."""
+def logo_icon(theme: str, size: int = 128):
+    """A square tab icon (PIL image) of the emblem at the top of the logo (the cap, coin and arrow, without the wordmark),
+    cropped tight and centred on the logo's own background colour so it stays recognisable at 16 px. The dark logo gives the
+    dark icon and the light logo the light icon. None if the file is missing or unreadable."""
     try:
         import numpy as np
         from PIL import Image
         logo = _trimmed_logo(theme)
-        emblem = logo.crop((0, 0, logo.width, round(0.62 * logo.height)))   # the cap, coin and arrow, without the wordmark
-        side = max(emblem.size)
-        canvas = Image.new("RGB", (side, side), tuple(int(v) for v in np.median(np.asarray(logo)[:3, :3].reshape(-1, 3), axis=0)))
+        a = np.asarray(logo).astype(int)
+        background = np.median(np.array([a[0, 0], a[0, -1], a[-1, 0], a[-1, -1]]), axis=0)
+        top = logo.crop((0, 0, logo.width, round(0.62 * logo.height)))       # above the wordmark
+        ys, xs = np.where(np.abs(np.asarray(top).astype(int) - background).sum(axis=2) > 40)
+        emblem = top.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+        side = round(max(emblem.size) * 1.2)                                  # 10% of breathing room on every side
+        canvas = Image.new("RGB", (side, side), tuple(int(v) for v in background))
         canvas.paste(emblem, ((side - emblem.width) // 2, (side - emblem.height) // 2))
         return canvas.resize((size, size), Image.LANCZOS)
     except Exception:

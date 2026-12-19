@@ -1,5 +1,16 @@
 # Pennywise – changelog
 
+## v2.1.5 – 19 Dec 2026
+- **A clearer browser-tab icon.** The tab icon is still the logo's emblem for the current theme (the dark icon in dark mode,
+  the light icon in light mode, swapping live with the theme button), but it is now cropped tight to the cap, coin and arrow
+  so the emblem fills the tile and stays recognisable at 16 px, and it is made at 128 px instead of 64 px so it stays sharp on
+  high-resolution screens. `logo_icon()` in `utils/photos.py`; `page_icon()` in `utils/ui.py` is unchanged.
+- **What this cannot change.** Before the app has connected, the server's own page still names Streamlit's icon and the title
+  "Streamlit" (it is in the file Streamlit sends before any app code runs), so the Streamlit icon can flash for a moment on
+  load; Pennywise's icon and title replace it as soon as the app starts. A browser may also keep showing an icon it saved
+  earlier until the tab is reloaded or reopened.
+- Tests changed rather than added (137 in total): the icon is 128 px, fills its tile, and the light and dark icons differ.
+
 ## v2.1.4 – 19 Dec 2026
 - **A Reset button on the Portfolio manager.** Once a file has been uploaded, a demo created, or an upload error shown, a
   "Reset" button appears between the load controls and the results. It forgets the loaded portfolio and so everything

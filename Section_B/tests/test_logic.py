@@ -1652,8 +1652,16 @@ def test_both_logo_files_exist_and_the_helper_trims_and_scales_them():
             assert im.height == 144 and abs(im.width / im.height - aspect) < 0.01                # 3x the 48 px it is shown at
         seen[theme] = uri
         icon = photos.logo_icon(theme)
-        assert icon.size == (64, 64) and icon.mode == "RGB"
+        assert icon.size == (128, 128) and icon.mode == "RGB"                                    # a square, sharp tab icon
     assert seen["dark"] != seen["light"]                                                          # two different pictures
+    import numpy as np
+    for theme in ("dark", "light"):
+        arr = np.asarray(photos.logo_icon(theme)).astype(int)
+        background = np.median(np.array([arr[0, 0], arr[0, -1], arr[-1, 0], arr[-1, -1]]), axis=0)
+        filled = (np.abs(arr - background).sum(axis=2) > 40)
+        ys, xs = np.where(filled)
+        assert (xs.max() - xs.min()) > 0.7 * 128 or (ys.max() - ys.min()) > 0.7 * 128           # the emblem fills most of the tile
+    assert photos.logo_icon("light").getpixel((2, 2))[0] > 200 > photos.logo_icon("dark").getpixel((2, 2))[0]   # light tile vs dark tile
     assert photos.logo_data_uri("sepia", 48) is None and photos.logo_icon("sepia") is None       # unknown theme: None, never an error
     photos.logo_data_uri.cache_clear(); photos.logo_icon.cache_clear()
     with mock.patch.object(photos, "LOGO_DIR", Path("/no/such/folder")):
@@ -1692,7 +1700,7 @@ def test_theme_is_read_from_streamlit_and_the_tab_icon_follows_it():
         dark_icon = ui.page_icon()
     with mock.patch("utils.ui.current_theme", return_value="light"):
         light_icon = ui.page_icon()
-    assert dark_icon.size == light_icon.size == (64, 64) and dark_icon.tobytes() != light_icon.tobytes()
+    assert dark_icon.size == light_icon.size == (128, 128) and dark_icon.tobytes() != light_icon.tobytes()
     with mock.patch("utils.ui.logo_icon", return_value=None):
         assert ui.page_icon() == ":material/explore:"                                            # missing file: the old icon
     assert "page_icon=page_icon()" in (root / "app.py").read_text()
