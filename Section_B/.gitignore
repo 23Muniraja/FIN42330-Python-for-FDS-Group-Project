@@ -1,3 +1,11 @@
 __pycache__/
 *.pyc
 .venv/
+.env
+.DS_Store
+
+# saved copies of downloaded stock data (rebuilt by the site; never commit)
+data/stock_prices_monthly.csv
+data/sofr_daily.csv
+data/fundamentals_cache.csv
+data/stock_sentiment.csv

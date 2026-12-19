@@ -6,7 +6,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 
 ## 1. Features and project structure
 
-**Section A: return forecasting and portfolio allocation** (`Section_A_Final_Merge.ipynb`)
+**Section A: return forecasting and portfolio allocation** (`Section_A/Section_A_Final_Merge.ipynb`)
 - A1: simple excess returns on stocks and bonds, with summary statistics.
 - A2: benchmark forecast (rolling 252-month average of excess returns).
 - A3: predictive regressions, a combination forecast, MSFE ratios and Diebold-Mariano tests.
@@ -27,14 +27,13 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 
 ```text
 .
-├── Section_A_Final_Merge.ipynb       Section A, all five parts in one notebook
-├── Data_on_assets/                   Excel inputs for Section A
-│   ├── S&P500_stock_price_index.xlsx
-│   ├── US_Aggregate_bond_price_index.xlsx
-│   ├── Risk-free_rate_of_return.xlsx
-│   └── PredictorData2023.xlsx
-├── FIN42330 Group Project.pdf        the project brief
-├── Claude Docs/                      three Markdown notes on the project and the Section A merge
+├── Section_A/                        Section A (Jupyter notebook)
+│   ├── Section_A_Final_Merge.ipynb   all five parts in one notebook
+│   └── Data_on_assets/               Excel inputs for Section A
+│       ├── S&P500_stock_price_index.xlsx
+│       ├── US_Aggregate_bond_price_index.xlsx
+│       ├── Risk-free_rate_of_return.xlsx
+│       └── PredictorData2023.xlsx
 ├── Section_B/                        Pennywise (Streamlit)
 │   ├── app.py                        entry point: page style, top navigation, tour
 │   ├── views/                        one file per page (home, profile, portfolio, markets, manager,
@@ -53,13 +52,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 │   ├── refresh_data.py               saves backup data into data/
 │   ├── requirements.txt              Section B packages
 │   ├── sample.env                    template for the API keys
-│   ├── README.md                     Section B guide
-│   ├── CHANGELOG.md                  every version's changes
-│   ├── section-b-decisions.md        design and build log
-│   ├── DESIGN.md, UI_CHANGES.md      design rules and the look-and-feel changes
-│   ├── future_work.md                ideas not built yet
-├── .vscode/settings.json             VS Code uses conda as the environment manager
-└── .claude/, .agents/, .codex/       Impeccable design-tool files (not part of the project code)
+│   └── README.md                     Section B guide
 ```
 
 ---
@@ -102,11 +95,12 @@ cp Section_B/sample.env Section_B/.env
 open -e Section_B/.env
 ```
 
-Edit the two lines so each has a key after the `=`, then save. `Section_B/.env` is listed in `.gitignore`: never commit it.
+Edit the two lines so each has a key after the `=`, then save. `Section_B/.env` is listed in `Section_B/.gitignore`: never commit it.
 
 Run Section A:
 
 ```bash
+cd Section_A
 jupyter notebook Section_A_Final_Merge.ipynb
 ```
 
@@ -148,6 +142,7 @@ notepad Section_B\.env
 Run Section A:
 
 ```powershell
+cd Section_A
 jupyter notebook Section_A_Final_Merge.ipynb
 ```
 
@@ -176,6 +171,7 @@ notepad Section_B\.env
 ```
 
 ```cmd
+cd Section_A
 jupyter notebook Section_A_Final_Merge.ipynb
 ```
 
@@ -193,7 +189,7 @@ streamlit run app.py
 
 ### Section A
 
-1. Start Jupyter from the **repository root**, so the relative paths `Data_on_assets/...` resolve.
+1. Start Jupyter from the **`Section_A/` folder**, so the relative paths `Data_on_assets/...` resolve.
 2. Open `Section_A_Final_Merge.ipynb` and choose **Kernel → Restart Kernel and Run All Cells**. The parts depend on each other, so run it top to bottom.
 3. Settings (files, periods, window, predictors, lambda) are in one "Set up" cell near the top.
 
@@ -201,12 +197,12 @@ The notebook reads these files and writes none:
 
 | File | Used for |
 |---|---|
-| `Data_on_assets/S&P500_stock_price_index.xlsx` | Stock index prices |
-| `Data_on_assets/US_Aggregate_bond_price_index.xlsx` | Bond index prices |
-| `Data_on_assets/Risk-free_rate_of_return.xlsx` | Risk-free rate |
-| `Data_on_assets/PredictorData2023.xlsx` (sheet `Monthly`) | Predictors for A3 |
+| `Section_A/Data_on_assets/S&P500_stock_price_index.xlsx` | Stock index prices |
+| `Section_A/Data_on_assets/US_Aggregate_bond_price_index.xlsx` | Bond index prices |
+| `Section_A/Data_on_assets/Risk-free_rate_of_return.xlsx` | Risk-free rate |
+| `Section_A/Data_on_assets/PredictorData2023.xlsx` (sheet `Monthly`) | Predictors for A3 |
 
-<!-- TODO: the notebook's intro text still mentions "PredictorData2023 - Copy.xlsx", but the cell that loads the data reads Data_on_assets/PredictorData2023.xlsx. Fix the intro text or confirm which file is intended. -->
+<!-- TODO: the notebook's intro text still mentions "PredictorData2023 - Copy.xlsx", but the cell that loads the data reads Section_A/Data_on_assets/PredictorData2023.xlsx. Fix the intro text or confirm which file is intended. -->
 
 ### Section B
 
@@ -239,7 +235,7 @@ Run from `Section_B/`, in this order:
 | Market Sentiment page | "Source: Finnhub, live" and today's sector moves |
 | Section A notebook | Runs to the last cell with no errors and shows its three figures |
 
-More detail (user journey, manual test checklist, design decisions) is in `Section_B/README.md` and `Section_B/section-b-decisions.md`.
+More detail (user journey and project structure) is in `Section_B/README.md`.
 
 ---
 
@@ -255,7 +251,7 @@ More detail (user journey, manual test checklist, design decisions) is in `Secti
 | Theme looks wrong, or `"theme.light.base" is not a valid config option` | Streamlit is older than 1.68. Run `pip install -U "streamlit>=1.68,<2"`. |
 | `KeyError: 'brand_tint'` or other odd errors after updating files | A server left running mixes old and new code. Stop it with `Ctrl + C` and start it again. |
 | Notebook: `ModuleNotFoundError: openpyxl` | `pip install openpyxl`. |
-| Notebook: `FileNotFoundError: Data_on_assets/...` | Start Jupyter from the repository root, not from a subfolder, and keep `Data_on_assets/` next to the notebook. |
+| Notebook: `FileNotFoundError: Data_on_assets/...` | Start Jupyter from the `Section_A/` folder and keep `Data_on_assets/` next to the notebook. |
 | `.env` is not visible | It is hidden. macOS Finder: `Cmd + Shift + .`. Windows Explorer: View → Show → Hidden items. Or open it from the terminal as shown above. |
 | "Gemini key rejected" or "No Gemini key found" | Check `Section_B/.env` has a key after `GEMINI_API_KEY=` with no spaces or quotes, then restart Streamlit. |
 | Yahoo Finance or Finnhub request fails | Check your internet connection. The site falls back to the saved files in `Section_B/data/`; run `python refresh_data.py` when online. |
@@ -269,7 +265,6 @@ More detail (user journey, manual test checklist, design decisions) is in `Secti
 **Contributing**
 - Work on a branch or pull before you push (`git pull`), and do not commit `Section_B/.env` or other secrets.
 - Run `python -m pytest tests -q` in `Section_B/` before pushing code changes.
-- Section B changes follow the steps in §0 of `Section_B/section-b-decisions.md` (version number, `CHANGELOG.md`, update list, log).
 - To share a site review, commit the new file in `Section_B/reviews/` (see `Section_B/reviews/README.md`).
 
 **Contributors**

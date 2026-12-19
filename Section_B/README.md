@@ -61,7 +61,6 @@ Section_B/
 │   ├── ui.py                 CSS, navigation, piggy bank, sidebar, cached loaders
 │   └── profile_options.py    choices for the profile fields
 ├── reference_data/           saved S&P 500 / S&P 600 lists with source, licence and date
-├── future_work.md            ideas not built (for example the SPDR holdings option)
 ├── tests/test_logic.py       137 automated tests
 ├── assets/                   logo/ (the Pennywise logo, dark and light), logo.svg and logo_dark.svg (older, unused); images/ (Home card photos), images/learn/ (Learn topic photos), images/about/ (creators' photos)
 ├── data/                     saved copies: prices, news, quotes, sentiment history (CSV), stock prices, SOFR, fundamentals, stock news (v2 files are not committed), legacy reviews.json
@@ -70,10 +69,6 @@ Section_B/
 ├── refresh_data.py           saves backup data into data/
 ├── requirements.txt          packages with tested versions
 ├── sample.env                template for the API keys
-├── CHANGELOG.md              every version's changes
-├── section-b-decisions.md    design and build log (decisions, AI shortcomings, tests)
-├── DESIGN.md                 design rules (colours, type, shapes)
-└── UI_CHANGES.md             old and new look, value by value (v1.7)
 ```
 
 ---
@@ -205,8 +200,6 @@ Run from `Section_B/`, in this order:
 | Market Sentiment page | "Source: Finnhub, live" and today's sector moves |
 | Build my profile → answer all 10 questions → unlock | A portfolio with a risk level, a split chart and a chat box |
 
-The full manual test checklist is in `section-b-decisions.md` (§12).
-
 ---
 
 ## 5. Troubleshooting
@@ -240,4 +233,4 @@ There is no sign-up. Everything a user enters stays in the browser session (`st.
 
 **Contributors:** Muniraja Meenatchi Sundaram, David Fernandes, Malavika P Ranjith, Anirudh Seshagiri.
 
-**Contributing:** pull before you push, never commit `.env`, run `python -m pytest tests -q` before pushing code, and follow the steps in §0 of `section-b-decisions.md` (version number, `CHANGELOG.md`, update list, log).
+**Contributing:** pull before you push, never commit `.env`, run `python -m pytest tests -q` before pushing code.

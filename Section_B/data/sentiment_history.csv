@@ -114,3 +114,6 @@ datetime,headline,sector,sentiment,method
 2026-12-18 23:14:06+00:00,Jim Cramer’s guide to investing: two lessons every investor should learn,General,0.5,AI
 2026-12-18 21:33:27+00:00,Yemen's Houthis say they targeted energy facilities across Saudi Arabia - Reuters,Energy,-0.6,AI
 2026-12-18 11:22:50+00:00,Behind China's renewed push to turn geopolitical turmoil into yuan gains - Reuters,General,0.1,AI
+2026-12-19 06:27:56+00:00,"Trump administration moves to send Israel $7 billion in arms, NY Times reports - Reuters",Industrials,0.2,AI
+2026-12-18 11:41:50+00:00,COMMENTARY: Morning Bid: Is Nvidia off Santa's naughty list? - Reuters,Technology,0.3,AI
+2026-12-18 06:03:00+00:00,"Iran's economy is under siege, but resisting collapse - Reuters",Energy,-0.4,AI
