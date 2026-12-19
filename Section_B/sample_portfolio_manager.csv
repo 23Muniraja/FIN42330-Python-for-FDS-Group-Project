@@ -1,0 +1,11 @@
+created,risk_level,risk_level_name,invested,ticker,sector,style,target_weight,price_at_start,units,company,portfolio_kind
+2025-11-01,3,Balanced,10000.0,AAPL,Technology & Communication,Cyclical,0.1,277.882,3.59865,Apple Inc.,risk
+2025-11-01,3,Balanced,10000.0,CAT,Industrials & Materials,Cyclical,0.1,570.9052,1.751604,Caterpillar Inc.,risk
+2025-11-01,3,Balanced,10000.0,JPM,Financials,Cyclical,0.1,307.1641,3.255589,JPMorgan Chase,risk
+2025-11-01,3,Balanced,10000.0,HD,Consumer Discretionary,Cyclical,0.08,344.8213,2.320043,Home Depot (The),risk
+2025-11-01,3,Balanced,10000.0,XOM,Energy,Cyclical,0.08,112.9275,7.084191,ExxonMobil,risk
+2025-11-01,3,Balanced,10000.0,JNJ,Health Care,Defensive,0.12,202.634,5.922007,Johnson & Johnson,risk
+2025-11-01,3,Balanced,10000.0,PG,Consumer Staples,Defensive,0.1,143.9809,6.945366,Procter & Gamble,risk
+2025-11-01,3,Balanced,10000.0,NEE,Utilities,Defensive,0.08,83.8314,9.542963,NextEra Energy,risk
+2025-11-01,3,Balanced,10000.0,PLD,Real Estate,Cyclical,0.06,123.5695,4.855568,Prologis,risk
+2025-11-01,3,Balanced,10000.0,CASH,Cash,Cash,0.18,1.0,1800.0,Cash,risk
