@@ -1,11 +1,5 @@
 # Pennywise – Investing and Learning (FIN42330 Section B)
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
-![Gemini](https://img.shields.io/badge/AI-Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![Finnhub](https://img.shields.io/badge/News-Finnhub-1DB954)
-![pytest](https://img.shields.io/badge/pytest-137_tests-0A9EDC?logo=pytest&logoColor=white)
-
 An educational Streamlit website for beginner investors (students and young professionals). Users answer a 10-question risk questionnaire; Python turns the answers into a risk level and an **example** sector portfolio, and Google's Gemini explains it in plain English. *Educational tool only. It does not give financial advice.*
 
 This is Section B of the group project. Section A (the Jupyter notebook) and the repository-level setup are described in the [root README](../README.md).

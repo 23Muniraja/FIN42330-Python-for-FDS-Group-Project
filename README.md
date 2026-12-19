@@ -1,11 +1,5 @@
 # FIN42330 Group Project: Return Forecasting and Pennywise
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Jupyter](https://img.shields.io/badge/Section_A-Jupyter_Notebook-F37626?logo=jupyter&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Section_B-Streamlit_%E2%89%A51.68-FF4B4B?logo=streamlit&logoColor=white)
-![pandas](https://img.shields.io/badge/pandas-NumPy_%7C_SciPy-150458?logo=pandas&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-137_tests-0A9EDC?logo=pytest&logoColor=white)
-
 Group project for **UCD FIN42330 Python for Financial Data Science**. **Section A** forecasts stock and bond excess returns and builds mean-variance portfolios in a Jupyter notebook. **Section B** is **Pennywise**, an educational Streamlit website that turns a risk questionnaire into an example sector portfolio and explains it with the Gemini AI. Pennywise is not financial advice.
 
 ---
@@ -33,10 +27,7 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 
 ```text
 .
-├── Section_A_Final_Merge.ipynb       Section A, all five parts in one notebook (run this one)
-├── A1_Complete.ipynb, A2.ipynb,      earlier separate notebooks, one per part; A3 and A5 refer to
-│   A3.ipynb, Section_A4.ipynb,       CSV files that are not in the repository, so use the merged
-│   A5.ipynb                          notebook above
+├── Section_A_Final_Merge.ipynb       Section A, all five parts in one notebook
 ├── Data_on_assets/                   Excel inputs for Section A
 │   ├── S&P500_stock_price_index.xlsx
 │   ├── US_Aggregate_bond_price_index.xlsx
@@ -46,15 +37,18 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 ├── Claude Docs/                      three Markdown notes on the project and the Section A merge
 ├── Section_B/                        Pennywise (Streamlit)
 │   ├── app.py                        entry point: page style, top navigation, tour
-│   ├── views/                        one file per page (home, profile, portfolio, manager,
-│   │                                 sentiment, learn, reviews)
+│   ├── views/                        one file per page (home, profile, portfolio, markets, manager,
+│   │                                 sentiment, learn, reviews, about)
 │   ├── utils/                        logic: config, questionnaire, portfolio, projection, explain,
 │   │                                 manager, llm, news, education, charts, reviews, tour, ui,
-│   │                                 profile_options
+│   │                                 profile_options, markets, universe, stockdata, stockscore,
+│   │                                 stockportfolio, stocknews, learn_activities, photos, preload
 │   ├── tests/test_logic.py           automated tests
-│   ├── assets/                       logo.svg, logo_dark.svg, images/ (Home card photos)
+│   ├── assets/                       logo/ and logo.svg, logo_dark.svg (Pennywise logo), images/ (card and About us photos)
 │   ├── data/                         saved prices, news, quotes and sentiment history (CSV), legacy reviews.json
+│   ├── reference_data/               saved S&P 500 / S&P 600 lists with source, licence and date
 │   ├── reviews/                      one JSON file per review (+ README.md)
+│   ├── sample_portfolio_manager.csv  example file for the Portfolio manager's load button
 │   ├── .streamlit/config.toml        light and dark theme
 │   ├── refresh_data.py               saves backup data into data/
 │   ├── requirements.txt              Section B packages
@@ -62,7 +56,8 @@ Group project for **UCD FIN42330 Python for Financial Data Science**. **Section 
 │   ├── README.md                     Section B guide
 │   ├── CHANGELOG.md                  every version's changes
 │   ├── section-b-decisions.md        design and build log
-│   ├── DESIGN.md, UI_CHANGES.md      design rules and the v1.7 look-and-feel changes
+│   ├── DESIGN.md, UI_CHANGES.md      design rules and the look-and-feel changes
+│   ├── future_work.md                ideas not built yet
 ├── .vscode/settings.json             VS Code uses conda as the environment manager
 └── .claude/, .agents/, .codex/       Impeccable design-tool files (not part of the project code)
 ```
