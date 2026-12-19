@@ -1,5 +1,30 @@
 # Pennywise – changelog
 
+## v2.1.4 – 19 Dec 2026
+- **A Reset button on the Portfolio manager.** Once a file has been uploaded, a demo created, or an upload error shown, a
+  "Reset" button appears between the load controls and the results. It forgets the loaded portfolio and so everything
+  below it, clears the upload box, and puts the demo slider back at 12 months, the rebalance slider at 5 points and the
+  new-money box at its starting value. It is hidden when there is nothing to clear. The reset is `reset_portfolio_manager()`
+  in `utils/ui.py` (the page's widgets carry a revision number in their key, which the button raises, so they redraw fresh).
+  Checked in a browser for both a demo and an uploaded file.
+- 2 new tests (137 in total): the demo case, including the sliders, and an upload error on its own.
+
+## v2.1.3 – 19 Dec 2026
+- **The Pennywise logo, in both themes.** The supplied logos (`assets/logo/pennywise-logo-dark.png` and `-light.png`) replace
+  the old SVG in the top bar (48 px tall), the text heading in the sidebar (36 px tall; the line "Investing and Learning"
+  stays) and the generic tab icon (the logo's emblem, 64 px). The dark logo is used in dark mode and the light logo in
+  light mode, chosen from `st.context.theme.type` on every run; the theme button in the top bar already reruns the page,
+  so the logo swaps by itself. Every page gets it from one helper, `show_logo(location)` in `utils/ui.py`, which the top
+  bar and the sidebar call, so no page copies the logic. Alt text is "Pennywise logo"; the height is fixed and the width
+  follows from the aspect ratio. If a logo file is missing, the name is shown as text and the tab icon falls back to the
+  old Material icon.
+- The supplied files are square pictures with a solid background and a wide empty margin, so `utils/photos.py` trims the
+  margin in memory and scales the logo to 3 times its display height for sharp screens. The files themselves are not changed.
+- Not changed: the old `assets/logo.svg` and `logo_dark.svg` stay in the folder but are no longer used. No logo was added
+  to the About page body, the Home headline or the disclaimer, because none of them had a logo or name placeholder.
+- Checked in a browser on all 9 pages in dark and light mode, and with the theme switched live.
+- 4 new tests.
+
 ## v2.1.2 – 18 Dec 2026
 - **A go-up button on every page.** When you reach the bottom of a page, a floating ↑ button appears in the same spot where
   the ↓ button was (the ↓ button hides there, as before) and scrolls back to the top. It hides again at the top and on pages

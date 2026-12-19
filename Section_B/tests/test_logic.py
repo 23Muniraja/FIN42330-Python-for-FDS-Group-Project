@@ -1631,3 +1631,126 @@ def test_both_scroll_buttons_share_one_look_and_one_hidden_style():
     assert "#pennywise-scroll-btn, #pennywise-top-btn {" in css and "position: fixed; right: 28px; bottom: 28px" in css   # the same spot
     assert "#pennywise-scroll-btn.hidden, #pennywise-top-btn.hidden {" in css
     assert "@media (prefers-reduced-motion: reduce) { #pennywise-scroll-btn, #pennywise-top-btn" in css
+
+
+# ---------------------------------------------------------------------------------------------
+# v2.1.3: the Pennywise logo (one file per theme), drawn by one helper on every page
+# ---------------------------------------------------------------------------------------------
+def test_both_logo_files_exist_and_the_helper_trims_and_scales_them():
+    import base64, io
+    from PIL import Image
+    from utils import photos
+    folder = Path(__file__).resolve().parent.parent / "assets" / "logo"
+    for name in ("pennywise-logo-dark.png", "pennywise-logo-light.png"):
+        with Image.open(folder / name) as im:
+            assert im.size == (1024, 1024) and im.mode == "RGB"      # read by content: the supplied ".png" files hold JPEG data, and are never changed
+    seen = {}
+    for theme in ("dark", "light"):
+        uri, aspect = photos.logo_data_uri(theme, 48)
+        assert uri.startswith("data:image/png;base64,") and 1.0 < aspect < 1.5                   # empty margin trimmed: wider than tall
+        with Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))) as im:
+            assert im.height == 144 and abs(im.width / im.height - aspect) < 0.01                # 3x the 48 px it is shown at
+        seen[theme] = uri
+        icon = photos.logo_icon(theme)
+        assert icon.size == (64, 64) and icon.mode == "RGB"
+    assert seen["dark"] != seen["light"]                                                          # two different pictures
+    assert photos.logo_data_uri("sepia", 48) is None and photos.logo_icon("sepia") is None       # unknown theme: None, never an error
+    photos.logo_data_uri.cache_clear(); photos.logo_icon.cache_clear()
+    with mock.patch.object(photos, "LOGO_DIR", Path("/no/such/folder")):
+        assert photos.logo_data_uri("dark", 48) is None and photos.logo_icon("dark") is None     # missing file: None
+    photos.logo_data_uri.cache_clear(); photos.logo_icon.cache_clear()
+
+def test_show_logo_picks_the_logo_for_the_theme_at_the_size_of_the_place():
+    from utils import ui, photos
+    for theme in ("dark", "light"):
+        for location, height in (("header", 48), ("sidebar", 36)):
+            with mock.patch("utils.ui.current_theme", return_value=theme), mock.patch("utils.ui.st.html") as html:
+                ui.show_logo(location)
+            body = html.call_args.args[0]
+            assert 'alt="Pennywise logo"' in body and f"height:{height}px;width:auto" in body    # fixed height, aspect ratio kept
+            assert f'data-logo-theme="{theme}"' in body
+            assert photos.logo_data_uri(theme, height)[0] in body                                # the logo of this theme, at this size
+            other = "light" if theme == "dark" else "dark"
+            assert photos.logo_data_uri(other, height)[0] not in body                            # never the other theme's logo
+    with pytest.raises(ValueError):
+        ui.show_logo("footer")
+    with mock.patch("utils.ui.logo_data_uri", return_value=None), mock.patch("utils.ui.st.html") as html:
+        ui.show_logo("header")                                                                   # missing file: the name as text, no broken image
+    assert "Pennywise" in html.call_args.args[0] and "<img" not in html.call_args.args[0]
+
+def test_theme_is_read_from_streamlit_and_the_tab_icon_follows_it():
+    from utils import ui
+    root = Path(__file__).resolve().parent.parent
+    for kind, want in (("dark", "dark"), ("light", "light"), ("other", "light")):
+        fake = mock.Mock(); fake.context.theme.type = kind
+        with mock.patch("utils.ui.st", fake):
+            assert ui.current_theme() == want
+    broken = mock.Mock(); type(broken.context).theme = mock.PropertyMock(side_effect=AttributeError)
+    with mock.patch("utils.ui.st", broken):
+        assert ui.current_theme() == "light"                                                     # an older Streamlit: light logo, no crash
+    with mock.patch("utils.ui.current_theme", return_value="dark"):
+        dark_icon = ui.page_icon()
+    with mock.patch("utils.ui.current_theme", return_value="light"):
+        light_icon = ui.page_icon()
+    assert dark_icon.size == light_icon.size == (64, 64) and dark_icon.tobytes() != light_icon.tobytes()
+    with mock.patch("utils.ui.logo_icon", return_value=None):
+        assert ui.page_icon() == ":material/explore:"                                            # missing file: the old icon
+    assert "page_icon=page_icon()" in (root / "app.py").read_text()
+
+def test_every_page_shows_the_header_and_sidebar_logo_with_alt_text():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120).run()
+    for view in ("home", "profile", "portfolio", "markets", "manager", "sentiment", "learn", "reviews", "about"):
+        if view != "home":
+            at.switch_page(f"views/{view}.py").run()
+        assert not at.exception, view
+        logos = [h.proto.body for h in at.get("html") if 'alt="Pennywise logo"' in h.proto.body]
+        assert sum("height:48px" in b for b in logos) == 1, view                                  # one header logo ...
+        assert sum("height:36px" in b for b in logos) == 1, view                                  # ... and one sidebar logo
+        assert len([h for h in at.sidebar.get("html") if 'alt="Pennywise logo"' in h.proto.body]) == 1, view
+
+
+# ---------------------------------------------------------------------------------------------
+# v2.1.4: a Reset button on the Portfolio manager (clears an uploaded file or the demo and its output)
+# ---------------------------------------------------------------------------------------------
+def _manager_at():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.session_state["profile"] = {"name": "Sam", "age": 30, "gender": "Prefer not to say", "occupation": "Student",
+                                   **po.goal_fields("Retirement", 1000, True, "Monthly", 100, 20000, date.today().year + 10)}
+    at.session_state["result"] = score_answers(HIGHEST)
+    at.run(); at.switch_page("views/manager.py").run()
+    return at
+
+def test_reset_button_clears_the_demo_and_its_output_and_the_sliders():
+    at = _manager_at()
+    assert not at.exception and not any(b.key == "manager_reset" for b in at.button)             # nothing loaded: nothing to reset
+    assert any(i.value == "Upload a file or create a demo to get started." for i in at.info)
+    at.slider(key="manager_months_0").set_value(24).run()                                         # change the demo slider first
+    next(b for b in at.button if b.label == "Create demo portfolio").click().run()
+    assert not at.exception and "loaded_record" in at.session_state                              # the demo is shown ...
+    assert any("Level" in h.value for h in at.header) and at.slider(key="manager_threshold_0")
+    at.slider(key="manager_threshold_0").set_value(8.0).run()
+    reset = next(b for b in at.button if b.key == "manager_reset")                               # ... with a Reset button above the output
+    assert reset.label.endswith("Reset")
+    reset.click().run()
+    assert not at.exception
+    assert "loaded_record" not in at.session_state and "upload_id" not in at.session_state and "upload_error" not in at.session_state
+    assert any(i.value == "Upload a file or create a demo to get started." for i in at.info)    # back to the starting screen
+    assert not any("Level" in h.value for h in at.header) and not any(m.label == "Largest drift" for m in at.metric)   # no output left
+    assert not any(b.key == "manager_reset" for b in at.button)                                  # and no button to press
+    assert at.slider(key="manager_months_1").value == 12                                          # the demo slider is back at 12 months
+    next(b for b in at.button if b.label == "Create demo portfolio").click().run()               # a new demo can be made straight away
+    assert not at.exception and at.slider(key="manager_threshold_1").value == 5.0                # (the rebalance slider is back at 5 points)
+
+def test_reset_button_also_clears_an_upload_error_and_the_helper_bumps_the_revision():
+    at = _manager_at()
+    at.session_state["upload_id"] = "abc"
+    at.session_state["upload_error"] = "This JSON file couldn't be read."                         # no file, no demo, only an error message
+    at.run()
+    assert not at.exception and any(b.key == "manager_reset" for b in at.button)                 # an error message alone is enough for the button
+    next(b for b in at.button if b.key == "manager_reset").click().run()
+    assert "upload_id" not in at.session_state and "upload_error" not in at.session_state
+    assert at.session_state["manager_rev"] == 1 and not any(b.key == "manager_reset" for b in at.button)
+    from utils import ui
+    assert ui.MANAGER_STATE == ("loaded_record", "upload_id", "upload_error")                    # what the Reset button forgets

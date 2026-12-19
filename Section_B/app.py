@@ -12,9 +12,9 @@ import streamlit as st
 from utils import preload
 from utils.config import APP_NAME, get_finnhub_key
 from utils.tour import init_tour_state, maybe_show_tour
-from utils.ui import init_state, inject_css, sidebar, site_script, top_nav
+from utils.ui import init_state, inject_css, page_icon, sidebar, site_script, top_nav
 
-st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon=":material/explore:", layout="wide",
+st.set_page_config(page_title=f"{APP_NAME} – Investing and Learning", page_icon=page_icon(), layout="wide",
                    initial_sidebar_state="collapsed")
 init_state()
 init_tour_state()

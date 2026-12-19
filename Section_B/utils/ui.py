@@ -13,7 +13,7 @@ import streamlit as st
 from utils.config import (APP_NAME, APP_TAGLINE, BASE_DIR, COLOURS, DARK_COLOURS, DISCLAIMER, RISK_LEVELS, SURFACE,
                           get_finnhub_key, get_gemini_key)
 from utils import preload
-from utils.photos import photo_data_uri
+from utils.photos import logo_data_uri, logo_icon, photo_data_uri
 from utils.portfolio import group_returns, monthly_returns
 from utils.tour import restart_tour
 
@@ -42,10 +42,67 @@ def init_state():
             st.session_state[key] = type(value)() if isinstance(value, (dict, list)) else value
 
 
+MANAGER_STATE = ("loaded_record", "upload_id", "upload_error")   # what the Portfolio manager keeps between runs
+
+
+def reset_portfolio_manager() -> None:
+    """
+    The Reset button on the Portfolio manager: forget the portfolio that was loaded (from an uploaded file or the demo),
+    any upload error, and so everything the page shows below. The file box and the sliders are given a new key (the
+    revision number is part of their key), so they come back empty and at their starting values.
+    Meant to be used as the button's on_click, which runs before the page is drawn again.
+    """
+    for key in MANAGER_STATE:
+        st.session_state.pop(key, None)
+    st.session_state.manager_rev = st.session_state.get("manager_rev", 0) + 1
+
+
 def clear_my_data():
     for key in SESSION_DEFAULTS:
         st.session_state.pop(key, None)
     init_state()
+
+
+# ----------------------------------------------------------------------------
+# The logo (v2.1.3): one helper for every place the logo is shown
+# ----------------------------------------------------------------------------
+LOGO_HEIGHTS = {"header": 48, "sidebar": 36}      # pixels tall, per place; the width follows from the aspect ratio
+LOGO_ALT = f"{APP_NAME} logo"
+
+
+def current_theme() -> str:
+    """"dark" or "light": the theme the page is being drawn in. Streamlit reports it (st.context.theme.type) on every
+    run, and the theme button in the top bar forces a rerun after a switch, so the logo follows the theme."""
+    try:
+        return "dark" if st.context.theme.type == "dark" else "light"
+    except Exception:                      # an older Streamlit without st.context.theme: use the light logo
+        return "light"
+
+
+def show_logo(location: str = "header") -> None:
+    """
+    Draw the Pennywise logo for the current theme (the dark logo in dark mode, the light logo in light mode) at the fixed
+    height of `location` ("header" 48 px, "sidebar" 36 px), keeping its aspect ratio. Every page gets its logo through
+    this one function (the top bar and the sidebar are drawn in utils/ui.py, so every page shows it). If the logo file is
+    missing the site name is shown as text instead, so a missing file never breaks a page.
+    """
+    if location not in LOGO_HEIGHTS:
+        raise ValueError(f"Unknown logo location {location!r}; use one of {sorted(LOGO_HEIGHTS)}.")
+    height, theme = LOGO_HEIGHTS[location], current_theme()
+    logo = logo_data_uri(theme, height)
+    if logo is None:
+        st.html(f'<div style="font-family:inherit;font-size:{round(height * 0.5)}px;font-weight:800;line-height:{height}px;'
+                f'color:{ld("ink")}">{APP_NAME}</div>')
+        return
+    uri, _aspect = logo
+    st.html(f'<img src="{uri}" alt="{LOGO_ALT}" data-logo-theme="{theme}" '
+            f'style="display:block;height:{height}px;width:auto;border-radius:8px">')
+
+
+def page_icon():
+    """The tab icon for st.set_page_config: the logo's emblem on the current theme's background, or the old Material
+    icon if the logo file can't be read."""
+    return logo_icon(current_theme()) or ":material/explore:"
 
 
 # ----------------------------------------------------------------------------
@@ -276,8 +333,8 @@ def top_nav(pages: list, current) -> None:
         # Row 1: logo, five pages, My profile. Row 2: the other pages (About us last) and the theme button, which
         # sits under My profile (the widths of each row add up to the same, so the last column lines up).
         first = st.columns([1.3, 0.95, 1.2, 1.1, 0.95, 1.4, 1.35], vertical_alignment="center")
-        logo = "logo_dark.svg" if st.context.theme.type == "dark" else "logo.svg"  # matching colours per theme
-        first[0].image(str(BASE_DIR / "assets" / logo), width=210)
+        with first[0]:
+            show_logo("header")  # the logo matching the theme (see show_logo)
         for col, page in zip(first[1:6], pages[:5]):
             nav_button(col, page)
         with first[6]:
@@ -604,7 +661,8 @@ def disclaimer():
 def sidebar():
     """Profile summary, key status and a button to wipe the session."""
     with st.sidebar:
-        st.markdown(f"### :material/explore: {APP_NAME}\n*{APP_TAGLINE}*")
+        show_logo("sidebar")
+        st.markdown(f"*{APP_TAGLINE}*")
         profile, result = st.session_state.profile, st.session_state.result
         if profile:
             st.markdown(f"**Hi {profile['name']}**")

@@ -16,9 +16,11 @@ from utils.portfolio import DataUnavailable, build_portfolio, group_returns, mon
 from utils.profile_options import top_up_default
 from utils.portfolio import PORTFOLIO_KINDS
 from utils.stockportfolio import build_mixes
-from utils.ui import cached_prices, cached_quotes, cached_returns, cached_stock_bundle, disclaimer
+from utils.ui import (cached_prices, cached_quotes, cached_returns, cached_stock_bundle, disclaimer,
+                      reset_portfolio_manager)
 
 ss = st.session_state
+rev = ss.get("manager_rev", 0)       # the Reset button raises this, so the file box and the sliders start again (see below)
 st.title(":material/tune: Portfolio manager")
 st.markdown("Load a portfolio file you downloaded from **My portfolio** to see how it has changed since you "
             "saved it, and what keeping it on track (rebalancing) would involve. Your file stays with you: "
@@ -30,7 +32,8 @@ st.markdown("Load a portfolio file you downloaded from **My portfolio** to see h
 # ----------------------------------------------------------------------------
 up_col, demo_col = st.columns([3, 2])
 with up_col:
-    uploaded = st.file_uploader("Upload your Pennywise portfolio file (.json or .csv)", type=["json", "csv"])
+    uploaded = st.file_uploader("Upload your Pennywise portfolio file (.json or .csv)", type=["json", "csv"],
+                                key=f"manager_upload_{rev}")
     # Read a file only when a NEW one is uploaded; otherwise every click would reload it and undo a demo
     if uploaded is not None and ss.get("upload_id") != uploaded.file_id:
         ss.upload_id = uploaded.file_id
@@ -46,7 +49,7 @@ with demo_col:
     with st.container(border=True):
         st.markdown("**No file yet? Try a demo**")
         st.caption("Pretend you invested your example portfolio some months ago, using real past prices.")
-        months = st.slider("Invested this many months ago", 3, 36, 12, step=3)
+        months = st.slider("Invested this many months ago", 3, 36, 12, step=3, key=f"manager_months_{rev}")
         if st.button("Create demo portfolio", disabled=ss.result is None, width="stretch"):
             try:
                 level = ss.result["level"]
@@ -71,6 +74,9 @@ with demo_col:
             st.caption("Build your profile first to use the demo.")
 
 record = ss.get("loaded_record")
+if record or uploaded is not None or ss.get("upload_error"):     # something to clear: a file, a demo or an error message
+    st.button(":material/restart_alt: Reset", key="manager_reset", on_click=reset_portfolio_manager,
+              help="Clears the uploaded file or the demo and everything below, and puts the sliders back, so you can start again.")
 if not record:
     st.info("Upload a file or create a demo to get started.")
     disclaimer()
@@ -147,7 +153,7 @@ st.divider()
 st.header(":material/autorenew: Keeping it on track")
 threshold = st.slider("Rebalance holdings that have drifted by more than (percentage points)", 1.0, 10.0, 5.0, 0.5,
                       help="Many investors rebalance once a year, or when a holding drifts past a set band like "
-                           "5 points. Small drifts usually aren't worth the trading costs.")
+                           "5 points. Small drifts usually aren't worth the trading costs.", key=f"manager_threshold_{rev}")
 trades = rebalance_trades(df, threshold)
 opt1, opt2 = st.columns(2)
 with opt1:
@@ -166,7 +172,8 @@ with opt2:
     with st.container(border=True):
         st.markdown("**Option 2: top up with new money instead (no selling)**")
         default_new = top_up_default(ss.profile)
-        new_money = st.number_input("New money to add (€)", min_value=0, step=25, value=int(default_new))
+        new_money = st.number_input("New money to add (€)", min_value=0, step=25, value=int(default_new),
+                                    key=f"manager_newmoney_{rev}")
         plan = top_up_plan(df, float(new_money))
         if plan.empty:
             st.info("Nothing is below target, or no new money was entered.")
